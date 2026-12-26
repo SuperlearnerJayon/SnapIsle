@@ -5,8 +5,8 @@ import { createEntity } from '../src/server/archive';
 import { getStore } from '../src/server/db';
 import { vote } from '../src/server/naming';
 
-// 来源：团队原型 Candidate/万物有名/product/心照-评审体验版.html 的 pics.o1、pics.p1、pics.p0。
-// 按原型 review.md 第 11、26 行复用校园演示素材，依次对应 E17、E18、E19。
+// 来源：团队原型 Candidate/万物有名/product/心照-评审体验版.html，复用依据见同目录 review.md:11,26。
+// E17–E21 依次使用 pics.o1、pics.p1、pics.p0、pics.p2、pics.p3 的校园演示素材。
 const examples = [
   { id: 'E17', name: '门卫', model: 'cat', zone: '南门红砖台阶', lat: 30.5362, lng: 114.3641,
     summary: '南门的橘白猫，左耳有小缺口，喜欢在纸箱里睡觉', takenAt: '2024-06-18T09:30:00.000Z' },
@@ -14,6 +14,10 @@ const examples = [
     summary: '台阶上的橘白猫，前爪有白袜，胸口有白毛', takenAt: '2026-10-24T06:45:00.000Z' },
   { id: 'E19', name: '老银杏', model: 'tree', zone: '银杏大道三号', lat: 30.5385, lng: 114.3648,
     summary: '石阶旁的老银杏，树冠向右伸到拱门上方', takenAt: '2026-11-18T07:00:00.000Z' },
+  { id: 'E20', name: '花窗咖啡馆', model: 'cafe', zone: '街角花店旁', lat: 30.5367, lng: 114.3662,
+    summary: '门前开满粉色花朵的咖啡店，红白条纹遮阳篷下摆着木桌椅', takenAt: '2026-04-16T02:10:00.000Z' },
+  { id: 'E21', name: '草坪小队长', model: 'dog', zone: '西侧大草坪', lat: 30.5372, lng: 114.3638,
+    summary: '棕白相间的小狗，鼻梁上有一道白毛，跑起来耳朵会飞起来', takenAt: '2026-09-21T08:35:00.000Z' },
 ] satisfies { id: string; name: string; model: IslandModelHint; zone: string; lat: number; lng: number;
   summary: string; takenAt: string }[];
 
@@ -33,7 +37,7 @@ export async function seed() {
     }, id);
     if (id === 'E17') vote(store, author, id, { newName: '烤肠税征收员', nameSource: 'INDEPENDENT' });
   }
-  console.log('演示档案已就绪：E17 南门橘白猫、E18 图书馆橘白猫、E19 老银杏。');
+  console.log('演示档案已就绪：E17 南门橘白猫、E18 图书馆橘白猫、E19 老银杏、E20 花窗咖啡馆、E21 草坪小队长。');
 }
 
 if (require.main === module) {

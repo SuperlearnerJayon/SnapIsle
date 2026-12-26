@@ -4,6 +4,8 @@ import { dirname, resolve } from 'node:path';
 import { islandSchema } from '@/server/island';
 import { namingSchema } from '@/server/naming';
 import { archiveSchema, contributionSchema } from '@/server/archive/schema';
+import { actionSchema } from '@/server/actions/schema';
+import { migrateLedger } from '@/server/ledger';
 
 export interface Store {
   db: Database.Database;
@@ -32,16 +34,14 @@ function openStore(): Store {
         coinsAvailable INTEGER NOT NULL DEFAULT 0 CHECK (coinsAvailable >= 0),
         coinsFrozen INTEGER NOT NULL DEFAULT 0 CHECK (coinsFrozen >= 0)
       );
-      CREATE TABLE IF NOT EXISTS coinLedger (
-        userId TEXT NOT NULL REFERENCES users(userId), idempotencyKey TEXT PRIMARY KEY,
-        reason TEXT NOT NULL, deltaAvailable INTEGER NOT NULL, createdAt TEXT NOT NULL
-      );
       CREATE TABLE IF NOT EXISTS media (mediaId TEXT PRIMARY KEY, mime TEXT NOT NULL);
     `);
     db.exec(archiveSchema);
     db.exec(islandSchema);
     db.exec(contributionSchema);
     db.exec(namingSchema);
+    db.exec(actionSchema);
+    migrateLedger(db);
   }).immediate();
   return { db, uploadDir };
 }

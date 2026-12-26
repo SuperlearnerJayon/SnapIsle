@@ -11,14 +11,15 @@ export class DemoServer {
   private origin = '';
   private readonly env: NodeJS.ProcessEnv;
 
-  constructor(modelUrl: string) {
+  constructor(modelUrl: string, provider: 'deepseek' | 'openai' = 'deepseek') {
     const dir = mkdtempSync(join(tmpdir(), 'snapisle-api-'));
     this.env = {
       ...process.env,
       NODE_ENV: 'production',
       SNAPISLE_DB_PATH: join(dir, 'api.sqlite'),
       SNAPISLE_UPLOAD_DIR: join(dir, 'uploads'),
-      SNAPISLE_IDENTIFY_PROVIDER: 'deepseek',
+      SNAPISLE_IDENTIFY_PROVIDER: provider,
+      OPENAI_VISION_MODEL: 'stub',
       SNAPISLE_IDENTIFY_TIMEOUT_MS: '1000', DEEPSEEK_VISION_MODEL: 'stub',
       DEEPSEEK_BASE_URL: modelUrl, OPENAI_BASE_URL: modelUrl,
       DEEPSEEK_API_KEY: 'local-test', OPENAI_API_KEY: 'local-test',

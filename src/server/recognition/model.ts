@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { IslandModelHint } from '@/contracts/types';
 import { DomainError } from '@/server/errors';
+import { readOpenAIStream } from './stream';
 
 const text = z.string().trim().min(1);
 const hints = ['cat', 'dog', 'tree', 'building', 'cafe', 'object'] as const satisfies readonly IslandModelHint[];
@@ -54,7 +55,7 @@ function settings(env: NodeJS.ProcessEnv) {
     }),
   });
   if (!result.success) throw new DomainError('INTERNAL_ERROR', `识图配置无效：${result.error.issues[0].path.join('.')}`);
-  return result.data;
+  return { ...result.data, provider: provider.data };
 }
 
 const image = (url: string) => ({ type: 'image_url' as const, image_url: { url } });
@@ -62,7 +63,8 @@ type Part = ReturnType<typeof image> | { type: 'text'; text: string };
 
 /** 两次请求共用本次识别的超时预算，不缓存裁片或模型回复。 */
 export function vision(crop: string) {
-  const { baseUrl, key, model, timeoutMs } = settings(process.env);
+  const { baseUrl, key, model, provider, timeoutMs } = settings(process.env);
+  const stream = provider === 'openai';
   const signal = AbortSignal.timeout(timeoutMs);
   async function ask<T>(prompt: string, parts: Part[], schema: z.ZodType<T>): Promise<T> {
     try {
@@ -71,14 +73,18 @@ export function vision(crop: string) {
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
         body: JSON.stringify({
           model,
+          ...(stream ? { stream } : {}),
           response_format: { type: 'json_object' },
           messages: [{ role: 'system', content: prompt }, { role: 'user', content: [image(crop), ...parts] }],
         }),
       });
       if (response.status === 408 || response.status === 504) throw new DomainError('IDENTIFY_TIMEOUT', '识图超时');
       if (!response.ok) throw new DomainError('INTERNAL_ERROR', '识图服务请求失败');
-      const { choices } = completion.parse(await response.json());
-      return schema.parse(JSON.parse(choices[0].message.content));
+      const contentType = response.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase();
+      const content = stream && contentType === 'text/event-stream'
+        ? await readOpenAIStream(response.body)
+        : completion.parse(await response.json()).choices[0].message.content;
+      return schema.parse(JSON.parse(content));
     } catch (error) {
       if (signal.aborted) throw new DomainError('IDENTIFY_TIMEOUT', '识图超时');
       if (error instanceof DomainError) throw error;

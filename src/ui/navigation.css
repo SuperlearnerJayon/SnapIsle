@@ -40,7 +40,7 @@ nav.dock.isleNav[data-floating='true'], .isleNav[data-floating='true'] .dockSurf
   bottom: var(--float-gap);
   border-radius: 42px;
 }
-:is(.afterDark, .world.night) nav.dock.isleNav {
+html[data-sky="night"] nav.dock.isleNav {
   --surface: var(--night-surface);
   --ink: #bed4df;
   --active: #defff5;
@@ -156,18 +156,6 @@ nav.isleNav a.shutter[aria-current] span {
 
 @media (prefers-reduced-motion: no-preference) {
   .dockSurface { transition: background-color 260ms ease, box-shadow 260ms ease; }
-  .isleNav[data-from] .dockSurface {
-    --from-surface: var(--day-surface);
-    animation: dockArrive 300ms var(--dock-ease);
-  }
-  .isleNav[data-from-night='true'] .dockSurface { --from-surface: var(--night-surface); }
-  .isleNav[data-from='island'] .dockSurface {
-    --from-width: var(--float-width);
-    --from-height: var(--bar);
-    --from-gap: var(--float-gap);
-    --from-radius: 42px;
-    --from-shadow: var(--float-shadow);
-  }
   .isleNav[data-from] .dockMarker { animation: dockSlide 300ms var(--dock-ease); }
   .isleNav[data-from] .dockMarker::after { animation: dockTrail 300ms var(--dock-ease); }
   .dockMarker::before, .dockMarker::after { transition: background-color 240ms; }
@@ -183,16 +171,6 @@ nav.isleNav a.shutter[aria-current] span {
     nav.isleNav a:not([aria-current], .shutter):hover span { background-color: var(--halo); }
   }
   nav.isleNav a:active span { transform: translateY(1px) scale(.89); transition-duration: 150ms; }
-}
-@keyframes dockArrive {
-  from {
-    width: var(--from-width, 100%);
-    height: var(--from-height, var(--edge-height));
-    bottom: var(--from-gap, 0px);
-    border-radius: var(--from-radius, 0px);
-    box-shadow: var(--from-shadow, var(--edge-shadow));
-    background-color: var(--from-surface);
-  }
 }
 @keyframes dockSlide {
   from { left: calc(10% + 20% * var(--from-slot)); }

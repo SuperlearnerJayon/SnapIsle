@@ -23,7 +23,7 @@ function save(client, entityId, privateName, year, fixture = entityId) {
   const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN, args: ['--enable-unsafe-swiftshader'] });
   let step = '两个独立会话，同一档案不同私名';
   try {
-    const page = await browser.newPage({ baseURL, viewport: { width: 390, height: 844 } });
+    const page = await browser.newPage({ baseURL, hasTouch: true, viewport: { width: 390, height: 844 } });
     page.setDefaultTimeout(15000);
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
@@ -50,16 +50,19 @@ function save(client, entityId, privateName, year, fixture = entityId) {
       await page.waitForURL(url => url.pathname === path);
       await nav.getByRole('link', { name, exact: true }).and(nav.locator('[aria-current="page"]')).waitFor();
       assert.deepEqual((await nav.getByRole('link').allTextContents()).map(text => text.trim()), labels);
+      if(path !== '/') assert.equal(await page.locator('html').getAttribute('data-sky'), 'night');
       const box = await nav.boundingBox();
       assert.ok(box);
       const gap = page.viewportSize().height - box.y - box.height;
-      assert.ok(path === '/' ? gap > 0 && box.x > 0 : Math.abs(gap) < 1, `${name} 底部间距 ${gap}`);
+      assert.ok(gap > 0 && box.x > 0, `${name} 底部间距 ${gap}`);
     }
     const shot = async name => {
       if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/' + name + '.png', animations: 'disabled' });
     };
     await page.goto('/me');
     await visit('我的空间', '/');
+    await button('切换光照').click();
+    await button('星夜').click();
     await visit('拍一拍', '/capture');
     await button('拍一张').waitFor();
     await nav.waitFor();
@@ -82,29 +85,60 @@ function save(client, entityId, privateName, year, fixture = entityId) {
     await visit('档案馆', '/archive');
     step = '翻页、按私名跳转、按拍摄日期倒序查看相遇';
     const book = page.getByRole('region', { name: '珍藏绘本' });
-    const leaf = book.getByRole('article').getByRole('img');
+    const leaf = book.locator('.binding .mountedPhoto img');
     const firstName = await leaf.getAttribute('alt');
     assert.equal(firstName, '南门小橘');
+    const cover = await book.locator('.hardback').boundingBox();
+    for (const edge of ['上一页', '下一页']) {
+      const arrow = await button(edge).boundingBox();
+      const center = arrow.x + arrow.width/2;
+      assert.ok(edge === '上一页' ? center < cover.x : center > cover.x + cover.width);
+      assert.ok(Math.abs(arrow.y + arrow.height/2 - cover.y - cover.height/2) < 2);
+    }
     await shot('book');
-    await button('下一页').click();
-    await book.getByText('第 2 / 2 页').waitFor();
+    const touch = await page.context().newCDPSession(page);
+    async function swipe(locator, direction) {
+      const box = await locator.boundingBox();
+      const y = box.y + box.height * 0.5;
+      const point = fraction => [{ x: box.x + box.width * fraction, y }];
+      await touch.send('Input.dispatchTouchEvent', { type:'touchStart', touchPoints:point(.5-.22*direction) });
+      await touch.send('Input.dispatchTouchEvent', { type:'touchMove', touchPoints:point(.5+.22*direction) });
+      await touch.send('Input.dispatchTouchEvent', { type:'touchEnd', touchPoints:[] });
+    }
+    await swipe(leaf,-1);
+    await book.locator('.pageTurner').getByText('2 / 2').waitFor();
     assert.equal(await leaf.getAttribute('alt'), '书架白袜');
     await button('上一页').click();
     await book.getByRole('img', { name: firstName }).waitFor();
-    await button('相遇记录').click();
+    await button('拍摄记录').click();
     const history = page.getByRole('region', { name: '相遇记录' }).getByRole('button');
     await history.first().waitFor();
     assert.match(await history.first().innerText(), /南门小橘/);
     assert.match(await history.last().innerText(), /书架白袜/);
-    await button('我的珍藏').click();
+    await button('回到绘本').click();
+    await button('目录检索').click();
+    assert.equal(await book.locator('.contactPrints button').count(), 2);
+    await book.locator('.contactPrints button').last().click();
+    assert.equal(await leaf.getAttribute('alt'), '书架白袜');
     await button('目录检索').click();
     await book.getByRole('searchbox', { name: '搜索档案' }).fill('小橘');
-    await book.getByText('书架白袜', { exact: true }).waitFor({ state: 'hidden' });
+    await book.locator('dialog').getByText('书架白袜', { exact: true }).waitFor({ state: 'hidden' });
     await book.getByRole('button', { name: /南门小橘/ }).click();
     await book.getByRole('img', { name: '南门小橘' }).waitFor();
     const bookURL = page.url();
     step = '收藏不自动订阅，主动订阅后回到刚才的绘本页';
-    await link('翻开公共档案').click();
+    await page.locator('.readBelow').click();
+    await page.waitForTimeout(800);
+    const film=book.locator('.film');
+    await swipe(film,-1);
+    await book.locator('.filmCaption').getByText('1 / 2').waitFor();
+    await swipe(film,1);
+    await book.locator('.filmCaption').getByText('2 / 2').waitFor();
+    await swipe(book.locator('.commentTrail'),1);
+    await page.getByRole('dialog',{name:'全部评论'}).waitFor();
+    await button('关闭').click();
+    await touch.detach();
+    await link('公共档案').click();
     await button('订阅后来').waitFor();
     assert.deepEqual((await json(a, subscriptions)).items, []);
     await button('订阅后来').click();
@@ -117,9 +151,10 @@ function save(client, entityId, privateName, year, fixture = entityId) {
     step = '乙发布旧照，读取私图和纸签不清未读';
     const old = await publish(theirs.memory, '旧纸箱里的午觉');
     await json(a, `/api/me/memories/${mine.memory.memoryId}`);
-    await button('刷新档案馆').click();
-    await page.getByRole('button', { name: /^有了后来/ }).click();
-    const slip = page.getByRole('region', { name: '订阅纸签' }).getByRole('link');
+    await page.reload();
+    await button('最新动态').locator('i').waitFor();
+    await button('最新动态').click();
+    const slip = page.locator('.archiveSlip');
     await slip.getByText(old.caption).waitFor();
     await slip.getByText('1 条未读').waitFor();
     assert.equal(await unread(), 1);
@@ -177,7 +212,7 @@ function save(client, entityId, privateName, year, fixture = entityId) {
     await slip.getByText('1 条未读').waitFor();
     step = '撤回重算，公开图和网格失效，原片仅本人能读';
     for (const c of [next, old]) await json(b, `/api/contributions/${c.contributionId}`, 'DELETE');
-    await button('刷新档案馆').click();
+    await page.reload();
     await slip.filter({ hasText: '暂无新动态' }).waitFor();
     assert.equal(await unread(), 0);
     assert.deepEqual((await json(b, subscriptions)).items, []);

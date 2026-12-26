@@ -55,6 +55,8 @@ async function run(mode) {
         assert.equal(await tag.locator('img').first().getAttribute('src'), memory.media.thumbUrl);
         if (!i) {
           if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/' + mode + '-tag.png' });
+          // Wait for the projection to follow the camera before comparing the anchored position.
+          await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))));
           const box = await tag.boundingBox();
           const { width, height } = page.viewportSize();
           assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height);
@@ -74,12 +76,30 @@ async function run(mode) {
             await page.mouse.move(x - box.width * 0.58, y, { steps: 6 });
             await page.mouse.up();
           }
-          await btn('翻回正面').waitFor();
+          await tag.locator('[aria-hidden=false] h2').filter({hasText:'相遇手记'}).waitFor();
           await tag.getByText('叶尖还青').waitFor();
           const after = await tag.boundingBox();
           assert.ok(Math.abs(after.x - box.x) < 3 && Math.abs(after.y - box.y) < 3);
-          if (touch) await btn('翻回正面').tap(); else await btn('翻回正面').click();
-          await btn('查看原片').click();
+          await tag.press('ArrowLeft');
+          // A pinch can start on the nameplate and end over the island.
+          if (touch) {
+            const cdp=await page.context().newCDPSession(page);
+            const pinch=(type,offset)=>cdp.send('Input.dispatchTouchEvent',{
+              type,touchPoints:type==='touchEnd'?[]:[{id:1,x:150,y},{id:2,x:180,y:y+offset}],
+            });
+            await pinch('touchStart',285);
+            await pinch('touchMove',140);
+            await pinch('touchEnd',0);
+            await cdp.detach();
+          }else{
+            await page.mouse.move(x,y);
+            await page.mouse.wheel(0,440);
+          }
+          await page.waitForFunction(top=>{
+            const el=document.querySelector('[data-memory-tag]');
+            return el && Math.abs(el.getBoundingClientRect().top-top)>1;
+          },after.y,{timeout:5000});
+          await btn('查看档案').click();
           await checkOriginal(memory);
           await btn('关闭').click();
         } else {

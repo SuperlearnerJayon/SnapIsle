@@ -15,7 +15,7 @@
 }
 .explore .mapCanvas.leaflet-container {
   position: absolute;
-  bottom: var(--dock-space);
+  bottom: 0;
   font-family: inherit;
   background-image: repeating-radial-gradient(ellipse at 20% 68%, transparent 0 26px, #608c7621 27px 28px, transparent 29px 40px);
 }
@@ -24,7 +24,7 @@
   background-image: radial-gradient(ellipse at 60% 48%, #20627888, transparent 70%),
     repeating-radial-gradient(ellipse at 20% 68%, transparent 0 26px, #98ffef14 27px 28px, transparent 29px 40px);
 }
-.explore.mapPage .mapCanvas .leaflet-control-attribution { margin-bottom: 0; font-size: 10px; }
+.explore.mapPage .mapCanvas .leaflet-control-attribution { margin-bottom: calc(var(--dock-space) + var(--safe) + 14px); font-size: 10px; }
 .explore .leaflet-control-zoom.leaflet-bar {
   margin: calc(var(--controls) + 54px) 14px 0 0;
   box-shadow: var(--lift);
@@ -169,7 +169,7 @@
   position: absolute;
   z-index: 2;
   inset-inline: 12px;
-  bottom: calc(var(--dock-space) + 24px);
+  bottom: calc(var(--dock-space) + var(--safe) + 36px);
   display: grid;
   justify-items: center;
   gap: 6px;

@@ -52,7 +52,7 @@ export function updateFlash({ db }: Store, user: string, cmd: FlashCommand) {
       const now = Date.now();
       const read = (id: string) => {
         const row = db.prepare(query + 'WHERE f.id=?').get(user, id) as Row | undefined;
-        if (!row) throw new DomainError('NOT_FOUND', '找不到闪聚或实体已下线');
+        if (!row) throw new DomainError('NOT_FOUND', '找不到邀约或实体已下线');
         return view(row, user, now);
       };
       const join = db.prepare('INSERT OR IGNORE INTO flashMembers(meet,user) VALUES (?,?)');
@@ -62,13 +62,13 @@ export function updateFlash({ db }: Store, user: string, cmd: FlashCommand) {
           .get(user, cmd.key) as { id: string } | undefined;
         if (existing) return read(existing.id);
         if (!db.prepare('SELECT 1 FROM publicReferences WHERE entityId=?').get(cmd.entityId))
-          throw new DomainError('NOT_FOUND', '仅有公开照片的实体可发起闪聚');
+          throw new DomainError('NOT_FOUND', '仅有公开照片的实体可发起邀约');
         if (
           db
             .prepare('SELECT 1 FROM flashMeets WHERE owner=? AND entityId=? AND until>? AND cancelled=0')
             .get(user, cmd.entityId, now)
         )
-          throw new DomainError('CONFLICT', '你在这里已有一场闪聚');
+          throw new DomainError('CONFLICT', '你在这里已有一场邀约');
         const id = randomUUID();
         db.prepare(
           'INSERT INTO flashMeets(id,owner,entityId,title,place,goal,until,requestKey) VALUES(?,?,?,?,?,?,?,?)',
@@ -80,11 +80,11 @@ export function updateFlash({ db }: Store, user: string, cmd: FlashCommand) {
       if (cmd.op === 'cancel' && !meet.mine) throw new DomainError('FORBIDDEN', '只有发起人可以取消');
       if (cmd.op === 'cancel' && meet.state === 'CANCELLED') return meet;
       if (meet.state === 'EXPIRED' || meet.state === 'CANCELLED')
-        throw new DomainError('INVALID_STATE_TRANSITION', '这场闪聚已经结束');
+        throw new DomainError('INVALID_STATE_TRANSITION', '这场邀约已经结束');
       if (cmd.op === 'cancel') db.prepare('UPDATE flashMeets SET cancelled=1 WHERE id=?').run(cmd.id);
       if (cmd.op === 'join') join.run(cmd.id, user);
       if (cmd.op === 'leave') {
-        if (meet.mine) throw new DomainError('INVALID_STATE_TRANSITION', '发起人请使用取消闪聚');
+        if (meet.mine) throw new DomainError('INVALID_STATE_TRANSITION', '发起人请使用取消邀约');
         db.prepare('DELETE FROM flashMembers WHERE meet=? AND user=?').run(cmd.id, user);
       }
       return read(cmd.id);

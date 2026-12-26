@@ -24,7 +24,7 @@ type Destination = typeof destinations[number]['id']
 type DockOrigin = { slot: number; night: boolean }
 const LastDock = createContext<RefObject<DockOrigin | null> | null>(null)
 
-// Routes own visibility (e.g. editing an island or taking a picture hides the dock).
+// The dock floats on all tabs. Island editing temporarily owns the controls.
 // Only the starting point of the next transition survives a route change.
 export function NavigationMotion({ children }: { children: ReactNode }) {
   const origin = useRef<DockOrigin | null>(null)
@@ -46,12 +46,12 @@ export function Nav({ active = 'island' }: { active?: Destination }) {
       nav.dataset.fromNight = String(from.night)
     }
     return () => {
-      origin.current = { slot, night: !!nav.closest('.afterDark, .world.night') }
+      origin.current = { slot, night: document.documentElement.dataset.sky==='night' }
     }
   }, [origin, slot])
 
   return (
-    <nav ref={ref} className="dock isleNav" data-floating={active === 'island'} aria-label="主导航"
+    <nav ref={ref} className="dock isleNav" data-floating="true" aria-label="主导航"
       style={{ '--slot': slot } as CSSProperties}>
       <div className="dockSurface">
         <div className="dockTrack">

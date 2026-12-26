@@ -1,6 +1,16 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  createContext,
+  useContext,
+  useLayoutEffect,
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from 'react';
 import { Check, Clock3, MoonStar, Sun, Sunset } from 'lucide-react';
 import styles from './Lighting.module.css';
 
@@ -18,18 +28,22 @@ function period(hour: number): [Daylight, number] {
   return ['night', 30]; // 本地时间次日 06:00
 }
 
-export function useDaylight() {
+function useSkyClock() {
   const [mode, setMode] = useState<Mode>('auto');
   const [local, setLocal] = useState<Daylight>('day');
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     try {
       const saved = localStorage.getItem(preference);
-      setMode(modes.find(value => value === saved) ?? 'auto');
+      setMode(modes.find((value) => value === saved) ?? 'auto');
     } catch {
       // 浏览器禁用本地存储时，仍可在当前页面切换。
     }
 
+    function storage(event: StorageEvent) {
+      if (event.key === preference) setMode(modes.find((value) => value === event.newValue) ?? 'auto');
+    }
+    window.addEventListener('storage', storage);
     let timer: number;
     function sync() {
       window.clearTimeout(timer);
@@ -45,6 +59,7 @@ export function useDaylight() {
     document.addEventListener('visibilitychange', sync);
     window.addEventListener('focus', sync);
     return () => {
+      window.removeEventListener('storage', storage);
       window.clearTimeout(timer);
       document.removeEventListener('visibilitychange', sync);
       window.removeEventListener('focus', sync);
@@ -61,6 +76,18 @@ export function useDaylight() {
   }
 
   return { light: mode === 'auto' ? local : mode, mode, select };
+}
+
+const Sky = createContext<ReturnType<typeof useSkyClock> | null>(null);
+export function DaylightProvider({ children }: { children: ReactNode }) {
+  const sky = useSkyClock();
+  useLayoutEffect(() => {
+    document.documentElement.dataset.sky = sky.light;
+  }, [sky.light]);
+  return <Sky.Provider value={sky}>{children}</Sky.Provider>;
+}
+export function useDaylight() {
+  return useContext(Sky)!;
 }
 
 export default function Lighting({ light, mode, select }: ReturnType<typeof useDaylight>) {
@@ -97,7 +124,7 @@ export default function Lighting({ light, mode, select }: ReturnType<typeof useD
     } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       const buttons = event.currentTarget.querySelectorAll<HTMLButtonElement>('button[aria-pressed]');
-      const index = Array.from(buttons).findIndex(button => button === event.target);
+      const index = Array.from(buttons).findIndex((button) => button === event.target);
       const next = event.key === 'ArrowDown' ? index + 1 : index <= 0 ? buttons.length - 1 : index - 1;
       buttons[next % buttons.length].focus();
     }
@@ -114,7 +141,7 @@ export default function Lighting({ light, mode, select }: ReturnType<typeof useD
         aria-controls={open ? id : undefined}
         data-light={light}
         title={mode === 'auto' ? `跟随时间 · ${labels[light]}` : labels[light]}
-        onClick={event => {
+        onClick={(event) => {
           event.currentTarget.focus();
           setOpen(!open);
         }}
@@ -123,7 +150,7 @@ export default function Lighting({ light, mode, select }: ReturnType<typeof useD
       </button>
       {open && (
         <div role="group" aria-label="岛屿光照" id={id} className={styles.options}>
-          {modes.map(value => {
+          {modes.map((value) => {
             const OptionIcon = icons[value];
             return (
               <button

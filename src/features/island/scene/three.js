@@ -1727,13 +1727,14 @@ export function createWalk(canvas, slots, onPick, onBlank, light, { context, wor
     canvas.style.cursor = 'grab';
   }
   function zoomBy(value) {
-    if (!crossing && !focus && !carrying) wantedZoom = clamp(value, min(0.28, editZoom()), 2.34);
+    if (!crossing && !carrying) wantedZoom = clamp(value, min(0.28, editZoom()), 2.34);
   }
   function outsidePointer(e) {
     if (active.size && e.target !== canvas) blur();
   }
   canvas.onpointerdown = e => {
     if (crossing || e.button > 0) return;
+    if (focus && !e.isPrimary) return blur();
     canvas.setPointerCapture(e.pointerId);
     active.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (active.size > 1) {
@@ -1758,14 +1759,15 @@ export function createWalk(canvas, slots, onPick, onBlank, light, { context, wor
     }
     active.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (active.size >= 2) {
-      if (editing) return;
+      // The tag tracks the pinch across both the card and the scene.
+      if (editing || focus) return;
       zoomBy(origin.zoom * gap() / max(1, origin.gap));
       return;
     }
     if (origin) return;
     const x = e.clientX - drag.x, y = e.clientY - drag.y;
     if (hypot(x, y) > 6) drag.skip = true;
-    if (!drag.skip || focus) return;
+    if (!drag.skip) return;
     if (carrying) {
       const { point } = cast(e);
       const { actor, draft, offset } = carrying;

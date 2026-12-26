@@ -278,9 +278,9 @@ export default function Island() {
           <Loading error={error || renderError} retry={reload} />
         </div>
       )}
-      {ready && !flat && !item && (
+      {ready && !flat && (
         <div className="toolbox">
-          {!editing && (
+          {!editing && !item && (
             <>
               {preview && (
                 <button className="circle" aria-label="我的群岛" onClick={() => menu('list')}>
@@ -315,7 +315,7 @@ export default function Island() {
               </button>
             </>
           )}
-          <button
+          {!item && <button
             className="circle"
             onClick={() => {
               overviewMode(false);
@@ -324,7 +324,7 @@ export default function Island() {
             aria-label="回到岛中央"
           >
             <Compass />
-          </button>
+          </button>}
           <div>
             <button aria-label="放大" onClick={() => scene.current?.zoom(1.22)}>
               <Plus />
@@ -440,7 +440,7 @@ export default function Island() {
         <Nav />
       )}
       {item && ready && !detail && (
-        <MemoryTag key={item.personalEntityId} item={item} anchor={anchor} close={closeChoice}
+        <MemoryTag key={item.personalEntityId} item={item} zoom={factor=>scene.current?.zoom(factor)} anchor={anchor} close={closeChoice}
           open={() => set({ id: item.personalEntityId, memory: choice?.memory, detail: true })} />
       )}
       {item && ready && detail && (

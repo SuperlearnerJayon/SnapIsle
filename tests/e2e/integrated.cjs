@@ -54,9 +54,11 @@ const screenshot = async (p, id) => {
       assert.equal(item.memory.location.source, 'GPS');
       const tag = p.getByRole('dialog', { name: label + '的相遇名牌' });
       await tag.waitFor();
-      await button(tag, '查看原片').click();
+      await tag.getByRole('link', { name:'查看档案' }).click();
+      await button(p, '照片与工具').click();
+      await p.getByText('管理私人档案').click();
       await p.locator('dialog .personalActions h2').filter({ hasText: label }).waitFor();
-      await p.locator('.stage canvas').waitFor();
+
       await button(p, '捏捏乐').click();
       const toy = p.locator('.squeeze canvas');
       await toy.waitFor();
@@ -71,7 +73,7 @@ const screenshot = async (p, id) => {
       await screenshot(p, 'return');
       await button(p, '看原片').click();
       await p.getByText('看看它的后来').click();
-      await p.locator('.entityHero').waitFor();
+      await p.locator('.calendar').waitFor();
       return item.memory;
     }
     const ma = await bring(a, '南门小猫', 'public/demo/gate.webp');
@@ -85,6 +87,7 @@ const screenshot = async (p, id) => {
       assert.equal((await c.request.get(path)).status(), 404);
     }
     console.log('PASS private collection, 3D touch, cross-session media protection');
+    await button(c, '照片与工具').click();
     await button(c, '分享一张').click();
     await c.getByPlaceholder('给看到它的人留一句话').fill('新窝还在');
     const published = c.waitForResponse(
@@ -96,8 +99,7 @@ const screenshot = async (p, id) => {
     await a.goto('/');
     await a.locator('.hint').waitFor();
     await a.locator('.hint').click();
-    await button(a, '查看原片').click();
-    await a.getByText('看看它的后来').click();
+    await a.getByRole('link',{name:'查看档案'}).click();
     await a.getByText('新窝还在').waitFor();
     assert.equal(await a.getByText('私人备注小橘').count(), 0);
     await screenshot(a, 'archive');
@@ -109,29 +111,22 @@ const screenshot = async (p, id) => {
     assert.equal((await c.request.get(mb.media.originalUrl)).status(), 200);
     console.log('PASS publish, hints, revoke, private original survives');
     page = a;
-    await button(a, '写一句').click();
+    await button(a, '全部评论').click();
     await a.getByLabel('留句话').fill('还好你还在');
-    await button(a, '留下这句话').click();
+    await button(a, '发送评论').click();
     // The textarea still contains the draft until the server confirms and the archive reloads.
-    await a.locator('.comment p').filter({ hasText: '还好你还在' }).waitFor();
+    await a.locator('.voices article p').filter({ hasText: '还好你还在' }).waitFor();
+    await button(a,'关闭').click();
+    await button(a,'我来取名').click();
     await a.getByLabel('新名字').fill('煎蛋');
     await button(a, '送一颗心').click();
-    await a.locator('.nameChoice[aria-pressed=true]').filter({ hasText: '煎蛋' }).waitFor();
-    await button(a, '许个心愿').click();
-    await a.getByPlaceholder('心愿标题').fill('帮我看一眼');
-    await a.getByPlaceholder('希望路过的人帮你做什么？').fill('它还好吗');
-    await a.locator('dialog input[type=number]').fill('20');
-    await button(a, '发布心愿').click();
-    await a.getByText('可用 80 · 冻结 20').waitFor();
-    page = c;
-    await c.reload();
-    const wish = c.locator('.wish').filter({ hasText: '帮我看一眼' });
-    await wish.getByText('给 TA 回信').click();
-    await c.getByPlaceholder('想告诉 TA 什么？').fill('睡得很香');
-    await c.getByLabel('上传回图').setInputFiles('public/demo/snow.webp');
-    await c.getByText('移除照片').waitFor();
-    await button(c, '发送回信').click();
-    await c.locator('.letter').getByText('睡得很香').waitFor();
+    await a.locator('.almanac button[aria-pressed=true]').filter({hasText:/人喜欢这个名字|煎蛋/}).waitFor();
+    // Entity pages no longer host activities. Exercise the existing private settlement API.
+    const wish = (await (await a.request.post('/api/actions',{failOnStatusCode:true,data:{
+      entityId:'E17',kind:'WISH',title:'帮我看一眼',description:'它还好吗',coinAmount:20,idempotencyKey:'wish'
+    }})).json()).action;
+    const imageDataUrl='data:image/webp;base64,'+require('node:fs').readFileSync('public/demo/snow.webp').toString('base64');
+    await c.request.post('/api/actions/'+wish.actionId+'/replies',{failOnStatusCode:true,data:{text:'睡得很香',imageDataUrl,idempotencyKey:'reply'}});
     page = a;
     await a.goto('/me');
     await a.getByText('睡得很香').waitFor();

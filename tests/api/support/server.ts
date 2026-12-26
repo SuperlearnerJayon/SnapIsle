@@ -21,6 +21,7 @@ export class DemoServer {
       SNAPISLE_IDENTIFY_PROVIDER: provider,
       OPENAI_VISION_MODEL: 'stub',
       SNAPISLE_IDENTIFY_TIMEOUT_MS: '1000', DEEPSEEK_VISION_MODEL: 'stub',
+      SNAPISLE_SUGGEST_TIMEOUT_MS: '650', DEEPSEEK_TEXT_MODEL: 'stub-text',
       DEEPSEEK_BASE_URL: modelUrl, OPENAI_BASE_URL: modelUrl,
       DEEPSEEK_API_KEY: 'local-test', OPENAI_API_KEY: 'local-test',
     };

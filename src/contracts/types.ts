@@ -497,3 +497,70 @@ export interface StickerResponse {
   coinsSpent: number;
   createdAt: string;
 }
+
+/* =========================
+ * 9. 地图分享、评论与心愿 HTTP DTO
+ * ========================= */
+
+/** GET /api/map。bbox 顺序为西、南、东、北，用英文逗号分隔。重叠时重复传 entityId，另带 X-Map-Share 头。 */
+export type MapQuery =
+  | { mode: 'PERSONAL' | 'PUBLIC'; bbox?: string }
+  | { mode: 'OVERLAP'; entityId: string[]; bbox?: string };
+
+/** POST /api/map/shares，仅选本人已收藏的公共实体。 */
+export interface CreateMapShareRequest {
+  entityIds: string[];
+}
+
+/** 新码替换旧码，30 分钟过期；DELETE /api/map/shares/current 撤销后返回 204。 */
+export interface MapShareResponse {
+  shareCode: string;
+  expiresAt: string;
+}
+
+/** POST /api/entities/[entityId]/comments */
+export interface CreateCommentRequest {
+  body: string;
+}
+
+export interface CreateCommentResponse {
+  comment: EntityComment;
+}
+
+/** 行动写入的返回值。发起人看全部回信，回复者仅看自己的，其他人看到空数组。 */
+export interface ActionView {
+  action: EntityAction;
+  replies: ActionReply[];
+}
+
+/** GET /api/entities/[entityId]/actions 或 /api/me/actions（含已完成和已取消）。 */
+export interface ListActionsResponse {
+  items: ActionView[];
+}
+
+/** POST /api/actions。coinAmount 为非负整数，0 表示免费。每次新操作用新键，重试沿用原键。 */
+export interface CreateActionRequest {
+  entityId: string;
+  kind: 'WISH';
+  title: string;
+  description: string;
+  coinAmount: number;
+  idempotencyKey: string;
+}
+
+/** POST /api/actions/[actionId]/replies。至少提交一项，照片只给回信双方看。 */
+export type ReplyActionRequest = { idempotencyKey: string } & (
+  | { text: string; imageDataUrl?: string }
+  | { text?: string; imageDataUrl: string }
+);
+
+/** POST /api/actions/[actionId]/accept。仅发起人可验收本单中的一封回信。 */
+export interface AcceptActionRequest {
+  replyId: string;
+  idempotencyKey: string;
+}
+
+/** POST /api/actions/[actionId]/cancel。仅发起人可在验收前取消。 */
+export interface CancelActionRequest {
+  idempotencyKey: string;
+}

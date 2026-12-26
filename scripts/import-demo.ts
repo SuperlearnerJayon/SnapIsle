@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
-import type { CreatePublicEntityRequest, CreateActionRequest } from '../src/contracts/types';
+import type { CreatePublicEntityRequest, CreateActionRequest, VoteEntityNameRequest } from '../src/contracts/types';
 
 const examples = [
   { id: 'E17', name: '门卫', model: 'cat', zone: '南门红砖台阶', lat: 30.5362, lng: 114.3641,
@@ -63,7 +63,7 @@ async function main() {
     } satisfies CreateActionRequest);
     const { action } = z.object({ action: z.object({ actionId: id }) }).parse(wish);
     console.log(`E17 心愿 → actionId=${action.actionId}`);
-    await request('PUT', `${path}/vote`, { newName: '烤肠税征收员', nameSource: 'ASSISTED' });
+    await request('PUT', `${path}/vote`, { newName: '烤肠税征收员' } satisfies VoteEntityNameRequest);
   }
   console.log('已导入 5 份公开档案、1 条评论、1 个免费心愿和 1 票。');
 }

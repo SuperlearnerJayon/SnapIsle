@@ -4,6 +4,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Browser } from './browser';
+import Database from 'better-sqlite3';
 
 /** 使用真实生产构建，独占临时数据库和端口。重启时只换进程。 */
 export class DemoServer {
@@ -37,6 +38,17 @@ export class DemoServer {
     this.env.IMAGE_API_KEY = 'local-image-test';
     this.env.OPENAI_IMAGE_MODEL = 'stub-image';
     this.env.SNAPISLE_STICKER_TIMEOUT_MS = String(timeoutMs);
+  }
+
+  disableCloudServices() {
+    for (const name of ['DEEPSEEK_API_KEY', 'OPENAI_API_KEY', 'IMAGE_API_KEY', 'IMAGE_API_BASE_URL',
+      'SNAPISLE_MODEL3D_PROVIDER', 'SNAPISLE_MODEL3D_MODEL']) delete this.env[name];
+  }
+
+  useLegacyStickerSchema() {
+    const db = new Database(this.env.SNAPISLE_DB_PATH!);
+    try { db.exec('ALTER TABLE stickers DROP COLUMN errorReason'); }
+    finally { db.close(); }
   }
 
   browser() {

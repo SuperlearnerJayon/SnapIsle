@@ -9,6 +9,7 @@ import { Shore } from './Shore';
 import { Compare } from './Compare';
 import { useDiscovery } from './useDiscovery';
 import { coordinates, SearchLocation } from './SearchLocation';
+import { earliestEncounterDay, encounterDateAtNoon, validEncounterDate } from '@/shared/encounter-date';
 
 export type Shot = { id: string; src: string; takenAt: string };
 export type SaveAction = SaveToIslandRequest['intent'] | 'CREATE';
@@ -74,6 +75,7 @@ export function Draft({ shot, enabled, target, action, setAction }: Props) {
   }
   async function save(action: SaveAction) {
     if (lock.current || blocked) return;
+    if (!validEncounterDate(takenAt)) return warn('请将相遇日期设为 1900 年至今天之间。');
     const common = {
       originalImageDataUrl: shot.src,
       privateName: selected?.viewerPersonal ? undefined : name.trim() || undefined,
@@ -180,9 +182,12 @@ export function Draft({ shot, enabled, target, action, setAction }: Props) {
               <textarea aria-label="记忆" rows={2} maxLength={500} placeholder="这一天，想记住什么？（选填）"
                 value={note} onChange={(e) => write(e.target.value)} />
               <label className="shotDay">相遇日期
-                <input type="date" aria-label="相遇日期" value={localDay(takenAt)} max={localDay(new Date().toISOString())}
+                <input type="date" aria-label="相遇日期" value={localDay(takenAt)} min={earliestEncounterDay} max={localDay(new Date().toISOString())}
                   onChange={(e) => {
-                    if (e.target.value && e.target.validity.valid) date(new Date(e.target.value + 'T12:00:00').toISOString());
+                    if (e.target.value && e.target.validity.valid) {
+                      date(encounterDateAtNoon(e.target.value));
+                      warn('');
+                    } else warn('请将相遇日期设为 1900 年至今天之间。');
                   }} />
               </label>
             </div>

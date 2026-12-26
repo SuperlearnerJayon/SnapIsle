@@ -110,6 +110,7 @@ const remote = {
     request<UpdateCollectionResponse>('/me/collections/' + encodeURIComponent(id), 'PATCH', body),
   identify: (body: IdentifyRequest, signal?: AbortSignal) =>
     request<IdentifyResult>('/ai/identify', 'POST', body, {}, true, signal),
+  identifyStatus: () => request<{ available: boolean }>('/ai/identify'),
   save: (body: SaveToIslandRequest) => request<SaveToIslandResponse>('/me/collections', 'POST', body),
   create: (body: CreatePublicEntityRequest) => request<CreatePublicEntityResponse>('/entities', 'POST', body),
   memory: (id: string) => request<GetMemoryResponse>('/me/memories/' + encodeURIComponent(id)),

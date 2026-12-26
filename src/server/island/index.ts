@@ -228,7 +228,7 @@ function saveCard(store: Store, userId: string, input: SaveToIslandRequest, memo
   // 未关联时每次相遇建立独立条目；再遇保留已有私名、首张原片和槽位。
   const values = {
     personalEntityId: randomUUID(), ownerUserId: userId, entityId: input.entityId, memoryId, now,
-    privateName: input.privateName ?? null, defaultName: entity?.currentName ?? '我的收藏',
+    privateName: input.privateName ?? null, defaultName: entity?.currentName ?? '未命名相遇',
     modelHint: input.modelHint ?? entity?.modelHint ?? 'object', broughtHome: Number(input.intent === 'BRING_HOME'),
   };
   const card = store.db.prepare<typeof values, { personalEntityId: string }>(`

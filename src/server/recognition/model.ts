@@ -59,7 +59,7 @@ const config = z.object({
 
 function settings(env: NodeJS.ProcessEnv, providerOverride?: 'deepseek') {
   const provider = z.enum(['deepseek', 'openai']).default('deepseek').safeParse(providerOverride ?? env.SNAPISLE_IDENTIFY_PROVIDER);
-  if (!provider.success) throw new DomainError('INTERNAL_ERROR', '识图服务商配置无效');
+  if (!provider.success) throw new DomainError('IDENTIFY_UNAVAILABLE', '云端识图暂不可用，可以使用本机比对或手动查找。');
   const result = config.safeParse({
     timeoutMs: env.SNAPISLE_IDENTIFY_TIMEOUT_MS,
     ...(provider.data === 'deepseek' ? {
@@ -72,8 +72,12 @@ function settings(env: NodeJS.ProcessEnv, providerOverride?: 'deepseek') {
       model: env.OPENAI_VISION_MODEL ?? 'gpt-6.2-sol',
     }),
   });
-  if (!result.success) throw new DomainError('INTERNAL_ERROR', `识图配置无效：${result.error.issues[0].path.join('.')}`);
+  if (!result.success) throw new DomainError('IDENTIFY_UNAVAILABLE', '云端识图尚未就绪，可以使用本机比对或手动查找。');
   return { ...result.data, provider: provider.data };
+}
+
+export function identifyAvailable(env: NodeJS.ProcessEnv = process.env) {
+  try { settings(env); return true; } catch { return false; }
 }
 
 const image = (url: string) => ({ type: 'image_url' as const, image_url: { url } });

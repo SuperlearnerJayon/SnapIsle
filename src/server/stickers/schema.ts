@@ -9,6 +9,7 @@ export const stickerSchema = `
     expiresAt INTEGER NOT NULL,
     mediaId TEXT UNIQUE REFERENCES media(mediaId),
     errorCode TEXT CHECK (errorCode IN ('STICKER_FAILED','STICKER_UNAVAILABLE','STICKER_TIMEOUT')),
+    errorReason TEXT,
     CHECK (mediaId IS NULL OR errorCode IS NULL),
     UNIQUE (ownerUserId, idempotencyKey)
   );

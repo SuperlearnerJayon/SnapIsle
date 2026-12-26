@@ -32,6 +32,7 @@ test('异步实体外观：生产 HTTP 与独立 worker', { timeout: 120_000 }, 
   const jobs = await Promise.all([viewer, owner, viewer, owner].map(user => model(user, id, 202)));
   const pending = await model(owner, id);
   assert.equal(pending.status, 'PENDING');
+  assert.equal(pending.workerAvailable, false);
   for (const job of jobs) assert.equal(job.jobId, pending.jobId);
   assert.equal(slow.count, 0);
   server.startWorker();
@@ -44,6 +45,7 @@ test('异步实体外观：生产 HTTP 与独立 worker', { timeout: 120_000 }, 
     assert.ok(!held.body.includes(secret), '慢模型请求泄漏私人信息');
   }
   assert.equal((await model(viewer, id)).status, 'GENERATING');
+  assert.equal((await model(viewer, id)).workerAvailable, true);
   assert.equal((await model(owner, id, 202)).jobId, pending.jobId);
   // 慢响应尚未释放，另一个真实写请求必须能完成。
   await collect(viewer, 'E17', 'while-generating');
@@ -101,6 +103,7 @@ test('异步实体外观：生产 HTTP 与独立 worker', { timeout: 120_000 }, 
   await slow.next();
   assert.equal((await model(owner, interrupted)).status, 'GENERATING');
   await server.interruptWorker();
+  assert.equal((await model(owner, interrupted)).workerAvailable, false);
   const waiting = (await archive(owner, 'waiting')).entity.entityId;
   assert.equal((await model(owner, waiting, 202)).status, 'PENDING');
   server.startWorker();

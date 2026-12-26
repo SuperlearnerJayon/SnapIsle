@@ -27,7 +27,10 @@ export async function model(user: Browser, id: string, postStatus?: 200 | 202) {
   const response = await user.send(path(id), postStatus ? 'POST' : 'GET');
   assert.equal(response.status, postStatus ?? 200, path(id));
   const value: EntityModelResponse = await response.json();
-  assert.deepEqual(Object.keys(value).sort(), ['entityId', 'errorCode', 'jobId', 'spec', 'status']);
+  const queued = value.status === 'PENDING' || value.status === 'GENERATING';
+  assert.deepEqual(Object.keys(value).sort(), ['entityId', 'errorCode', 'jobId', 'spec', 'status',
+    ...(queued ? ['workerAvailable'] : [])]);
+  if (queued) assert.equal(typeof value.workerAvailable, 'boolean');
   assert.equal(value.entityId, id);
   if (postStatus === 202) assert.ok(['PENDING', 'GENERATING'].includes(value.status));
   if (value.status === 'PENDING' || value.status === 'GENERATING') {

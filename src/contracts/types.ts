@@ -26,6 +26,8 @@ export type ApiErrorCode =
   | 'IDENTIFY_INCONCLUSIVE'
   | 'IDENTIFY_TIMEOUT'
   | 'IDENTIFY_PARSE_FAILED'
+  | 'IDENTIFY_UNAVAILABLE'
+  | 'MODEL_UNAVAILABLE'
   | 'STICKER_FAILED'
   | 'STICKER_UNAVAILABLE'
   | 'STICKER_TIMEOUT'
@@ -625,6 +627,8 @@ export interface EntityModelResponse {
   jobId: string | null;
   spec: EntityThreeModelSpec | null;
   errorCode: string | null;
+  /** Single-host worker heartbeat; only included for queued/running jobs. */
+  workerAvailable?: boolean;
 }
 
 /* =========================

@@ -45,6 +45,9 @@ function openStore(): Store {
     db.exec(archiveSchema);
     db.exec(islandSchema);
     db.exec(stickerSchema);
+    // Additive migration for existing demo stores; retain all media and ledger rows.
+    const stickerColumns = db.prepare('PRAGMA table_info(stickers)').all() as { name: string }[];
+    if (!stickerColumns.some(column => column.name === 'errorReason')) db.exec('ALTER TABLE stickers ADD COLUMN errorReason TEXT');
     db.exec(contributionSchema);
     db.exec(entityModelSchema);
     db.exec(subscriptionSchema);

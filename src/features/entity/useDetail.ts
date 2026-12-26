@@ -23,12 +23,14 @@ export function useDetail(id: string, initial: string | null) {
   useEffect(() => {
     void reload();
     const refresh = () => { if (!document.hidden) void reload(); };
-    const timer = window.setInterval(refresh, 15000);
+    const timer = window.setInterval(refresh, 8000);
     document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('focus', refresh);
     return () => {
       ++serial.current;
       clearInterval(timer);
       document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('focus', refresh);
     };
   }, [reload]);
   return { data, error, selected, select, reload };

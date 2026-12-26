@@ -449,14 +449,14 @@ export default function Island() {
           item={item}
           memoryId={choice?.memory}
           close={async (changed: boolean, removed = false) => {
-            closeChoice();
             if (changed) {
               const currentScene = scene.current;
               if (removed) await currentScene?.depart(item.personalEntityId);
               if (currentScene !== scene.current) return;
+              closeChoice();
               draw(false);
               reload();
-            }
+            } else closeChoice();
           }}
         />
       )}

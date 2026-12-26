@@ -131,11 +131,17 @@ export async function verifyRefunds(server: DemoServer, stub: ImageStub) {
   await balance(me, 100, 0);
   for (const [mode, status, code] of [
     ['failure', 502, 'STICKER_FAILED'], ['quota', 503, 'STICKER_UNAVAILABLE'], ['timeout', 504, 'STICKER_TIMEOUT'],
+    ['rate', 503, 'STICKER_UNAVAILABLE'], ['unavailable', 503, 'STICKER_UNAVAILABLE'],
   ] as const) {
     const body: CreateStickerRequest = { ...input, idempotencyKey: mode };
     const start = stub.requests.length;
     stub.use(mode);
     await me.error(create, status, code, 'POST', body);
+    if (code === 'STICKER_UNAVAILABLE') {
+      const replay = await me.send(create, 'POST', body);
+      assert.equal((await replay.json()).details.reason,
+        mode === 'quota' ? 'QUOTA' : mode === 'rate' ? 'RATE_LIMITED' : 'UPSTREAM');
+    }
     await balance(me, 100, 0);
     stub.use('success');
     await me.error(create, status, code, 'POST', body);

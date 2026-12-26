@@ -79,8 +79,10 @@ export function FlashPanel({ id, name, changed }: { id: string; name: string; ch
     [minutes, duration] = useState(30);
   const key = useRef(''),
     lock = useRef(false);
+  const validGoal = Number.isInteger(goal) && goal >= 2 && goal <= 30;
   async function act(cmd: FlashCommand) {
     if (lock.current) return;
+    if (cmd.op === 'create' && !validGoal) return warn('成局人数须为 2–30 的整数（含发起人）。');
     if (cmd.op === 'cancel' && !window.confirm('取消后，已经加入的人也会看到取消状态。确定取消？')) return;
     lock.current = true;
     wait(true);
@@ -163,6 +165,8 @@ export function FlashPanel({ id, name, changed }: { id: string; name: string; ch
                   min="2"
                   max="30"
                   required
+                  step="1"
+                  aria-invalid={!validGoal}
                   value={goal || ''}
                   onChange={(e) => need(Number(e.target.value))}
                 />
@@ -179,6 +183,7 @@ export function FlashPanel({ id, name, changed }: { id: string; name: string; ch
               </label>
             </div>
           </fieldset>
+          {!validGoal && <small role="alert">成局人数须为 2–30 的整数（含发起人）。</small>}
           <small>免费 · 发起人计 1 人，达标后仍可加入。集合点会公开，请勿填写私人地址。</small>
           <div className="line">
             <button
@@ -192,7 +197,7 @@ export function FlashPanel({ id, name, changed }: { id: string; name: string; ch
             >
               返回
             </button>
-            <button type="submit" className="primary" disabled={busy || !!error || !title.trim() || !place.trim()}>
+            <button type="submit" className="primary" disabled={busy || !!error || !title.trim() || !place.trim() || !validGoal}>
               立即发起
             </button>
           </div>

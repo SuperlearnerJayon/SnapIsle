@@ -96,6 +96,8 @@ export async function verifyQqGroup(server: DemoServer) {
   await keeper.json(collections, 'POST', {
     intent: 'BRING_HOME', entityId: entity.entityId, originalImageDataUrl: orange, idempotencyKey: 'keeper',
   });
+  assert.equal((await creator.json<EntityDetailResponse>(detail)).canEditQqGroup, true);
+  assert.equal((await keeper.json<EntityDetailResponse>(detail)).canEditQqGroup, false);
   async function update(body: UpdateQqGroupRequest) {
     assert.deepEqual(await creator.json<UpdateQqGroupResponse>(path, 'PATCH', body), body);
     assert.equal((await keeper.json<EntityDetailResponse>(detail)).entity.qqGroupNumber, body.qqGroupNumber);

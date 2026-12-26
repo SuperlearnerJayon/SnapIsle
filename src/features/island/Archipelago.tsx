@@ -46,6 +46,8 @@ export function Archipelago({
   commit,
   close,
   initial,
+  inspect,
+  omitted,
 }: {
   world: World;
   active: IslandInfo;
@@ -54,6 +56,8 @@ export function Archipelago({
   commit: (world: World, id: string) => Promise<void>;
   close: () => void;
   initial: 'list' | 'move';
+  inspect: (id: string) => void;
+  omitted: string[];
 }) {
   const items = entries.filter((p) => p.onIsland);
   const [page, go] = useState<'list' | 'new' | 'edit' | 'move'>(initial);
@@ -144,6 +148,20 @@ export function Archipelago({
             <button className="basic" onClick={() => go('move')}>
               整理「{active.name}」的收藏
             </button>
+            {items.some(p => islandOf(world, p.personalEntityId) === active.id) && (
+              <section aria-label="岛上目录">
+                <h3>{active.name}的相遇</h3>
+                <div className="isleGrid">
+                  {items.filter(p => islandOf(world, p.personalEntityId) === active.id).map(p => (
+                    <button key={p.personalEntityId} onClick={() => inspect(p.personalEntityId)}>
+                      <Photo src={p.coverMedia.thumbUrl} />
+                      <strong>{p.privateName}</strong>
+                      <small>{omitted.includes(p.personalEntityId) ? '暂留册中 · 看原片' : '查看相遇'}</small>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
             {world.islands.length < 8 && (
               <button
                 className="primary"

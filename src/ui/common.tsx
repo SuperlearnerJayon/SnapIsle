@@ -1,7 +1,8 @@
 'use client'
 import {useRef,useEffect,type ReactNode,useState} from 'react'
-import {Camera,ArrowLeft,BookOpen,Map,TreePalm,X,ImageOff,LoaderCircle} from 'lucide-react'
+import {Camera,ArrowLeft,BookOpen,Map,TreePalm,UserRound,X,ImageOff,LoaderCircle} from 'lucide-react'
 import Link from 'next/link'
+import './navigation.css'
 import {preview} from '@/client/api'
 export function dateText(date:string){return new Date(date).toLocaleDateString('zh-CN',{year:'numeric',month:'long',day:'numeric'})}
 export function Photo({src,alt='',className=''}:{src:string,alt?:string,className?:string}){
@@ -11,8 +12,26 @@ export function Photo({src,alt='',className=''}:{src:string,alt?:string,classNam
 export function Top({title,back='/',children}:{title:string,back?:string,children?:ReactNode}){
  return <header className="top"><Link className="circle" href={back} aria-label="返回"><ArrowLeft/></Link><strong>{title}</strong>{children||<span className="topTag">{preview?'本机样例':'拍拍岛'}</span>}</header>
 }
-export function Nav({active='island'}:{active?:'island'|'map'|'me'}){
- return <nav className="dock"><Link href="/map"><Map/>地图</Link><Link className="shutter" href="/capture" aria-label="拍一下"><Camera strokeWidth={2.2}/></Link><Link href="/me"><BookOpen/>图鉴</Link></nav>
+const destinations = [
+  { id: 'island', href: '/', label: '我的空间', icon: TreePalm },
+  { id: 'map', href: '/map', label: '地图', icon: Map },
+  { id: 'capture', href: '/capture', label: '拍一拍', icon: Camera },
+  { id: 'archive', href: '/archive', label: '档案馆', icon: BookOpen },
+  { id: 'me', href: '/me', label: '我的', icon: UserRound },
+] as const
+
+export function Nav({active = 'island'}: {active?: typeof destinations[number]['id']}) {
+  return (
+    <nav className="dock isleNav" data-floating={active === 'island'} aria-label="主导航">
+      {destinations.map(({id, href, label, icon: Icon}) => (
+        <Link key={id} href={href} aria-current={active === id ? 'page' : undefined}
+          className={id === 'capture' ? 'shutter' : undefined}>
+          <span><Icon aria-hidden="true" size={22} /></span>
+          {label}
+        </Link>
+      ))}
+    </nav>
+  )
 }
 export function Sheet({title,close,children}:{title:string,close:()=>void,children:ReactNode}){
  const ref=useRef<HTMLDialogElement>(null)

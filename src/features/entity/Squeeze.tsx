@@ -1,20 +1,27 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { Loading } from '@/ui/common';
-export default function Squeeze({ id }: { id: string }) {
+type Source = { memoryId: string } | { contributionId: string };
+
+export default function Squeeze(source: Source) {
+  const isPublic = 'contributionId' in source;
+  const id = isPublic ? source.contributionId : source.memoryId;
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [phase, set] = useState('loading');
+  const [phase, set] = useState<'loading' | 'error' | 'ready'>('loading');
+  const [attempt, retry] = useState(0);
   useEffect(() => {
     const el = canvas.current!,
       controller = new AbortController();
     let release = () => {};
+    set('loading');
     async function start() {
-      const [T, { loadKeepsake }] = await Promise.all([
+      const [T, { loadKeepsake, loadPublicKeepsake }] = await Promise.all([
         import('three'),
         import('../island/scene/keepsake'),
       ]);
       if (controller.signal.aborted) return;
-      const asset = await loadKeepsake(id, controller.signal);
+      const load = isPublic ? loadPublicKeepsake : loadKeepsake;
+      const asset = await load(id, controller.signal);
       if (controller.signal.aborted) {
         asset.dispose();
         return;
@@ -29,6 +36,7 @@ export default function Squeeze({ id }: { id: string }) {
       const key = new T.DirectionalLight(0xfff4df, 2.5);
       key.position.set(-3, 4, 5);
       scene.add(key, new T.HemisphereLight(0xfffdea, 0xffdbc3, 2), mesh);
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       const attr = mesh.geometry.getAttribute('position'),
         rest = attr.array.slice();
       let x = 0,
@@ -43,8 +51,10 @@ export default function Squeeze({ id }: { id: string }) {
       function render(t: number) {
         const dt = Math.min(1.5, (t - last) / 16.67 || 1);
         last = t;
-        speed = (speed + ((down ? 1 : 0) - k) * spring * dt) * Math.pow(0.73, dt);
-        k += speed * dt;
+        speed = reduced ? 0 : (speed + ((down ? 1 : 0) - k) * spring * dt) * Math.pow(0.73, dt);
+        k = reduced ? (down ? 0.32 : 0) : k + speed * dt;
+        const moving = !reduced && Math.abs(k - (down ? 1 : 0)) + Math.abs(speed) > 0.002;
+        if (!moving && !down) k = speed = 0;
         for (let i = 0; i < attr.count; i++) {
           const a = rest[i * 3],
             b = rest[i * 3 + 1],
@@ -61,7 +71,7 @@ export default function Squeeze({ id }: { id: string }) {
         mesh.geometry.computeVertexNormals();
         mesh.rotation.set(-0.12 - dy * 0.46 * k, -0.13 + dx * 0.6 * k, 0.05 * k);
         renderer.render(scene, camera);
-        frame = Math.abs(k - (down ? 1 : 0)) + Math.abs(speed) > 0.002 ? requestAnimationFrame(render) : 0;
+        frame = moving ? requestAnimationFrame(render) : 0;
       }
       function wake() {
         if (!frame) {
@@ -77,12 +87,12 @@ export default function Squeeze({ id }: { id: string }) {
         ];
       }
       el.onpointerdown = (e) => {
-        if (!e.isPrimary) return;
+        if (!e.isPrimary || e.button !== 0) return;
         el.setPointerCapture(e.pointerId);
         down = true;
         [x, y] = point(e);
         dx = dy = 0;
-        navigator.vibrate?.(9);
+        if (!reduced) navigator.vibrate?.(9);
         wake();
       };
       el.onpointermove = (e) => {
@@ -109,11 +119,14 @@ export default function Squeeze({ id }: { id: string }) {
           wake();
         }
       };
-      el.onkeyup = el.onblur = () => {
+      function reset() {
         down = false;
         wake();
-      };
+      }
+      el.onkeyup = el.onblur = reset;
+      window.addEventListener('blur', reset);
       release = () => {
+        window.removeEventListener('blur', reset);
         cancelAnimationFrame(frame);
         asset.dispose();
         renderer.dispose();
@@ -137,7 +150,7 @@ export default function Squeeze({ id }: { id: string }) {
       controller.abort();
       release();
     };
-  }, [id]);
+  }, [id, isPublic, attempt]);
   return (
     <div className="squeeze">
       <canvas
@@ -150,7 +163,12 @@ export default function Squeeze({ id }: { id: string }) {
       {phase === 'ready' ? (
         <small>按住拖一拖，松手让它弹回来</small>
       ) : (
-        <Loading error={phase === 'error' ? '这枚纪念章暂时打不开，原片仍在。' : undefined} />
+        <Loading
+          error={phase === 'error'
+            ? isPublic ? '捏捏乐暂时打不开，照片可能已撤回。' : '这枚纪念章暂时打不开，原片仍在。'
+            : undefined}
+          retry={() => retry((n) => n + 1)}
+        />
       )}
     </div>
   );

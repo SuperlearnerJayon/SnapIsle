@@ -1,8 +1,13 @@
 // Procedural terrain and low-poly actors, ported from the team's original island prototype.
+import { atmosphere } from './atmosphere';
 import { watchModels } from './public';
 import { loadKeepsake } from './keepsake';
+import { layoutFor, angle } from './layout';
+import { tintedModel } from './model';
+import { buildModel } from '@/shared/island-model';
 import * as T from 'three';
-export function createWalk(canvas, slots, onPick, onBlank, atNight, { world, active: isle, visit }) {
+let entered = false;
+export function createWalk(canvas, slots, onPick, onBlank, light, { world, active: isle, visit, arrivalId }) {
   const themes = {
     meadow: ['#aecf65', '#50c8cb', '#f8bf4c'],
     pets: ['#c2d874', '#59c6c9', '#ed8159'],
@@ -14,10 +19,8 @@ export function createWalk(canvas, slots, onPick, onBlank, atNight, { world, act
   let editing = false,
     wide = false,
     carrying;
-  const placed = new Map(
-    world.places.filter((p) => p.island === isle.id && p.x != null).map((p) => [p.id, p]),
-  );
-  const items = slots.map((item) => item.slot);
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const intro = !entered && !reduced;
   const renderer = new T.WebGLRenderer({
     canvas,
     alpha: false,
@@ -28,7 +31,7 @@ export function createWalk(canvas, slots, onPick, onBlank, atNight, { world, act
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFShadowMap;
   renderer.setPixelRatio(Math.min(1.75, devicePixelRatio));
-  const { sin, cos, PI, abs, sqrt, max, min, atan2, hypot } = Math,
+  const { sin, cos, PI, abs, max, min, atan2, hypot } = Math,
     TAU = PI * 2,
     V = T.Vector3,
     C = T.Color,
@@ -61,11 +64,9 @@ export function createWalk(canvas, slots, onPick, onBlank, atNight, { world, act
   const geo = {},
     solid = new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }),
     glow = new T.MeshBasicMaterial({ color: 0xffda81 }),
-    objlist = [],
     targetList = [],
     anim = [],
     blocks = [],
-    fx = [],
     allgeo = new Set();
   function group(p, x = 0, y = 0, z = 0, a = 0) {
     let g = new T.Group();
@@ -74,7 +75,7 @@ export function createWalk(canvas, slots, onPick, onBlank, atNight, { world, act
     p.add(g);
     return g;
   }
-  const land = group(scene);
+  const land = group(scene), park = group(scene);
   function unit(k, fn) {
     return geo[k] || (geo[k] = fn().toNonIndexed());
   }
@@ -153,8 +154,9 @@ export function createWalk(canvas, slots, onPick, onBlank, atNight, { world, act
     m.position.set(x, y, z);
     m.scale.set(w, h, d);
     p.add(m);
-    m.index = i;
+    m.userData.destination = i;
     targetList.push(m);
+    return m;
   }
   const occluders = [];
   function maskFor(g) {
@@ -168,7 +170,9 @@ export function createWalk(canvas, slots, onPick, onBlank, atNight, { world, act
     });
     fade.transparent = true;
     fade.depthWrite = false;
-    occluders.push({ fade, list, windows, root: g });
+    const mask = { fade, list, windows, root: g };
+    occluders.push(mask);
+    return mask;
   }
   const nightLamps = [];
   function lantern(x, y, z, size) {
@@ -176,18 +180,6 @@ export function createWalk(canvas, slots, onPick, onBlank, atNight, { world, act
     l.position.set(x, y, z);
     scene.add(l);
     nightLamps.push(l);
-  }
-  function day(n) {
-    sky.color.set(n ? '#849cf6' : '#fff6ed');
-    sky.groundColor.set(n ? '#9e789e' : '#dac8cf');
-    sky.intensity = n ? 1.26 : 1.65;
-    sun.color.set(n ? '#829df8' : '#ffe6be');
-    sun.intensity = n ? 1.22 : 2.16;
-    fill.color.set(n ? '#8776cb' : '#dae8ff');
-    fill.intensity = n ? 0.55 : 0.38;
-    glow.color.set(n ? '#ffdf90' : '#f6db9c');
-    nightLamps.forEach((l) => (l.intensity = n ? 7 : 0));
-    atNight = n;
   }
   function block(x, z, w, d = w) {
     blocks.push({ x, z, w, d });
@@ -213,6 +205,8 @@ export function createWalk(canvas, slots, onPick, onBlank, atNight, { world, act
     depthWrite: false,
   });
 
+  const weather = atmosphere(scene, water, { sky, sun, fill, glow, lamps: nightLamps, ao }, typeof light === 'boolean' ? (light ? 'night' : 'day') : light, reduced);
+
   function coast(radius, a) {
     return (1 + 0.035 * cos(7 * a) + 0.023 * sin(9 * a + 1) + 0.041 * sin(4 * a)) * radius;
   }
@@ -235,9 +229,7 @@ export function createWalk(canvas, slots, onPick, onBlank, atNight, { world, act
     shape(p, buf, c, x, y - height, z, 1, 1, 1, -PI / 2);
     buf.dispose();
   }
-  const sea = group(scene),
-    base = group(scene);
-  box(sea, water, 0, -1.84, 0, 160, 0.2, 160);
+  const base = group(scene);
   for (const [sc, c, y] of [
     [1.22, '#65d8d0', -1.73],
     [1.14, '#86e5d6', -1.72],
@@ -265,7 +257,6 @@ export function createWalk(canvas, slots, onPick, onBlank, atNight, { world, act
     }
     block(x, z, w, d);
   }
-  bake(sea, false);
   bake(base);
   const ripples = group(scene);
   for (let i = 0; i < 560; i++) {
@@ -314,6 +305,7 @@ export function createWalk(canvas, slots, onPick, onBlank, atNight, { world, act
       g.computeVertexNormals();
     }
     shape(path, g, '#edcc91', 0, layerY, 0, 1, 1, 1);
+    g.dispose();
     for (let j = 0; j < steps * 1.2; j++) {
       const a = spline.getPointAt(R());
       box(
@@ -376,7 +368,12 @@ export function createWalk(canvas, slots, onPick, onBlank, atNight, { world, act
       box(p, '#fcb829', xx, y + h + 0.052, zz, 0.063, 0.031, 0.06);
     }
   }
+  const foliage = [];
   function bush(p, x, z, r, y = 0) {
+    if (!y && (p === land || p === park)) {
+      p = group(p);
+      foliage.push({ x, z, r, g: p });
+    }
     for (let j = 0; j < 4; j++)
       rock(
         p,
@@ -518,6 +515,7 @@ export function createWalk(canvas, slots, onPick, onBlank, atNight, { world, act
     lit(post, x, 1.96, z, 0.295, 0.46, 0.295);
     cyl(post, '#354642', x, 2.28, z, 0.39, 0.22, 4, 0.16, 0, PI / 4);
     lantern(x, 1.75, z, 3.65);
+    weather.lamp(post, x, 1.96, z, 1.72);
     block(x, z, 0.19);
     bake(post);
     maskFor(post);
@@ -556,126 +554,68 @@ export function createWalk(canvas, slots, onPick, onBlank, atNight, { world, act
   bush(land, -8.3, 2.45, 0.71);
   flowers(land, -7.47, 2.31, '#fffaf2');
   for (let j = 0; j < 4; j++) {
+    block(1.6 + j * 0.68, -7.76 + j * 0.27, 0.38);
     let g = group(land, 1.6 + j * 0.68, 0, -7.76 + j * 0.27);
     rock(g, '#a7ad89', 0, 0.24, 0, 0.52, 0.48, 0.56, j, true);
   }
-  // A theme landmark doubles as a silhouette on the neighbouring island.
-  function landmark(parent, theme, x, z, scale = 1) {
-    const g = group(parent, x, 0, z, -0.28);
-    g.scale.setScalar(scale);
-    const color = themes[theme][2];
-    cyl(g, '#be8359', 0, 0.13, 0, 1.48, 0.26, 12);
-    cyl(g, cream, 0, 0.3, 0, 1.45, 0.12, 12);
-    if (theme === 'music') {
-      const disc = group(g, 0, 1.68, 0);
-      disc.rotation.x = PI / 2;
-      for (const [r, y, c] of [
-        [1.38, 0, '#37303f'],
-        [1.2, 0.04, '#51485b'],
-        [1.02, 0.08, '#292534'],
-        [0.52, 0.12, color],
-        [0.13, 0.16, cream],
-      ])
-        cyl(disc, c, 0, y, 0, r, 0.08, 32);
-    } else if (theme === 'city') {
-      for (const [x, h, c] of [
-        [-0.72, 2.4, '#dc8160'],
-        [0, 3.7, color],
-        [0.72, 1.7, '#fab456'],
-      ]) {
-        box(g, c, x, h / 2 + 0.36, 0, 0.7, h, 1);
-        for (let i = 0.66; i < h + 0.18; i += 0.49) lit(g, x, i, 0.51, 0.37, 0.22, 0.04);
-      }
-    } else if (theme === 'pets') {
-      box(g, '#db985c', 0, 1.19, 0, 1.88, 1.66, 1.57);
-      for (const s of [-1, 1]) box(g, color, s * 0.58, 2.3, 0, 1.54, 0.24, 2.04, 0, 0, -s * 0.62);
-      box(g, bark, 0, 0.94, 0.79, 1, 1.2, 0.06);
-      for (let s of [-1, 1]) box(g, cream, s * 0.66, 0.87, 1.05, 0.3, 0.28, 0.32);
-      box(g, cream, 0, 0.88, 1.05, 1.3, 0.17, 0.17);
-    } else if (theme === 'garden') {
-      cyl(g, '#547743', 0, 1.42, 0, 0.13, 2.2);
-      for (let j = 0; j < 8; j++)
-        rock(g, color, 0.7 * sin((j * PI) / 4), 2.39 + 0.7 * cos((j * PI) / 4), 0, 0.48, 0.48, 0.35, j);
-      rock(g, '#ffcf55', 0, 2.4, 0.26, 0.56, 0.56, 0.36);
-    } else {
-      cyl(g, cream, 0, 1.7, 0, 0.84, 2.7, 10, 0.7);
-      cyl(g, '#cc543e', 0, 1.55, 0, 0.75, 0.6, 10, 0.94);
-      lit(g, 0, 3.25, 0, 0.8, 0.62, 0.8);
-      cyl(g, '#bf5135', 0, 3.77, 0, 0.94, 0.52, 10, 0.15);
+  // Neighbour route convention: the first three islands form a triangle; later islands
+  // extend a chain from the third. Local geometry stays crisp, while bridges are pickable.
+  const currentIndex = world.islands.findIndex(i => i.id === isle.id);
+  const neighbours = [];
+  function destination(index, x, z) {
+    const info = world.islands[index];
+    if (!info) return;
+    const [turf, , hue] = themes[info.theme];
+    const g = group(land, x, 0, z);
+    const node = { id: info.id, x, z };
+    neighbours.push(node);
+    for (const [radius, height, level, color] of [
+      [8.14, 0.1, -1.72, '#8adada'], [7.76, 0.1, -1.69, cream], [7.58, 0.45, -1.42, '#fcc98c'],
+      [7.22, 1.28, -0.24, '#bb704b'], [7.06, 0.26, 0, turf],
+    ]) terr(g, 0, 0, radius, radius * 0.85, height, level, color);
+    terr(g, -3, -1.63, 2.22, 1.98, 0.61, 0.54, '#87ad53', 1);
+    terr(g, 0, 0, 2.42, 2.08, 0.04, 0.029, '#efd390', 1);
+    landmark(g, info.theme, 0, 0, 1.32);
+    for (const [px, pz, h, elev] of [[-3.57, -1.84, 3, 0.54], [-2.64, -0.91, 2, 0.54], [3.42, -1.94, 3.37], [4.47, -1.2, 2.03], [3.76, 2.37, 2.29], [-4.49, 1.51, 2.31]]) pine(g, px, pz, h, elev);
+    for (let j = 0; j < 14; j++) {
+      const a = j * TAU / 14, px = cos(a) * 4.83, pz = sin(a) * 3.71;
+      bush(g, px, pz, 0.64); flowers(g, px, pz + 0.52, hue);
     }
+    hit(g, { bridge: node }, 0, 1, 0, 13.1, 4, 10.3);
+    const label = document.createElement('canvas'); label.width = 480; label.height = 96;
+    const ctx = label.getContext('2d');
+    if (ctx) { ctx.fillStyle = '#382a28eb'; ctx.roundRect(2, 2, 476, 92, 46); ctx.fill(); ctx.fillStyle = '#fff3cf'; ctx.font = 'bold 58px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(info.name + ' ›', 240, 52, 416); }
+    const map = new T.CanvasTexture(label); map.colorSpace = T.SRGBColorSpace;
+    const badge = new T.Sprite(new T.SpriteMaterial({ map, fog: false, depthTest: false, depthWrite: false }));
+    badge.position.set(0, 6.2, -4.5); badge.renderOrder = 4; badge.userData.destination = { bridge: node }; g.add(badge);
   }
-  const centerLandmark = !items.includes(4);
-  const lx = centerLandmark ? 0 : -10.6,
-    lz = centerLandmark ? -6.75 : 4.52;
-  landmark(land, isle.theme, lx, lz, 1.14);
-  block(lx, lz, 1.54);
-  for (let s of [-1, 1]) {
-    for (let j = 0; j < 7; j++) {
-      const x = s * (2.13 + 0.32 * sin(j)),
-        z = j * 0.48 - 5.42;
-      if (isle.theme === 'garden') flowers(land, x, z, j % 2 ? accent : '#ffda6a');
-      if (isle.theme === 'music') {
-        const h = 0.4 + sin(j * 1.55) * 0.24;
-        box(land, j % 2 ? '#9b84d4' : accent, x, h * 0.5, z, 0.24, h, 0.26);
-        lit(land, x, h, z, 0.24, 0.06, 0.26);
-      }
-      if (isle.theme === 'pets' && j % 2 === 0) {
-        const g = group(land, s * 1.37, 0.041, z, s * 0.3);
-        cyl(g, '#ce9354', 0, 0, 0, 0.139, 0.012, 10);
-        for (const x of [-1, 0, 1]) cyl(g, '#ce9354', x * 0.131, 0, -0.21 + 0.04 * abs(x), 0.056, 0.012, 8);
-      }
-      if (isle.theme === 'city') box(land, '#fbf2da', s * 0.75, 0.032, z, 0.14, 0.018, 0.26);
+  if (currentIndex < 3) {
+    const other = [0, 1, 2].filter(i => i !== currentIndex);
+    destination(other[0], -11.7, -26); destination(other[1], 11.7, -26);
+    if (currentIndex === 2) destination(3, 30, 0);
+  } else { destination(currentIndex - 1, -11.7, -26); destination(currentIndex + 1, 11.7, -26); }
+  function bridge(from, to) {
+    const dx = to.x - from.x, dz = to.z - from.z, heading = atan2(dz, dx);
+    const g = group(land, from.x, 0, from.z, -heading);
+    const start = from.id === isle.id ? 13 : 0, length = max(2, hypot(dx, dz) - start - 5.6), count = Math.ceil(length / 0.39), width = length / count;
+    for (let k = 0; k <= count; k++) {
+      const u = k / count, x = start + k * width, h = 0.1 + 0.55 * sin(PI * u), slope = atan2(0.55 * PI * cos(PI * u), length);
+      box(g, k % 2 ? '#cd8953' : '#f0b16e', x, h, 0, width * 0.95, 0.16, 2.1, 0, 0, slope);
+      for (const side of [-1, 1]) { const z = side * 1.02; box(g, wood, x, h + 0.75, z, width * 1.08, 0.11, 0.11, 0, 0, slope); if (k % 5 === 0 || k === count) { cyl(g, bark, x, h - 0.56, z, 0.115, 3.1, 8); lit(g, x, h + 1.05, z, 0.27, 0.34, 0.27); weather.lamp(g, x, h + 1.05, z, 1.95, h + 0.13); } }
     }
+    const ends = from.id === isle.id ? [to] : [from, to];
+    ends.forEach((node, i) => hit(g, { bridge: node }, start + (i + 0.5) * length / ends.length, 0.55, 0, length / ends.length, 2, 3.45));
   }
-  for (let i = 0; i < 32; i++) {
-    const a = (TAU * i) / 32,
-      x = 13.35 * cos(a),
-      z = 10.6 * sin(a);
-    if (abs(z) < 1.82 || !edge(x, z, 1) || (z > 8 && x < 0)) continue;
-    if (z < 1 && i % 3 !== 0) {
-      pine(land, x, z, range(1.6, 3.17));
-      block(x, z, 0.4);
-    } else {
-      bush(land, x, z, 0.62);
-      flowers(land, x + 0.32, z + 0.37, accent);
-    }
-  }
-  for (let j = 0; j < 2; j++) {
-    const sign = j ? 1 : -1,
-      other = world.islands[world.islands.indexOf(isle) + sign];
-    if (!other) continue;
-    const g = group(land, 0, 0, 0, sign < 0 ? PI : 0);
-    for (let k = 0; k < 24; k++) {
-      const x = 13 + k * 0.36,
-        h = 0.12 + 0.46 * sin((k * PI) / 23);
-      box(g, k % 2 ? '#cd8953' : '#f0b16e', x, h, 0, 0.344, 0.17, 1.92);
-      if (k % 4 === 0 || k === 23)
-        for (const side of [-1, 1]) {
-          cyl(g, bark, x, h - 0.39, side * 0.95, 0.096, 2.72, 8);
-          lit(g, x, h + 1.04, side * 0.95, 0.22, 0.22, 0.22);
-        }
-      for (const side of [-1, 1])
-        box(g, wood, x, h + 0.75, side * 0.95, 0.39, 0.11, 0.11, 0, 0, 0.17 * cos((k * PI) / 23));
-    }
-    const t = themes[other.theme];
-    terr(g, 24, 0, 4.64, 4.28, 0.25, -1.54, '#9be5d7');
-    terr(g, 24, 0, 4.17, 3.94, 1.52, -0.18, '#d5976c');
-    terr(g, 24, 0, 4.09, 3.86, 0.22, 0, t[0]);
-    landmark(g, other.theme, 24, 0, 1.21);
-    for (const z of [-2.16, 2.16]) {
-      pine(g, 25, z, 2.4);
-      bush(g, 23, z, 0.73);
-    }
-    hit(g, 'bridge:' + other.id, 17, 0.45, 0, 8.3, 1.7, 2.8);
-    hit(g, 'bridge:' + other.id, 24, 1, 0, 7, 3, 7);
-  }
+  for (const node of neighbours) bridge({ id: isle.id, x: 0, z: 0 }, node);
+  if (currentIndex < 3 && neighbours.length >= 2) bridge(neighbours[0], neighbours[1]);
+  const left = min(-18, ...neighbours.map(n => n.x - 9)), right = max(18, ...neighbours.map(n => n.x + 9));
+  const atlasCenter = new V((left + right) / 2, 0.55, neighbours.length ? -11 : 0);
   bake(land);
 
-  const targets = [],
-    effects = group(scene);
-  const park = group(scene);
+  const effects = group(scene);
   function picnic(x, z) {
-    let g = group(park, x, 0, z, 0.15);
+    const g = group(park, x, 0, z, 0.15);
+    foliage.push({ x, z, r: 1.15, g });
     for (let i = 0; i < 7; i++)
       for (let j = 0; j < 5; j++)
         box(
@@ -706,14 +646,14 @@ export function createWalk(canvas, slots, onPick, onBlank, atNight, { world, act
     box(g, '#2f746c', -0.38, 0.112, 0.08, 0.41, 0.096, 0.58, -0.23);
     box(g, '#ffe6b6', -0.38, 0.176, 0.08, 0.37, 0.036, 0.54, -0.23);
   }
-  if (!items.includes(2)) {
+  {
     picnic(3.66, -2.75);
     bush(park, 4.23, -3.98, 0.8);
     bush(park, 4.99, -3.4, 0.6);
     flowers(park, 4.41, -3.65, '#fa9f87');
   }
 
-  if (!items.includes(1)) {
+  {
     bush(park, -4.61, -2.27, 0.85);
     flowers(park, -4, -2, '#fff3e6');
   }
@@ -756,149 +696,15 @@ export function createWalk(canvas, slots, onPick, onBlank, atNight, { world, act
     [-3.61, -1.63],
   ])
     for (let i = 0; i < 5; i++) tuft(park, x + range(-0.28, 0.26), z + range(-0.32, 0.3), range(0.1, 0.287));
+  const hasTree = slots.some(s => s.kind === 'tree');
   for (let i = 0; i < 35; i++) {
     const x = range(-5.4, -1.79),
       z = range(-2.59, 1.23);
-    if (items.includes(1))
+    if (hasTree)
       box(park, pick(['#ffc636', '#ffd05c', '#f8ad43']), x, 0.047, z, 0.121, 0.022, 0.08, R() * PI);
   }
   bake(park);
-  // Materialize server-supplied parts without evaluating code from the response.
-  function assemble(index, root) {
-    const model = slots.find((slot) => slot.slot === index).model;
-    const groups = [root],
-      primitives = { box, rock, cyl, lit };
-    for (const { op, parent, args } of model.parts) {
-      if (op === 'group') groups.push(group(groups[parent], ...args));
-      else primitives[op](groups[parent], ...args);
-    }
-    const { head, tail, ears, limbs } = model.joints;
-    return {
-      head: groups[head],
-      tail: groups[tail],
-      ears: ears.map((i) => groups[i]),
-      limbs: limbs.map(({ g, p }) => ({ g: groups[g], p })),
-      canopy: model.canopy,
-    };
-  }
-  function entity(i, x, z, a = 0) {
-    let g = group(scene, x, 0, z, a);
-    targets[i] = g;
-    return g;
-  }
-  if (items.includes(1)) {
-    const tree = entity(1, -4.28, -2.6, 0.4);
 
-    const { canopy } = assemble(1, tree);
-    hit(tree, 1, 0, 2.78, 0, 3.8, 4.25, 3);
-    bake(tree);
-    maskFor(tree);
-    for (let i = 0; i < 18; i++) {
-      const leaf = group(effects);
-      box(leaf, pick(canopy), 0, 0, 0, 0.14, 0.035, 0.086);
-      let u = range(-1.75, 1.75),
-        w = range(-1, 1);
-      anim.push((t) => {
-        leaf.visible = !custom.has(1);
-        let h = (t * 0.21 + i * 0.279) % 1;
-        leaf.position.set(
-          tree.position.x + u + h * 0.88 + 0.31 * sin(t * 2 + i),
-          3.5 - h * 3.44,
-          tree.position.z + w + 0.5 * cos(i + t),
-        );
-        leaf.rotation.set(t + i, t * 2, i + t * 1.72);
-      });
-    }
-  }
-  if (items.includes(2)) {
-    const cafe = entity(2, 4.2, -3.36, -0.48);
-    assemble(2, cafe);
-    hit(cafe, 2, 0, 1.75, 0.12, 3.96, 3.55, 3.26);
-    bake(cafe);
-    maskFor(cafe);
-    lantern(3.36, 1.5, -1.28, 4.9);
-
-    const cafeLight = nightLamps.at(-1);
-    anim.push(() => cafeLight.position.set(cafe.position.x - 0.84, 1.5, cafe.position.z + 2.08));
-    for (let i = 0; i < 4; i++) {
-      let puff = group(effects);
-      rock(puff, '#fff6e4', 0, 0, 0, 0.223, 0.196, 0.187, i, true);
-      anim.push((t) => {
-        puff.visible = !custom.has(2);
-        const u = (t * 0.29 + i * 0.25) % 1;
-        puff.position.set(cafe.position.x + 1.34 + 0.86 * u, 4.05 + u * 1.85, cafe.position.z - 0.07);
-        puff.scale.setScalar(sin(PI * u));
-      });
-    }
-  }
-  if (items.includes(4)) {
-    const tower = entity(4, -0.1, -7.16, 0.27);
-
-    assemble(4, tower);
-    hit(tower, 4, 0, 2.38, 0, 2.42, 4.77, 2.42);
-    bake(tower);
-    maskFor(tower);
-  }
-  // Extra or unmodelled memories get a physical photo stand, not another animal's ID.
-  const prints = [],
-    assets = [],
-    assetLife = new AbortController();
-  for (const { slot, photo, memory } of slots) {
-    if (slot < 5) continue;
-    const [x, z] = [
-      [-2.8, 2.95],
-      [3.05, 3.12],
-      [0.4, -2.9],
-      [-4.1, 0.25],
-      [4.3, 0.22],
-      [0.32, 4.72],
-    ][slot - 5] ?? [10.9 * cos(slot * 2.4), 8.4 * sin(slot * 2.4)];
-    const frame = entity(slot, x, z);
-    box(frame, wood, 0, 0.55, 0, 0.15, 1.1, 0.15);
-    box(frame, cream, 0, 1.48, 0, 1.42, 1.62, 0.11);
-    box(frame, '#ed7248', 0, 2.29, 0, 0.2, 0.23, 0.16);
-    shadow(frame, 0, 0, 0.5);
-    const texture = new T.TextureLoader().load(photo, (t) => {
-      const { width, height } = t.image,
-        rx = min(1, height / width),
-        ry = min(1, width / height);
-      t.repeat.set(rx, ry);
-      t.offset.set((1 - rx) / 2, (1 - ry) / 2);
-    });
-    texture.colorSpace = T.SRGBColorSpace;
-    const print = new T.Mesh(new T.PlaneGeometry(1.24, 1.24), new T.MeshBasicMaterial({ map: texture }));
-    print.position.set(0, 1.56, 0.063);
-    frame.add(print);
-    prints.push(print);
-    hit(frame, slot, 0, 1.41, 0, 1.45, 1.8, 0.34);
-    bake(frame);
-
-    anim.push(() => {
-      frame.rotation.y = yaw;
-      frame.rotation.x = custom.has(slot) ? 0 : -pitch * 0.38;
-    });
-    if (process.env.NEXT_PUBLIC_SNAPISLE_FIXTURES !== '1')
-      loadKeepsake(memory, assetLife.signal)
-        .then((asset) => {
-          if (assetLife.signal.aborted) {
-            asset.dispose();
-            return;
-          }
-          assets.push(asset);
-          if (custom.has(slot)) {
-            asset.dispose();
-            assets.pop();
-            return;
-          }
-          print.visible = false;
-          asset.mesh.position.set(0, 1.54, 0.16);
-          asset.mesh.scale.setScalar(0.644);
-          frame.add(asset.mesh);
-        })
-        .catch(() => {
-          /* Keep the original photo stand if shading is unavailable. */
-        });
-  }
   const birds = [];
   for (let i = 0; i < 7; i++) {
     let fly = group(effects);
@@ -924,94 +730,135 @@ export function createWalk(canvas, slots, onPick, onBlank, atNight, { world, act
 
   const ink = '#37282a',
     snow = '#fff4db';
-  function walker(i, x, z, yaw) {
-    let root = group(scene, x, 0, z),
-      body = group(root),
-      limbs = [],
-      head,
-      tail,
-      ears = [];
-    const pet = i >= 0;
-    if (pet) {
-      targets[i] = root;
-      ({ head, tail, ears, limbs } = assemble(i, body));
-      hit(root, i, 0, 0.76, 0, 1.4, 1.68, 1.65);
-    } else {
-      const skin = '#f1ad71',
-        hair = '#57372c',
-        shirt = '#508c87';
-      box(body, shirt, 0, 0.942, 0, 0.685, 0.799, 0.47);
-      box(body, '#405264', 0, 0.61, 0, 0.64, 0.194, 0.456);
-      head = group(body, 0, 1.598, 0.02);
-      box(head, skin, 0, 0, 0, 0.774, 0.674, 0.674);
-      box(head, hair, 0, 0.064, -0.226, 0.845, 0.657, 0.383);
-      box(head, hair, 0, 0.28, 0.015, 0.83, 0.246, 0.73);
-      for (let s of [-1, 1]) {
-        box(head, ink, s * 0.161, -0.027, 0.344, 0.065, 0.113, 0.04);
-        box(head, hair, s * 0.362, 0.103, 0, 0.114, 0.334, 0.581);
-        const leg = group(body, s * 0.177, 0.64, 0),
-          arm = group(body, s * 0.423, 1.23, 0.001);
-        box(leg, '#3c5361', 0, -0.24, 0, 0.256, 0.465, 0.313);
-        box(leg, '#61382c', 0, -0.51, 0.058, 0.28, 0.206, 0.407);
-        box(leg, snow, 0, -0.602, 0.057, 0.293, 0.06, 0.422);
-        box(arm, shirt, 0, -0.17, 0, 0.222, 0.355, 0.377);
-        box(arm, skin, 0, -0.455, 0, 0.182, 0.242, 0.268);
-        box(body, '#873e27', s * 0.247, 1.08, 0.219, 0.084, 0.48, 0.114);
-        limbs.push({ g: leg, p: s }, { g: arm, p: -s });
-      }
-      cyl(head, '#f5bb54', 0, 0.358, 0.045, 0.726, 0.116, 12);
-      cyl(head, '#ffcf69', 0, 0.558, 0, 0.491, 0.342, 10, 0.86);
-      cyl(head, '#d25432', 0, 0.469, 0, 0.506, 0.121, 10, 0.96);
-      box(body, '#c0472f', 0, 0.979, -0.351, 0.686, 0.68, 0.355);
-      box(body, '#f06539', 0, 1.18, -0.397, 0.707, 0.29, 0.343);
-      box(body, '#ffca63', 0, 1.09, -0.58, 0.1, 0.159, 0.038);
-      box(body, '#fff1c8', 0, 1.267, 0, 0.73, 0.129, 0.523);
+
+  function makeHero() {
+    const root = group(scene, 0.18, 0, 1.35, -0.65), body = group(root), limbs = [];
+    const skin = '#f1ad71',
+      hair = '#57372c',
+      shirt = '#508c87';
+    box(body, shirt, 0, 0.942, 0, 0.685, 0.799, 0.47);
+    box(body, '#405264', 0, 0.61, 0, 0.64, 0.194, 0.456);
+    const head = group(body, 0, 1.598, 0.02);
+    box(head, skin, 0, 0, 0, 0.774, 0.674, 0.674);
+    box(head, hair, 0, 0.064, -0.226, 0.845, 0.657, 0.383);
+    box(head, hair, 0, 0.28, 0.015, 0.83, 0.246, 0.73);
+    for (let s of [-1, 1]) {
+      box(head, ink, s * 0.161, -0.027, 0.344, 0.065, 0.113, 0.04);
+      box(head, hair, s * 0.362, 0.103, 0, 0.114, 0.334, 0.581);
+      const leg = group(body, s * 0.177, 0.64, 0),
+        arm = group(body, s * 0.423, 1.23, 0.001);
+      box(leg, '#3c5361', 0, -0.24, 0, 0.256, 0.465, 0.313);
+      box(leg, '#61382c', 0, -0.51, 0.058, 0.28, 0.206, 0.407);
+      box(leg, snow, 0, -0.602, 0.057, 0.293, 0.06, 0.422);
+      box(arm, shirt, 0, -0.17, 0, 0.222, 0.355, 0.377);
+      box(arm, skin, 0, -0.455, 0, 0.182, 0.242, 0.268);
+      box(body, '#873e27', s * 0.247, 1.08, 0.219, 0.084, 0.48, 0.114);
+      limbs.push({ g: leg, p: s }, { g: arm, p: -s });
     }
-    shadow(root, 0, pet ? -0.025 : 0, pet ? 0.54 : 0.49, pet ? 0.79 : 0.348);
+    cyl(head, '#f5bb54', 0, 0.358, 0.045, 0.726, 0.116, 12);
+    cyl(head, '#ffcf69', 0, 0.558, 0, 0.491, 0.342, 10, 0.86);
+    cyl(head, '#d25432', 0, 0.469, 0, 0.506, 0.121, 10, 0.96);
+    box(body, '#c0472f', 0, 0.979, -0.351, 0.686, 0.68, 0.355);
+    box(body, '#f06539', 0, 1.18, -0.397, 0.707, 0.29, 0.343);
+    box(body, '#ffca63', 0, 1.09, -0.58, 0.1, 0.159, 0.038);
+    box(body, '#fff1c8', 0, 1.267, 0, 0.73, 0.129, 0.523);
+    shadow(root, 0, 0, 0.49, 0.348);
     bake(root);
-    const sc = pet ? 1.09 : 1.04;
-    root.scale.setScalar(sc);
-    root.rotation.y = yaw;
+    root.scale.setScalar(1.04);
+    return { root, body, head, limbs, route: [], walk: 0, bounce: 0, turn: -0.65, wait: 0 };
+  }
+  const hero = makeHero();
+
+  const assetLife = new AbortController(), prints = [], assets = [];
+  const remote = process.env.NEXT_PUBLIC_SNAPISLE_FIXTURES !== '1';
+  const { sites, omitted, valid } = layoutFor(slots, world.places.filter(p => p.island === isle.id), blocks, edge);
+  const actors = new Map(), friends = [];
+  const drafts = new Map();
+  function trimGarden() {
+    const objects = [...actors.values()];
+    for (const { x, z, r, g } of foliage) {
+      g.visible = !objects.some(({ root, site }) =>
+        hypot(x - root.position.x, z - root.position.z) < r + 0.7 * site.radius);
+    }
+  }
+  function photoStand(frame, { photo, memory }) {
+    box(frame, wood, 0, 0.55, 0, 0.15, 1.1, 0.15);
+    box(frame, cream, 0, 1.48, 0, 1.42, 1.62, 0.11);
+    box(frame, '#ed7248', 0, 2.29, 0, 0.2, 0.23, 0.16);
+
+    const texture = new T.TextureLoader().load(photo, (t) => {
+      if (assetLife.signal.aborted) return;
+      const { width, height } = t.image,
+        rx = min(1, height / width),
+        ry = min(1, width / height);
+      t.repeat.set(rx, ry);
+      t.offset.set((1 - rx) / 2, (1 - ry) / 2);
+    });
+    texture.colorSpace = T.SRGBColorSpace;
+    const print = new T.Mesh(new T.PlaneGeometry(1.24, 1.24), new T.MeshBasicMaterial({ map: texture }));
+    print.position.set(0, 1.56, 0.063);
+    const back = print.clone();
+    back.rotation.y = PI;
+    back.position.z = -print.position.z;
+    frame.add(print, back);
+    prints.push(print);
+    if (!remote) return;
+    loadKeepsake(memory, assetLife.signal).then(asset => {
+      if (assetLife.signal.aborted) return asset.dispose();
+      assets.push(asset);
+      print.visible = false;
+      asset.mesh.position.set(0, 1.54, 0.16);
+      asset.mesh.scale.setScalar(0.644);
+      frame.add(asset.mesh);
+    }).catch(() => { /* Keep the original photo. */ });
+  }
+  function assemble(model, root) {
+    const groups = [root],
+      primitives = { box, rock, cyl, lit };
+    for (const { op, parent, args } of model.parts) {
+      if (op === 'group') groups.push(group(groups[parent], ...args));
+      else primitives[op](groups[parent], ...args);
+    }
+    const { head, tail, ears, limbs } = model.joints;
     return {
-      root,
-      i,
-      body,
-      head,
-      tail,
-      ears,
-      limbs,
-      route: [],
-      walk: 0,
-      bounce: 0,
-      next: 3.8 + i * 0.46,
-      turn: yaw,
-      wait: 0,
+      head: groups[head],
+      tail: groups[tail],
+      ears: ears.map((i) => groups[i]),
+      limbs: limbs.map(({ g, p }) => ({ g: groups[g], p })),
+      canopy: model.canopy,
     };
   }
-  const hero = walker(-1, 0.18, 1.35, -0.65),
-    friends = [];
-  if (items.includes(0)) friends.push(walker(0, -1.5, 0.65, 0.68));
-  if (items.includes(3)) friends.push(walker(3, 2, 1.07, -0.82));
-  const people = [hero, ...friends];
-  const custom = new Map();
-  function swapModel(i, spec) {
-    const root = targets[i],
-      old = custom.get(i);
-    if (old) {
-      root.remove(old.mesh);
-      old.mesh.traverse((child) => {
-        if (child.geometry && allgeo.delete(child.geometry)) child.geometry.dispose();
-      });
-      old.hidden.forEach((o) => (o.visible = true));
-      old.hit.position.copy(old.pos);
-      old.hit.scale.copy(old.size);
-      custom.delete(i);
-    }
-    if (!spec || spec.version !== 1 || spec.primitives.length > 160) return;
-    const hidden = root.children.filter((o) => o.visible),
-      hit = targetList.find((o) => o.index === i);
-    const mesh = group(root);
-    const size = [1.68, 4.5, 3.94, 1.87, 4.8][i] ?? 2.12;
+  function disposeMesh(mesh) {
+    mesh.removeFromParent();
+    mesh.traverse(child => {
+      if (allgeo.delete(child.geometry)) child.geometry.dispose();
+    });
+  }
+  // The palette endpoint uses the same parts and joint hierarchy. Transfer colours only;
+  // the active animation, loaded model and selection may all have changed in the meantime.
+  async function tint(base, memory) {
+    const model = await tintedModel(memory, assetLife.signal);
+    if (assetLife.signal.aborted) return;
+    const sample = new T.Group();
+    assemble(model, sample);
+    bake(sample);
+    const colors = [];
+    sample.traverse(child => {
+      if (child.geometry?.attributes.color) colors.push(child.geometry.attributes.color);
+    });
+    base.traverse(child => {
+      const color = child.geometry?.attributes.color;
+      if (!color) return;
+      const next = colors.shift();
+      if (next?.count === color.count) {
+        color.copyArray(next.array);
+        color.needsUpdate = true;
+      }
+    });
+    disposeMesh(sample);
+  }
+  function detailedModel(spec) {
+    const mesh = new T.Group();
     for (const p of spec.primitives) {
       if (p.kind === 'lit') {
         const light = new T.Mesh(cube, glow);
@@ -1036,83 +883,126 @@ export function createWalk(canvas, slots, onPick, onBlank, atNight, { world, act
       }
     }
     bake(mesh);
-    hidden.forEach((o) => (o.visible = false));
-    custom.set(i, {
-      mesh,
-      hidden,
-      hit,
-      animation: spec.animation,
-      pos: hit.position.clone(),
-      size: hit.scale.clone(),
-      scale: size,
-    });
-    hit.position.set(...spec.hitBox.center).multiplyScalar(size);
-    hit.scale.set(...spec.hitBox.size).multiplyScalar(size);
-    mesh.scale.setScalar(size);
+    return mesh;
   }
-  if (process.env.NEXT_PUBLIC_SNAPISLE_FIXTURES !== '1') watchModels(slots, swapModel, assetLife.signal);
-  anim.push((t) => {
-    for (const { mesh, animation, scale } of custom.values()) {
-      if (animation === 'BREATHE') mesh.scale.y = scale * (1 + 0.028 * sin(t * 2));
-      if (animation === 'SWAY') mesh.rotation.z = 0.05 * sin(t * 1.8);
-    }
-  });
-  const radius = (i) => [0.56, 1.06, 1.95, 0.56, 1.28][i] ?? 0.65;
-  const pins = new Set();
-  const homes = new Map();
-  const standing = [];
-  function valid(i, x, z) {
-    const r = radius(i);
-    return (
-      hypot(x - 0.18, z - 1.35) > r * 0.84 &&
-      hypot(x / 14, z / 11) < 1 &&
-      edge(x, z, r) &&
-      !blocks.some((b) => abs(x - b.x) < b.w + r * 0.54 && abs(z - b.z) < b.d + r * 0.54) &&
-      !standing.some(
-        (k) => k !== i && hypot(x - targets[k].position.x, z - targets[k].position.z) < r + radius(k) + 0.06,
-      )
-    );
-  }
-  // Resolve saved positions first. A new arrival cannot displace a curated item.
-  for (const { slot: i, id } of [...slots].sort(
-    (a, b) => Number(placed.has(b.id)) - Number(placed.has(a.id)),
-  )) {
-    const p = targets[i].position,
-      saved = placed.get(id);
-    if (saved) {
-      p.set(saved.x, 0, saved.z);
-      pins.add(i);
-    }
-    if (!valid(i, p.x, p.z))
-      for (let j = 1; j <= 600; j++) {
-        const r = 0.54 * sqrt(j),
-          x = r * cos(j * 2.4),
-          z = 0.8 * r * sin(j * 2.4);
-        if (valid(i, x, z)) {
-          p.set(x, 0, z);
-          break;
-        }
-      }
-    standing.push(i);
-    homes.set(i, p.clone());
-  }
-  const step = 0.36,
-    free = (x, z) => {
-      if (!edge(x, z, 0.685) || blocks.some((b) => abs(x - b.x) < b.w + 0.31 && abs(z - b.z) < b.d + 0.31))
-        return false;
-      for (const i of standing) {
-        const p = targets[i].position;
-        if (i !== 0 && i !== 3 && hypot(x - p.x, z - p.z) < (i === 1 ? 0.77 : radius(i) + 0.19)) return false;
-      }
-      return true;
+  // Fit once in local coordinates, before adding the root's translation and yaw.
+  // Geometry, tap volume and label all inherit the same scale and animation.
+  function appearance(mesh, bounds, hitBox, site, length, animation) {
+    const size = bounds.getSize(new V());
+    const origin = bounds.getCenter(new V()).setY(bounds.min.y);
+    const span = max(size.x, size.y, size.z);
+    const diameter = hypot(size.x, size.z);
+    const scale = min(length / span, (2 * site.radius) / diameter);
+    const layer = new T.Group();
+    layer.scale.setScalar(scale);
+    mesh.position.sub(origin);
+    layer.add(mesh);
+    return { layer, animation, height: size.y * scale,
+      center: hitBox ? new V(...hitBox.center).sub(origin) : new V(0, size.y / 2, 0),
+      size: hitBox ? new V(...hitBox.size) : size,
+      mask: maskFor(layer),
     };
+  }
+  function display(actor, next) {
+    const old = actor.current;
+    if (old) {
+      old.layer.visible = false;
+      if (old !== actor.base) {
+        occluders.splice(occluders.indexOf(old.mask), 1);
+        old.mask.fade.dispose();
+        disposeMesh(old.layer);
+      }
+    }
+    next.layer.visible = true;
+    actor.body.add(next.layer);
+    next.layer.add(actor.hit);
+    actor.hit.position.copy(next.center);
+    actor.hit.scale.copy(next.size);
+    actor.current = next;
+  }
+  function swapModel(id, spec) {
+    const actor = actors.get(id);
+    if (!spec) return display(actor, actor.base);
+    if (spec.version !== 1 || !spec.primitives.length || spec.primitives.length > 160) return;
+    const bounds = new T.Box3(new V(...spec.bounds.min), new V(...spec.bounds.max));
+    const detail = appearance(detailedModel(spec), bounds, spec.hitBox, actor.site,
+      actor.length, spec.animation);
+    display(actor, detail);
+  }
+  function ambient(actor) {
+    const { site, base, joints } = actor;
+    const tree = site.slot.kind === 'tree';
+    if (!tree && site.slot.kind !== 'cafe') return;
+    // Particles are local to the base; they move with the item and hide on replacement.
+    const particles = group(base.layer);
+    const count = tree ? 10 : 4;
+    for (let i = 0; i < count; i++) {
+      const piece = group(particles);
+      if (tree) box(piece, pick(joints.canopy), 0, 0, 0, 0.14, 0.035, 0.086);
+      else rock(piece, '#fff6e4', 0, 0, 0, 0.223, 0.196, 0.187, i, true);
+      const x = range(-1.75, 1.75), z = range(-1, 1);
+      anim.push(t => {
+        const u = (t * (tree ? 0.21 : 0.29) + i / count) % 1;
+        if (tree) {
+          piece.position.set(x + u * 0.88 + 0.31 * sin(t * 2 + i), 3.5 - u * 3.44, z + 0.5 * cos(i + t));
+          piece.rotation.set(t + i, t * 2, i + t * 1.72);
+        } else {
+          piece.position.set(1.16 + 0.86 * u, 4.05 + u * 1.85, -1.38);
+          piece.scale.setScalar(sin(PI * u));
+        }
+      });
+    }
+    bake(particles, false);
+  }
+  for (const site of sites.values()) {
+    const { slot, id, x, z, rotationY } = site;
+    const root = group(scene, x, 0, z, rotationY), body = group(root);
+    const mesh = new T.Group();
+    const model = slot.model ?? buildModel(slot.kind);
+    const joints = assemble(model, mesh);
+    if (model.parts.length === 0) photoStand(mesh, slot);
+    else if (remote) tint(mesh, slot.memory).catch(() => { /* Local palette remains visible. */ });
+    bake(mesh);
+    const bounds = new T.Box3().setFromObject(mesh, true);
+    const size = bounds.getSize(new V());
+    const pet = joints.limbs.length > 0;
+    const length = clamp(max(size.x, size.y, size.z), 1.8, 4.9);
+    const base = appearance(mesh, bounds, null, site, length, 'NONE');
+    const actor = { site, root, body, base, joints, length, hit: hit(body, { id }, 0, 0, 0, 1, 1, 1),
+      route: [], walk: 0, turn: rotationY, wait: 0, next: range(3, 7), phase: R() * TAU, pulse: 0 };
+    display(actor, base);
+    shadow(root, 0, 0, min(0.72, site.radius * 0.65), pet ? 0.72 : 0.45);
+    ambient(actor);
+    actors.set(id, actor);
+    if (pet) friends.push(actor);
+  }
+  trimGarden();
+  const cafe = [...actors.values()].find(a => a.site.slot.kind === 'cafe');
+  if (cafe) {
+    lantern(0, 0, 0, 4.9);
+    cafe.root.add(nightLamps.at(-1));
+    nightLamps.at(-1).position.set(-0.48, 1.1, 1.38);
+  }
+  if (remote) watchModels([...sites.values()].map(s => s.slot), swapModel, assetLife.signal);
+
+  const step = 0.36;
+  function free(x, z, mover = hero) {
+    if (!edge(x, z, 0.685) || blocks.some(b => abs(x - b.x) < b.w + 0.31 && abs(z - b.z) < b.d + 0.31))
+      return false;
+    for (const actor of actors.values()) {
+      if (mover === actor) continue;
+      const p = actor.root.position;
+      if (hypot(x - p.x, z - p.z) < actor.site.radius * 0.8 + 0.24) return false;
+    }
+    return mover === hero || hypot(x - hero.root.position.x, z - hero.root.position.z) > 1.05;
+  }
   function route(m, tx, tz) {
     let pos = m.root.position;
     const queue = [{ x: pos.x, z: pos.z, j: 0, k: 0, prev: null }],
       marked = new Set([0]);
     let best = queue[0],
       dist = Infinity;
-    for (let n = 0; n < queue.length && n < 4200; n++) {
+    for (let n = 0; n < queue.length && n < (m === hero ? 4200 : 240); n++) {
       const b = queue[n],
         r = hypot(tx - b.x, tz - b.z);
       if (r < dist) {
@@ -1136,7 +1026,7 @@ export function createWalk(canvas, slots, onPick, onBlank, atNight, { world, act
         if (marked.has(key)) continue;
         const x = pos.x + j * step,
           z = pos.z + k * step;
-        if (!free(x, z) || (dx * dz && (!free(b.x, z) || !free(x, b.z)))) continue;
+        if (!free(x, z, m) || (dx * dz && (!free(b.x, z, m) || !free(x, b.z, m)))) continue;
         marked.add(key);
         queue.push({ x, z, j, k, prev: b });
       }
@@ -1150,19 +1040,15 @@ export function createWalk(canvas, slots, onPick, onBlank, atNight, { world, act
     m.route = res;
     return best;
   }
-  let yaw = 0,
-    wantedYaw = 0,
-    zoom = 1,
-    wantedZoom = 1,
-    focus = -1,
-    follow = false,
+
+  const arrival = actors.get(arrivalId);
+  let landing = arrival && !reduced ? 1.1 : 0;
+  let yaw = 0, wantedYaw = 0,
+    zoom = intro || landing ? 0.66 : 1, wantedZoom = arrival ? 1.24 : 1,
+    focus, previous, follow = false, lookAtArrival = Boolean(arrival),
     focusAt = new V(0, 0, -0.15),
-    pitch = 0.732,
-    targetPitch = 0.732,
-    span = 15,
-    baseSpan = 15,
-    first = true,
-    aspect;
+    pitch = 0.732, targetPitch = 0.732,
+    span = 15, baseSpan = 15, first = true, aspect;
   const disk = group(scene);
   for (let i = 0; i < 12; i++)
     box(
@@ -1178,110 +1064,107 @@ export function createWalk(canvas, slots, onPick, onBlank, atNight, { world, act
     );
   bake(disk, false);
   disk.visible = false;
+
+  const defaultPitch = () => aspect < 0.9 ? 0.815 : 0.72;
+  const editZoom = () => baseSpan / max(30, 30 / aspect);
   function fit() {
-    let w = max(1, canvas.clientWidth),
-      h = max(1, canvas.clientHeight);
+    const w = max(1, canvas.clientWidth), h = max(1, canvas.clientHeight);
     aspect = w / h;
     renderer.setSize(w, h, false);
-    baseSpan = max(18.8, 14.2 / aspect);
-    if (aspect < 0.83) baseSpan = clamp(12.9 / aspect, 19, 29);
-    targetPitch = aspect < 0.9 ? 0.815 : 0.72;
-    if (first) pitch = targetPitch;
-    if (wide) overview(true);
-    if (editing) {
-      wantedZoom = baseSpan / max(32, 32 / aspect);
-      targetPitch = 1.08;
+    baseSpan = aspect < 0.83 ? clamp(12.9 / aspect, 19, 29) : max(18.8, 14.2 / aspect);
+    if (first) pitch = targetPitch = defaultPitch();
+    if (wide && !focus) overview(true);
+    if (editing) wantedZoom = editZoom();
+  }
+  function anchor(id) {
+    const actor = actors.get(id);
+    if (dead || !actor) return null;
+    const top = actor.hit.localToWorld(new V(0, 0.5, 0)).project(cam);
+    const rect = canvas.getBoundingClientRect();
+    return { x: rect.left + (1 + top.x) * rect.width / 2, y: rect.top + (1 - top.y) * rect.height / 2 };
+  }
+  function focusItem(id) {
+    if (editing || dead || focus === id) return;
+    blur();
+    previous ??= { wantedZoom, wantedYaw, targetPitch, follow, wide, lookAtArrival };
+    focus = id;
+    const actor = actors.get(id);
+    if (!actor) return;
+    wide = follow = false;
+    wantedYaw = yaw;
+    targetPitch = clamp(pitch, 0.6, 0.88);
+    wantedZoom = max(zoom, actor.length < 3 ? 1.8 : 1.43);
+    if (!reduced && !(actor === arrival && landing)) {
+      actor.pulse = 0.24;
+      heart(actor.root.position.x, actor.root.position.z, actor.current.height + 0.15);
     }
   }
-  function focusItem(i) {
-    if (!targets[i]) return;
-    focus = i;
-    follow = false;
-    wantedZoom = aspect < 0.85 ? 1.36 : 1.43;
-    const m = friends.find((v) => v.i === i);
-    if (m) {
-      m.bounce = 0.52;
-      m.turn = wantedYaw - 0.18;
-      m.route = [];
-      m.next = clock + 4;
-    }
-    const pos = targets[i].position;
-    if (m) {
-      const side = i === 3 ? -1 : 1;
-      route(
-        hero,
-        pos.x + side * 1.84 * cos(wantedYaw) + 0.6 * sin(wantedYaw),
-        pos.z - side * 1.84 * sin(wantedYaw) + 0.6 * cos(wantedYaw),
-      );
-      wantedZoom = aspect < 0.85 ? 1.64 : 1.94;
-    } else if (i === 1) route(hero, pos.x + 1.41, pos.z + 1.53);
-    else route(hero, pos.x - 0.86, pos.z + 1.6);
-    heart(pos.x, pos.z, m ? 1.82 : i === 4 ? 5.1 : 4.1);
+  function release() {
+    if (!previous) return;
+    blur();
+    ({ wantedZoom, wantedYaw, targetPitch, follow, wide, lookAtArrival } = previous);
+    previous = focus = undefined;
   }
   function overview(enabled) {
+    if (focus || editing) return;
     wide = enabled;
-    focus = -1;
-    follow = false;
-    wantedYaw = enabled && aspect < 0.9 ? ((isle === world.islands[0] ? -1 : 1) * PI) / 2 : 0;
-    targetPitch = enabled ? 1.07 : aspect < 0.9 ? 0.815 : 0.72;
+    lookAtArrival = follow = false;
+    wantedYaw = enabled && aspect < 0.9 ? ((isle.id === world.islands[0].id ? -1 : 1) * PI) / 2 : 0;
+    targetPitch = enabled ? 1.07 : defaultPitch();
     wantedZoom = enabled ? baseSpan / (aspect < 0.9 ? max(68, 28 / aspect) : max(34, 63 / aspect)) : 1;
   }
   const markers = group(scene);
-  const rings = standing.map((i) => {
+  const rings = [...actors.values()].map(actor => {
     const m = new T.Mesh(
       unit('rim', () => new T.RingGeometry(0.88, 1, 40)),
       new T.MeshBasicMaterial({ color: '#fffeea', side: T.DoubleSide }),
     );
     m.rotation.x = -PI / 2;
-    m.scale.setScalar(radius(i) + 0.21);
+    m.scale.setScalar(actor.site.radius);
     markers.add(m);
-    return { m, i };
+    return { m, actor };
   });
   markers.visible = false;
-  anim.push(() => {
-    if (editing)
-      for (const { m, i } of rings) {
-        m.position.copy(targets[i].position);
-        m.position.y = 0.085;
-        m.material.color.set(carrying?.i === i ? '#00fff2' : '#fffcec');
-      }
-  });
+  function place(actor, pose) {
+    actor.root.position.set(pose.x, 0, pose.z);
+    actor.root.rotation.y = actor.turn = pose.rotationY;
+  }
   function edit(enabled) {
-    editing = enabled;
-    markers.visible = enabled;
-    wide = false;
-    focus = -1;
-    follow = false;
+    if (focus || editing === enabled) return;
+    blur();
+    editing = markers.visible = enabled;
+    landing = affection = 0;
+    love.visible = false;
+    wide = lookAtArrival = follow = disk.visible = false;
     hero.route = [];
-    keys.clear();
-    carrying = null;
-    for (const f of friends) f.route = [];
-    for (const [i, p] of homes) targets[i].position.copy(p);
+    hero.root.position.set(0.18, 0, 1.35);
+    drafts.clear();
+    for (const actor of actors.values()) {
+      actor.route = [];
+      place(actor, actor.site);
+      if (enabled) drafts.set(actor.site.id, { ...actor.site });
+    }
+    trimGarden();
     wantedYaw = 0;
-    targetPitch = enabled ? 1.08 : aspect < 0.9 ? 0.815 : 0.72;
-    wantedZoom = enabled ? baseSpan / max(32, 32 / aspect) : 1;
+    targetPitch = enabled ? 1.08 : defaultPitch();
+    wantedZoom = enabled ? editZoom() : 1;
   }
   function reset() {
+    if (focus || carrying) return;
     if (editing) {
-      wantedYaw = 0;
-      wantedZoom = baseSpan / max(32, 32 / aspect);
+      wantedZoom = editZoom();
       return;
     }
-    wide = false;
-    wantedYaw = 0;
-    targetPitch = aspect < 0.9 ? 0.815 : 0.72;
-    wantedZoom = 1;
-    focus = -1;
-    follow = false;
+    overview(false);
     route(hero, 0.18, 1.35);
     disk.visible = false;
-    for (let f of friends) {
-      if (!editing && !pins.has(f.i)) route(f, f.i === 0 ? -1.5 : 2, 0.66);
+    for (const f of friends) {
+      if (!f.site.pinned) route(f, f.site.x, f.site.z);
       f.next = clock + 6;
     }
   }
   function moveTo(x, z) {
-    focus = -1;
+    lookAtArrival = false;
     follow = true;
     let d = route(hero, x, z);
     disk.position.set(d.x, 0, d.z);
@@ -1290,11 +1173,7 @@ export function createWalk(canvas, slots, onPick, onBlank, atNight, { world, act
     if (wantedZoom > 1.5) wantedZoom = 1.24;
     for (let a of friends) a.next = clock + 0.34 + R() * 0.55;
   }
-  function release() {
-    focus = -1;
-    follow = true;
-    wantedZoom = 1;
-  }
+
   const plumes = [];
   for (let i = 0; i < 14; i++) {
     let o = group(scene);
@@ -1323,14 +1202,14 @@ export function createWalk(canvas, slots, onPick, onBlank, atNight, { world, act
       a = R() * TAU;
     lit(fly, 0, 0, 0, 0.058, 0.06, 0.058);
     anim.push((t) => {
-      fly.visible = atNight;
-      if (!atNight) return;
+      fly.visible = weather.dusk > 0.05;
+      if (!fly.visible) return;
       fly.position.set(
         sin(a) * r + 0.44 * sin(0.9 * t + i),
         1.28 + 0.92 * cos(i + t * 0.69),
         cos(a) * r + 0.77 * cos(i * 0.8 + t),
       );
-      fly.scale.setScalar(0.94 + 0.63 * sin(t * 2.9 + i));
+      fly.scale.setScalar(weather.dusk * (0.94 + 0.63 * sin(t * 2.9 + i)));
     });
   }
   let keys = new Set(),
@@ -1338,6 +1217,7 @@ export function createWalk(canvas, slots, onPick, onBlank, atNight, { world, act
     last,
     raf = 0,
     dead = false;
+
   function update(dt) {
     let hori = +keys.has('d') - keys.has('a'),
       vert = +keys.has('s') - keys.has('w');
@@ -1346,40 +1226,30 @@ export function createWalk(canvas, slots, onPick, onBlank, atNight, { world, act
         x = hori * cos(yaw) + vert * sin(yaw),
         z = -hori * sin(yaw) + vert * cos(yaw),
         n = hypot(x, z);
-      focus = -1;
+      lookAtArrival = false;
       follow = true;
       disk.visible = false;
       hero.route = free(pos.x + (x * 0.24) / n, pos.z + (z * 0.24) / n)
-        ? [{ x: pos.x + x / n, z: pos.z + z / n }]
+        ? [{ x: pos.x + (x * 0.24) / n, z: pos.z + (z * 0.24) / n }]
         : [];
     }
-    for (let a of people) {
-      let pet = a.i >= 0,
-        pos = a.root.position,
-        go = a.route[0],
-        len = 0;
-      if (
-        pet &&
-        !editing &&
-        !pins.has(a.i) &&
-        focus !== a.i &&
-        !go &&
-        hypot(pos.x - hero.root.position.x, pos.z - hero.root.position.z) < 1.02
-      ) {
-        route(a, pos.x + (a.i ? 1 : -1) * 1.24, pos.z + 0.42);
+    for (const a of people) {
+      const pet = a !== hero, pos = a.root.position;
+      const behavior = a.site.behavior ?? (pet ? 'NEARBY' : 'STILL');
+      const following = behavior === 'FOLLOW' && friends.find(f => (f.site.behavior ?? 'NEARBY') === 'FOLLOW') === a;
+      if (pet && behavior !== 'STILL' && !a.site.pinned && !reduced && clock > a.next && !a.route.length) {
+        const center = following ? hero.root.position : a.site;
+        const direction = range(0, TAU);
+        route(a, center.x + 1.95 * cos(direction), center.z + 1.95 * sin(direction));
+        a.next = clock + range(3.1, 6.3);
       }
-      if (pet && !editing && !pins.has(a.i) && clock > a.next && focus !== a.i) {
-        const b = hero.root.position;
-        let near = hypot(pos.x - b.x, pos.z - b.z);
-        if (near > 3.75 || hero.route.length) {
-          route(a, b.x + (a.i ? 1.12 : -1.24), b.z + 1.05);
-          a.next = clock + 0.72;
-        } else {
-          route(a, b.x + (a.i ? 1 : -1) * range(1.36, 2.63), b.z + range(-1.91, 1.64));
-          a.next = clock + range(3.1, 6.3);
-        }
-      }
+      const go = a.route[0];
+      let len = 0;
       if (go) {
+        if (pet && !free(go.x, go.z, a)) {
+          a.route = [];
+          continue;
+        }
         const dx = go.x - pos.x,
           dz = go.z - pos.z,
           d = hypot(dx, dz),
@@ -1401,26 +1271,27 @@ export function createWalk(canvas, slots, onPick, onBlank, atNight, { world, act
           dust = clock + 0.081;
         }
       }
-      if (!go && pet && a.wait > 0.3) a.turn = yaw + (a.i ? -0.65 : 0.59);
-      if (!go && focus !== -1 && a === hero) {
-        const o = targets[focus].position;
-        a.turn = atan2(o.x - pos.x, o.z - pos.z);
-      }
+      if (!go && pet && behavior !== 'FOLLOW' && !a.site.pinned && a.wait > 0.3) a.turn = a.site.rotationY;
       a.wait = go ? 0 : a.wait + dt;
-      let dr = a.turn - a.root.rotation.y;
+      const dr = a.turn - a.root.rotation.y;
       a.root.rotation.y += atan2(sin(dr), cos(dr)) * (1 - Math.exp(-12 * dt));
-      a.bounce = max(0, a.bounce - dt);
-      let swing = sin(a.walk) * (go ? 1 : Math.exp(-a.wait * 14)),
-        jump = 0.375 * sin((a.bounce * PI) / 0.52);
-      a.body.position.y = jump + abs(swing) * 0.099 + 0.013 * sin(3 * clock + a.i);
-      a.head.rotation.x = 0.038 * sin(clock * 2 + a.i) + (pet ? -0.14 : -0.18);
-      a.head.rotation.y = 0.145 * sin(clock * 1.6 + a.i) * (go ? 0.2 : 1);
-      for (let { g, p } of a.limbs) g.rotation.x = swing * p * 0.666;
-      if (pet) {
-        a.tail.rotation.z = (a.i ? 0.48 : 0.27) * sin((a.i ? 9 : 3) * clock);
-        a.tail.rotation.x = -0.35 + sin(clock * 5) * 0.095;
-        a.ears[0].rotation.z = 0.08 * sin(clock * 4);
+      const swing = sin(a.walk) * (go ? 1 : Math.exp(-a.wait * 14));
+      const { head, limbs, tail, ears } = pet ? a.joints : a;
+      if (!pet) {
+        a.bounce = max(0, a.bounce - dt);
+        const jump = reduced ? 0 : 0.375 * sin((a.bounce * PI) / 0.52);
+        a.body.position.y = jump + abs(swing) * 0.099 + 0.013 * sin(3 * clock);
+      } else {
+        a.stride = abs(swing) * 0.099;
+        const dog = a.site.slot.kind === 'dog';
+        tail.rotation.z = (dog ? 0.48 : 0.27) * sin((dog ? 9 : 3) * clock);
+        tail.rotation.x = -0.35 + sin(clock * 5) * 0.095;
+        ears[0].rotation.z = 0.08 * sin(clock * 4);
       }
+      const t = clock + (a.phase ?? 0);
+      head.rotation.x = 0.038 * sin(t * 2) + (pet ? -0.14 : -0.18);
+      head.rotation.y = 0.145 * sin(t * 1.6) * (go ? 0.2 : 1);
+      for (const { g, p } of limbs) g.rotation.x = swing * p * 0.666;
     }
     for (let f of plumes)
       if (f.t > 0) {
@@ -1429,6 +1300,10 @@ export function createWalk(canvas, slots, onPick, onBlank, atNight, { world, act
         f.o.scale.setScalar(max(0.01, f.t * 3));
         f.o.position.y += 0.45 * dt;
       }
+    disk.rotation.y += dt * 1.8;
+  }
+  const people = [hero, ...friends];
+  function feedback(dt) {
     if (affection > 0) {
       affection -= dt;
       love.position.y += dt * 0.8;
@@ -1437,31 +1312,54 @@ export function createWalk(canvas, slots, onPick, onBlank, atNight, { world, act
       love.rotation.x = -pitch * 0.69;
       love.visible = affection > 0;
     }
-    disk.rotation.y += dt * 1.8;
-    ripples.position.x = 0.16 * sin(clock * 1.37);
-    for (let fn of anim) fn(clock);
+
+    const falling = landing > 0.352;
+    landing = max(0, landing - dt);
+    if (falling && landing <= 0.352 && !editing) {
+      const { x, z } = arrival.root.position;
+      heart(x, z, arrival.current.height + 0.15);
+    }
+    for (const actor of actors.values()) {
+      const { current, body } = actor;
+      actor.pulse = max(0, actor.pulse - dt);
+      const u = actor === arrival ? landing / 1.1 : 0;
+      const drop = max(0, (u - 0.32) / 0.68);
+      const bounce = u < 0.32 ? sin(PI * u / 0.32) : 0;
+      const tap = sin(PI * actor.pulse / 0.24);
+      body.position.y = (editing ? 0 : actor.stride ?? 0) + 2.7 * drop * drop + 0.23 * bounce + 0.18 * tap;
+      body.scale.setScalar(1 - 0.36 * drop + 0.05 * tap);
+      body.scale.y *= 1 + 0.08 * bounce;
+      if (!reduced && !focus && !editing) {
+        if (current.animation === 'BREATHE') current.layer.scale.y = current.layer.scale.x * (1 + 0.028 * sin(clock * 2));
+        if (current.animation === 'SWAY') current.layer.rotation.z = 0.04 * sin(clock * 1.8);
+      }
+    }
+    if (editing) for (const { m, actor } of rings) {
+      m.position.copy(actor.root.position).setY(0.085);
+      m.material.color.set(carrying?.actor === actor ? carrying.valid ? '#00fff2' : '#ff5438' : '#fffcec');
+    }
   }
   function cameraStep(dt) {
-    const a = first ? 1 : 1 - Math.exp(-dt * 6.4);
+    if (carrying) return;
+    const a = reduced ? 1 : 1 - Math.exp(-dt * 7.2);
     yaw += (wantedYaw - yaw) * a;
     zoom += (wantedZoom - zoom) * a;
     pitch += (targetPitch - pitch) * a;
     span = baseSpan / zoom;
-    let look =
-      focus >= 0
-        ? targets[focus].position.clone()
-        : follow
-          ? hero.root.position.clone()
-          : new V(0, 0, wide || editing ? 0 : aspect < 0.83 ? -0.42 : -2.27);
-    if (focus === -1 && follow) {
+    const subject = actors.get(focus) ?? (lookAtArrival ? arrival : null);
+    const look = subject ? subject.root.position.clone() : follow ? hero.root.position.clone()
+      : new V(0, 0, wide || editing ? 0 : aspect < 0.83 ? -0.42 : -2.27);
+    if (!subject && follow) {
       look.x *= 0.84;
       look.z *= 0.82;
     }
-    let off = focus >= 0 ? span * 0.112 : 0;
-    look.x += off * sin(yaw);
-    look.z += off * cos(yaw);
-    look.y = focus >= 0 ? ([0.97, 2.08, 1.68, 0.96, 2.7][focus] ?? 1.3) : 0.55;
-    focusAt.lerp(look, first ? 1 : 1 - Math.exp(-dt * 4.45));
+    // Leave headroom for the card. This depends only on the saved footpoint, so
+    // an asynchronous model response cannot pull the camera out from under it.
+    const offset = focus && subject ? -span * 0.18 : 0;
+    look.x += offset * sin(yaw);
+    look.z += offset * cos(yaw);
+    look.y = subject ? min(1.6, subject.length * 0.46) : 0.55;
+    focusAt.lerp(look, first || reduced ? 1 : a);
     cam.position
       .copy(focusAt)
       .add(new V(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)).multiplyScalar(42));
@@ -1476,14 +1374,18 @@ export function createWalk(canvas, slots, onPick, onBlank, atNight, { world, act
   const probe = new T.Raycaster(),
     eye = new V(),
     tmp = new V();
+
   function keepInSight(dt) {
     cam.updateMatrixWorld();
     eye.set(0, 0, 1).transformDirection(cam.matrixWorld);
+    const selected = actors.get(focus);
+    const center = selected?.root.position ?? hero.root.position;
     for (const { fade, list, windows, root } of occluders) {
-      if (custom.size && custom.has(targets.indexOf(root))) continue;
+      if (!root.visible) continue;
       let hide = false;
-      for (const h of [1.86, 1.13, 0.59]) {
-        let point = tmp.copy(hero.root.position);
+      const heights = root === selected?.current.layer ? [] : [1.86, 1.13, 0.59];
+      for (const h of heights) {
+        let point = tmp.copy(center);
         point.y = h;
         probe.set(point.addScaledVector(eye, 36), eye.clone().negate());
         probe.far = 35.8;
@@ -1492,138 +1394,171 @@ export function createWalk(canvas, slots, onPick, onBlank, atNight, { world, act
           break;
         }
       }
-      fade.opacity += ((hide ? 0.19 : 1) - fade.opacity) * (1 - Math.exp(-dt * 11));
+      fade.opacity += ((hide ? 0.19 : 1) - fade.opacity) * (1 - Math.exp(-(reduced ? 1000 : dt * 11)));
       for (let o of windows) o.visible = fade.opacity > 0.58;
       for (let o of list) o.material = fade.opacity > 0.98 ? solid : fade;
     }
   }
+
   function loop(t) {
-    if (dead) return;
-    if (last && t - last < 1000 / 45) {
-      raf = requestAnimationFrame(loop);
-      return;
-    }
+    if (dead || document.hidden) return;
+    raf = requestAnimationFrame(loop);
+    if (last && t - last < 1000 / 45) return;
     const dt = min(0.065, (t - (last ?? t)) / 1000);
     last = t;
-    clock += dt;
-    update(dt);
+    if (!focus && !editing) {
+      if (!reduced) clock += dt;
+      update(dt);
+      ripples.position.x = 0.16 * sin(clock * 1.37);
+      for (const fn of anim) fn(clock);
+    }
+    weather.update(dt, clock, aspect);
+    feedback(dt);
     cameraStep(dt);
+    scene.updateMatrixWorld();
     keepInSight(dt);
     renderer.render(scene, cam);
-    raf = requestAnimationFrame(loop);
   }
   const plane = new T.Plane(new V(0, 1, 0), 0);
   function cast(e) {
     const rect = canvas.getBoundingClientRect();
-    ray.setFromCamera(
-      { x: (2 * (e.clientX - rect.x)) / rect.width - 1, y: 1 - (2 * (e.clientY - rect.top)) / rect.height },
-      cam,
-    );
-    const near = ray.intersectObjects(targetList, false)[0],
-      point = ray.ray.intersectPlane(plane, new V());
-    return { hit: near?.object.index, point };
+    ray.setFromCamera({
+      x: (2 * (e.clientX - rect.left)) / rect.width - 1,
+      y: 1 - (2 * (e.clientY - rect.top)) / rect.height,
+    }, cam);
+    const near = ray.intersectObjects(targetList, false)[0];
+    return { hit: near?.object.userData.destination, point: ray.ray.intersectPlane(plane, new V()) };
   }
   const active = new Map();
   let drag, origin;
   const gap = () => {
-    let [a, b] = [...active.values()];
+    const [a, b] = active.values();
     return hypot(a.x - b.x, a.y - b.y);
   };
-  canvas.onpointerdown = (e) => {
+  function drop(cancel) {
+    if (!carrying) return;
+    const { actor, draft } = carrying;
+    if (!cancel && carrying.valid) {
+      if (drag.skip) {
+        draft.x = actor.root.position.x;
+        draft.z = actor.root.position.z;
+      } else draft.rotationY = angle(draft.rotationY + PI / 4);
+      if (!reduced) actor.pulse = 0.16;
+    }
+    place(actor, draft);
+    trimGarden();
+    carrying = null;
+  }
+  function blur() {
+    drop(true);
+    keys.clear();
+    const pointers = [...active.keys()];
+    active.clear();
+    for (const id of pointers) if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
+    origin = drag = null;
+    canvas.style.cursor = 'grab';
+  }
+  function zoomBy(value) {
+    if (!focus && !carrying) wantedZoom = clamp(value, min(0.28, editZoom()), 2.34);
+  }
+  function outsidePointer(e) {
+    if (active.size && e.target !== canvas) blur();
+  }
+  canvas.onpointerdown = e => {
     if (e.button > 0) return;
     canvas.setPointerCapture(e.pointerId);
     active.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (editing && active.size === 1) {
-      const { hit: i, point } = cast(e);
-      if (typeof i === 'number' && point) {
-        const p = targets[i].position;
-        carrying = { i, start: p.clone(), offset: p.clone().sub(point) };
-        canvas.style.cursor = 'grabbing';
-      }
-    } else if (carrying) {
-      targets[carrying.i].position.copy(carrying.start);
-      carrying = null;
-    }
-    if (active.size === 1)
-      drag = { x: e.clientX, y: e.clientY, angle: wantedYaw, pitch: targetPitch, skip: false };
-    else {
+    if (active.size > 1) {
+      drop(true);
       drag.skip = true;
       origin = { gap: gap(), zoom: wantedZoom };
+      return;
+    }
+    drag = { x: e.clientX, y: e.clientY, angle: wantedYaw, pitch: targetPitch, skip: false };
+    if (!editing) return;
+    const { hit, point } = cast(e);
+    const actor = actors.get(hit?.id);
+    if (actor && point) {
+      carrying = { actor, draft: drafts.get(hit.id), offset: actor.root.position.clone().sub(point), valid: true };
+      canvas.style.cursor = 'grabbing';
     }
   };
-  canvas.onpointermove = (e) => {
+  canvas.onpointermove = e => {
     if (!active.has(e.pointerId)) {
-      if (e.pointerType === 'mouse') canvas.style.cursor = cast(e).hit !== undefined ? 'pointer' : 'grab';
+      if (e.pointerType === 'mouse') canvas.style.cursor = cast(e).hit ? 'pointer' : 'grab';
       return;
     }
     active.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (active.size >= 2) {
-      wantedZoom = clamp((origin.zoom * gap()) / max(1, origin.gap), 0.28, 2.34);
+      if (editing) return;
+      zoomBy(origin.zoom * gap() / max(1, origin.gap));
       return;
     }
     if (origin) return;
+    const x = e.clientX - drag.x, y = e.clientY - drag.y;
+    if (hypot(x, y) > 6) drag.skip = true;
+    if (!drag.skip || focus) return;
     if (carrying) {
-      const { point } = cast(e),
-        { i, offset } = carrying;
+      const { point } = cast(e);
+      const { actor, draft, offset } = carrying;
       if (point) {
         point.add(offset);
-        if (valid(i, point.x, point.z)) targets[i].position.set(point.x, 0.33, point.z);
+        actor.root.position.set(point.x, 0.33, point.z);
       }
-      return;
-    }
-    let x = e.clientX - drag.x,
-      y = e.clientY - drag.y;
-    if (hypot(x, y) > 6) drag.skip = true;
-    if (drag.skip) {
+      carrying.valid = point && valid(draft.id, point, draft.radius, drafts.values());
+    } else if (!editing) {
       canvas.style.cursor = 'grabbing';
       wantedYaw = drag.angle - x * 0.008;
       targetPitch = clamp(drag.pitch + y * 0.004, 0.44, 1.21);
     }
   };
-  canvas.onpointerup = (e) => {
+  canvas.onpointerup = e => {
     if (!active.has(e.pointerId)) return;
+    canvas.onpointermove(e);
     active.delete(e.pointerId);
     if (active.size) return;
     origin = null;
     canvas.style.cursor = 'grab';
-    if (carrying) {
-      targets[carrying.i].position.y = 0;
-      carrying = null;
-      return;
-    }
+    if (carrying) return drop(false);
     if (drag.skip || editing) return;
+    if (focus) {
+      release();
+      onBlank();
+      return;
+    }
     const { hit, point } = cast(e);
-    if (typeof hit === 'string') {
-      visit(hit.slice(7));
-      return;
-    }
-    if (wide) {
-      visit(isle.id);
-      return;
-    }
-    if (hit !== undefined) {
-      focusItem(hit);
-      onPick(slots.find((item) => item.slot === hit).id);
+    if (hit?.bridge) return visit(hit.bridge);
+    if (wide) return visit(isle.id);
+    if (hit) {
+      focusItem(hit.id);
+      onPick(hit.id);
     } else if (point) {
       onBlank();
       moveTo(point.x, point.z);
     }
   };
-  canvas.onpointercancel = canvas.onlostpointercapture = (e) => {
-    if (active.has(e.pointerId)) {
-      blur();
-    }
+  canvas.onpointercancel = canvas.onlostpointercapture = e => {
+    if (active.has(e.pointerId)) blur();
   };
-  canvas.onwheel = (e) => {
+  canvas.onwheel = e => {
     e.preventDefault();
-    wantedZoom = clamp(wantedZoom * Math.exp(-e.deltaY * 0.0017), 0.28, 2.34);
+    zoomBy(wantedZoom * Math.exp(-e.deltaY * 0.0017));
   };
   function key(e) {
-    if (editing || document.querySelector('dialog[open]') || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) {
+    if (document.querySelector('dialog[open]') || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) {
       keys.clear();
       return;
     }
-    let k = { ArrowLeft: 'a', ArrowDown: 's', ArrowRight: 'd', ArrowUp: 'w' }[e.key] || e.key.toLowerCase();
+    if (e.key === 'Escape' && e.type === 'keydown' && !e.defaultPrevented) {
+      blur();
+      if (focus) {
+        release();
+        onBlank();
+      }
+      return;
+    }
+    if (editing || focus) return;
+    const k = { ArrowLeft: 'a', ArrowDown: 's', ArrowRight: 'd', ArrowUp: 'w' }[e.key] || e.key.toLowerCase();
     if (!['w', 'a', 's', 'd'].includes(k)) return;
     e.preventDefault();
     if (e.type === 'keydown') {
@@ -1631,64 +1566,63 @@ export function createWalk(canvas, slots, onPick, onBlank, atNight, { world, act
       onBlank();
     } else keys.delete(k);
   }
-  function blur() {
-    if (carrying) {
-      targets[carrying.i].position.copy(carrying.start);
-      carrying = null;
-    }
-    keys.clear();
-    active.clear();
-    origin = null;
+  function visibility() {
+    blur();
+    cancelAnimationFrame(raf);
+    last = undefined;
+    if (!document.hidden) loop(performance.now());
   }
   const resize = new ResizeObserver(fit);
   resize.observe(canvas);
-  window.addEventListener('keydown', key);
-  window.addEventListener('keyup', key);
-  window.addEventListener('blur', blur);
-  fit();
-  day(atNight);
-  loop(performance.now());
+  const { signal } = assetLife;
+  window.addEventListener('keydown', key, { signal });
+  window.addEventListener('keyup', key, { signal });
+  window.addEventListener('blur', blur, { signal });
+  window.addEventListener('pointerdown', outsidePointer, { capture: true, signal });
+  document.addEventListener('visibilitychange', visibility, { signal });
+  function destroy() {
+    if (dead) return;
+    dead = true;
+    blur();
+    for (const { m } of rings) m.material.dispose();
+    assetLife.abort();
+    for (const asset of assets) asset.dispose();
+    cancelAnimationFrame(raf);
+    resize.disconnect();
+    for (let g of [...allgeo, ...Object.values(geo), oct, stone]) g.dispose();
+    for (let m of [solid, glow, ao, ...targetList.map((o) => o.material)]) m.dispose();
+    for (let obj of occluders) obj.fade.dispose();
+    weather.dispose();
+    sun.shadow.dispose();
+    for (const p of prints) {
+      p.material.map.dispose();
+      p.material.dispose();
+      p.geometry.dispose();
+    }
+    canvas.onpointerdown =
+      canvas.onpointermove =
+      canvas.onpointerup =
+      canvas.onpointercancel =
+      canvas.onlostpointercapture =
+      canvas.onwheel =
+        null;
+    renderer.dispose();
+    canvas.style.cursor = '';
+    renderer.forceContextLoss();
+  }
+  try {
+    fit();
+    weather.update(Infinity, 0, aspect);
+    loop(performance.now());
+    entered = true;
+  } catch (error) {
+    destroy();
+    throw error;
+  }
   return {
-    overview,
-    edit,
-    positions: () =>
-      slots.map(({ id, slot }) => ({ id, x: targets[slot].position.x, z: targets[slot].position.z })),
-    focusItem(id) {
-      const item = slots.find((item) => item.id === id);
-      if (item) focusItem(item.slot);
-    },
-    day,
-    release,
-    reset,
-    zoom: (k) => (wantedZoom = clamp(wantedZoom * k, 0.28, 2.34)),
-    destroy() {
-      dead = true;
-      for (const { m } of rings) m.material.dispose();
-      assetLife.abort();
-      for (const asset of assets) asset.dispose();
-      cancelAnimationFrame(raf);
-      resize.disconnect();
-      window.removeEventListener('keydown', key);
-      window.removeEventListener('keyup', key);
-      window.removeEventListener('blur', blur);
-      for (let g of [...allgeo, ...Object.values(geo), oct, stone]) g.dispose();
-      for (let m of [solid, glow, ao, ...targetList.map((o) => o.material)]) m.dispose();
-      for (let obj of occluders) obj.fade.dispose();
-      sun.shadow.dispose();
-      for (const p of prints) {
-        p.material.map.dispose();
-        p.material.dispose();
-        p.geometry.dispose();
-      }
-      canvas.onpointerdown =
-        canvas.onpointermove =
-        canvas.onpointerup =
-        canvas.onpointercancel =
-        canvas.onlostpointercapture =
-        canvas.onwheel =
-          null;
-      renderer.dispose();
-      renderer.forceContextLoss();
-    },
+    overview, edit, focusItem, anchor, day: weather.day, release, reset, destroy,
+    positions: () => [...(editing ? drafts : sites).values()].map(({ id, x, z, rotationY, behavior }) => ({ id, x, z, rotationY, behavior })),
+    omitted: () => [...omitted],
+    zoom: k => zoomBy(wantedZoom * k),
   };
 }

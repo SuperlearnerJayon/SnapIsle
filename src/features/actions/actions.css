@@ -1,0 +1,42 @@
+.meetSheet > h2, .wishes .sheet h2 { padding-right: 34px; }
+.meetSheet .flashPanel { margin: 12px 0 0; }
+.flashPanel header, .flashPanel article .line, .wishes .wallet { flex-wrap: wrap; }
+.flashPanel article .line > * { flex: initial; }
+.flashPanel article .line b { font-size: 13px; }
+.flashPanel article .line button { padding: 7px 12px; }
+.flashPanel fieldset { grid-template-columns: minmax(0, 1fr); }
+.flashPanel label { min-width: 0; }
+.flashPanel form .line { align-items: end; }
+.flashPanel form .line label { min-width: 0; }
+.flashPanel .line select { padding-inline: 6px; }
+.flashPanel .meter i { transition: width .3s ease; }
+.flashPanel .meetReady .meter i { background: #cf7036; }
+.flashPanel .meetReady b { color: #a24525; }
+.flashPanel .meetReady strong { color: var(--leaf); }
+.flashPanel :is(article, form) small { margin: 0; }
+.flashPanel [role=alert], .wishes [role=alert] { color: #9e3920; font-size: 13px; margin: 8px 0; }
+.actionPreview p { display: flex; align-items: center; gap: 6px; margin: 6px 0; font-size: 14px; }
+.actionPreview svg { color: var(--spice); }
+.wishes .coinPill { font-size: 12px; padding: 9px 12px; }
+.wishes .wallet .basic { width: auto; margin-left: auto; }
+.wishes .wish { background: #fffef9; border-radius: 20px; }
+.wishes .wish .letter { background: #f5f0e6; padding: 13px; border-left: 3px solid #a1b69e; }
+.wishes .wish .letter small { color: var(--leaf); }
+.wishes .letter img { max-width: min(100%, 180px); object-fit: contain; }
+.wishes .letter button { max-width: 100%; }
+.wishes .letter .basic { background: var(--leaf); color: white; margin-top: 9px; }
+.wishes .expanded { width: 100%; max-height: 72dvh; object-fit: contain; }
+.wishes fieldset { grid-template-columns: minmax(0, 1fr); }
+.wishes .cardText fieldset small { margin-top: 0; }
+.wishes .cardText .letter img { margin-inline: auto; }
+.wishes .cardText .formLabel { margin-block: 0; }
+.wishes .cardText .formLabel input { font-size: 16px; }
+.wishes .cardText .wishRecipient { background: var(--bg-soft); padding: 10px 12px; border-radius: 14px; font-size: 13px; }
+.wishes [role=status] { color: var(--leaf); }
+@media (max-width: 370px) {
+  .meetSheet.cardText, .wishes .cardText { padding-inline: 15px; }
+  .meetSheet .flashPanel { padding: 13px; }
+  .flashPanel .line button { padding-inline: 8px; }
+  .wishes .wallet button { padding-inline: 7px; }
+}
+@media (prefers-reduced-motion: reduce) { .flashPanel .meter i { transition: none; } }

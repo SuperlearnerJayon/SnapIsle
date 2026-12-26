@@ -77,6 +77,7 @@ function seed(empty: boolean): State {
           takenAt,
         },
       ],
+      canEditQqGroup: false,
       viewerPersonal: null,
     };
     if (i === 4) continue;
@@ -263,6 +264,7 @@ function publicEntity(
     crownHistory: [],
     comments: [],
     contributions: [contribution],
+    canEditQqGroup: false,
     viewerPersonal: null,
   };
   s.saved[input.idempotencyKey] = memoryId;

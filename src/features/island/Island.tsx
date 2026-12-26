@@ -19,6 +19,8 @@ import {
 import { api, preview } from '@/client/api';
 import { useResource } from '@/client/useResource';
 import { Photo, Nav, Loading } from '@/ui/common';
+import Lighting, { useDaylight } from './Lighting';
+import MemoryTag from './MemoryTag';
 import { EntityCard } from '../entity/EntityCard';
 import type { Scene } from './scene/three.js';
 import { Archipelago, ThemeIcon, islandOf, readLayout, persist } from './Archipelago';
@@ -54,9 +56,19 @@ export default function Island() {
     scene.current?.overview(false);
   }, []);
   async function commit(next: World, id: string) {
-    const fresh = await persist(next);
-    save(fresh);
-    visit(id);
+    try {
+      const fresh = await persist(next);
+      save(fresh);
+      visit(id);
+    } catch (error) {
+      if (!(error instanceof Error) || !('code' in error) || error.code !== 'CONFLICT') throw error;
+      menu(undefined);
+      edit(false);
+      save(undefined);
+      draw(false);
+      report('另一处已更新，已放弃本次布置，正在读取最新布局。');
+      reload();
+    }
   }
   async function finish() {
     if (!scene.current || saving) return;
@@ -78,16 +90,19 @@ export default function Island() {
   }
   const scene = useRef<Scene | null>(null),
     host = useRef<HTMLDivElement>(null);
-  const [night, dark] = useState(false),
+  const lighting = useDaylight(),
+    night = lighting.light === 'night',
     [flat, fallback] = useState(false),
     [ready, draw] = useState(false),
     [renderError, sceneError] = useState('');
-  const [choice, set] = useState<{ id: string; memory?: string }>(),
+  const [omitted, leaveInBook] = useState<string[]>([]);
+  const [choice, set] = useState<{ id: string; memory?: string; detail?: boolean }>(),
     [seen, mark] = useState<string[]>([]);
   const [empty, personal] = useState(false);
   const choose = useCallback(
     (id: string, memory?: string) => {
       set({ id, memory });
+      menu(undefined);
       mark((s) => [...s, id]);
       const hint = data?.items.find((p) => p.personalEntityId === id)?.pendingHints[0];
       if (hint) sessionStorage.setItem('seen:' + id, hint.createdAt);
@@ -96,7 +111,6 @@ export default function Island() {
   );
   useEffect(() => {
     personal(localStorage.getItem('snap:empty') === '1');
-    dark(localStorage.getItem('snap:night') === '1');
   }, []);
   useEffect(() => {
     if (!data || !host.current) return;
@@ -119,8 +133,9 @@ export default function Island() {
     sceneError('');
     let disposed = false;
     const life = new AbortController();
+    const requested = params.get('memory') || undefined;
     if (focus) {
-      choose(focus, params.get('memory') || undefined);
+      choose(focus, requested);
       history.replaceState(history.state, '', '/');
     }
     mark(
@@ -137,6 +152,7 @@ export default function Island() {
     const fail = () => {
       if (!disposed) {
         sceneError('小岛场景未能启动，照片图鉴仍可正常浏览。');
+        edit(false);
         fallback(true);
         draw(true);
       }
@@ -157,10 +173,12 @@ export default function Island() {
           slots,
           choose,
           () => set(undefined),
-          localStorage.getItem('snap:night') === '1',
-          { world, active, visit },
+          lighting.light,
+          { world, active, visit, arrivalId: requested ? focus ?? undefined : undefined },
         );
-        if (focus) scene.current.focusItem(focus);
+        const missing = scene.current.omitted();
+        leaveInBook(missing);
+        if (focus && !missing.includes(focus)) scene.current.focusItem(focus);
         draw(true);
       })
       .catch(fail);
@@ -173,22 +191,26 @@ export default function Island() {
       canvas.remove();
     };
   }, [choose, data, active, world, visit]);
+  useEffect(() => {
+    scene.current?.day(lighting.light);
+  }, [lighting.light]);
   const items = (data?.items ?? []).filter((p) => islandOf(world, p.personalEntityId) === active.id),
     item = items.find((p) => p.personalEntityId === choice?.id);
   const news = items.find((p) => p.pendingHints.length && !seen.includes(p.personalEntityId));
-  function toggle() {
-    scene.current?.day(!night);
-    dark(!night);
-    localStorage.setItem('snap:night', night ? '0' : '1');
-  }
   function switchIsland() {
     localStorage.setItem('snap:empty', empty ? '0' : '1');
     location.assign('/');
   }
   function openChoice(id: string, memory?: string) {
-    scene.current?.focusItem(id);
+    if (!flat && !omitted.includes(id)) scene.current?.focusItem(id);
     choose(id, memory);
   }
+  const closeChoice = useCallback(() => {
+    set(undefined);
+    scene.current?.release();
+  }, []);
+  const anchor = useCallback(() => choice ? scene.current?.anchor(choice.id) ?? null : null, [choice]);
+  const detail = flat || choice?.detail || (choice && omitted.includes(choice.id));
   return (
     <main className={'world ' + (night ? 'night' : '')}>
       <div ref={host} className="stage" hidden={flat} />
@@ -223,7 +245,7 @@ export default function Island() {
           <button
             className="pill islandSelect"
             aria-label="我的群岛"
-            disabled={!ready || editing}
+            disabled={!ready || editing || !!item}
             onClick={() => menu('list')}
           >
             <ThemeIcon theme={active.theme} />
@@ -236,16 +258,14 @@ export default function Island() {
             <ChevronDown size={16} />
           </button>
         )}
-        <button className="circle" aria-label={night ? '切换白天' : '切换夜晚'} onClick={toggle}>
-          {night ? <Sun /> : <Moon />}
-        </button>
+        <Lighting {...lighting} />
       </header>
       {!ready && (
         <div className="floatLoad">
           <Loading error={error} retry={reload} />
         </div>
       )}
-      {ready && !flat && (
+      {ready && !flat && !item && (
         <div className="toolbox">
           {!editing && (
             <>
@@ -302,7 +322,7 @@ export default function Island() {
           </div>
         </div>
       )}
-      {ready && !editing && (
+      {ready && !editing && !item && (
         <div className="islandHint">
           {errorMsg ? (
             <button className="guide" onClick={() => report('')}>
@@ -326,12 +346,15 @@ export default function Island() {
                   ))}
               </div>
             )
+          ) : !flat && omitted.length ? (
+            <button className="guide" onClick={() => menu('list')}>
+              {omitted.length} 件暂时放不下，点开目录查看或换岛
+            </button>
           ) : news ? (
             <button
               className="hint"
               onClick={() => {
-                scene.current?.focusItem(news.personalEntityId);
-                choose(news.personalEntityId);
+                openChoice(news.personalEntityId);
               }}
             >
               <Photo src={news.coverMedia.thumbUrl} />
@@ -370,6 +393,8 @@ export default function Island() {
           visit={visit}
           commit={commit}
           initial={panel}
+          inspect={openChoice}
+          omitted={flat ? [] : omitted}
           close={() => menu(undefined)}
         />
       )}
@@ -387,7 +412,7 @@ export default function Island() {
             <X />
           </button>
           <span>
-            {errorMsg || '拖动实体，自由摆放'}
+            {errorMsg || '拖动摆放 · 轻点转向'}
             <small>双指缩放 · 空处拖动旋转</small>
           </span>
           <button disabled={saving} aria-label="保存布局" onClick={finish}>
@@ -398,14 +423,17 @@ export default function Island() {
       ) : (
         <Nav />
       )}
-      {item && (
+      {item && ready && !detail && (
+        <MemoryTag key={item.personalEntityId} item={item} anchor={anchor} close={closeChoice}
+          open={() => set({ id: item.personalEntityId, memory: choice?.memory, detail: true })} />
+      )}
+      {item && ready && detail && (
         <EntityCard
           key={choice?.memory ?? item.primaryMemoryId}
           item={item}
           memoryId={choice?.memory}
           close={(changed) => {
-            set(undefined);
-            scene.current?.release();
+            closeChoice();
             if (changed) {
               draw(false);
               reload();

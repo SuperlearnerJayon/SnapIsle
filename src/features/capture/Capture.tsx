@@ -3,7 +3,7 @@ import { ArrowLeft, Camera, ImagePlus, LockKeyhole, RotateCcw, Scan, X } from 'l
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { message, newId, preview } from '@/client/api';
-import { Photo } from '@/ui/common';
+import { Nav, Photo } from '@/ui/common';
 import { original } from './image';
 import { Draft, type Shot } from './Draft';
 import './capture.css';
@@ -91,6 +91,7 @@ export default function Capture({ enabled }: { enabled: boolean }) {
           <small><LockKeyhole size={14} />{preview ? '样例模式 · 仅保存在本浏览器' : '选图后先在本机预览，随时可以重选'}</small>
         </section>
       )}
+      {!camera && !shot && <Nav active="capture" />}
     </main>
   );
 }

@@ -1,0 +1,195 @@
+.explore {
+  --dock-space: calc(84px + var(--safe));
+  --controls: calc(108px + var(--head));
+  --float: #fffdf5f7;
+  --words: #294a3e;
+  --edge: #fff;
+  isolation: isolate;
+  background: #ece7d9;
+}
+.explore.afterDark {
+  --float: #182e3ef7;
+  --words: #f9efd5;
+  background: #142c39;
+  --edge: #d4f9ef44;
+}
+.explore .mapCanvas.leaflet-container {
+  position: absolute;
+  bottom: var(--dock-space);
+  font-family: inherit;
+}
+.explore .leaflet-tile-pane { transition: filter .4s; }
+.explore .leaflet-control-attribution { font-size: 10px; }
+.explore .leaflet-control-zoom.leaflet-bar {
+  margin: calc(var(--controls) + 54px) 14px 0 0;
+  box-shadow: var(--lift);
+  border-radius: 18px;
+  border: 1px solid var(--edge);
+  overflow: hidden;
+}
+.explore .leaflet-control-zoom.leaflet-bar a {
+  width: 38px;
+  height: 38px;
+  line-height: 38px;
+  background: var(--float);
+  color: var(--words);
+}
+.explore.mapPage .mapModes {
+  top: calc(var(--head) + 53px);
+  margin: 0;
+  padding: 4px;
+  background: var(--float);
+  width: min(374px, calc(100% - 24px));
+  overflow: visible;
+}
+.explore .mapModes button {
+  flex: 1;
+  justify-content: center;
+  padding: 0;
+  min-height: 38px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.explore .mapTools {
+  position: absolute;
+  z-index: 2;
+  top: var(--controls);
+  inset-inline: 13px;
+  pointer-events: none;
+  display: flex;
+  gap: 7px;
+}
+.explore .mapTools button {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 40px;
+  font-size: 13px;
+  font-weight: 600;
+  position: static;
+  padding: 0 12px;
+  color: var(--words);
+  background: var(--float);
+  border: 1px solid var(--edge);
+  border-radius: 24px;
+  box-shadow: var(--lift);
+}
+.explore .mapTools button.circle { width: 40px; padding: 0; }
+.explore .mapTools button:nth-last-child(2) { margin-left: auto; }
+.explore .mapTools .mapFlash { background: #ffe4aa; color: #613824; border-color: #ffefc5; }
+.explore .mapTools .mapFlash svg { color: #b75025; }
+.explore .mapTools button:disabled { cursor: default; }
+
+/* The Leaflet marker pane sets width:auto on images. Clip the inner photo, never the activity badge. */
+.explore .photoPin {
+  display: block;
+  width: 58px;
+  height: 58px;
+  border: none;
+  padding: 4px;
+  background: white;
+  border-radius: 19px;
+  rotate: 0deg;
+  box-shadow: 0 5px 12px #35291845, 0 1px 3px #30261738;
+  transition: box-shadow .24s, transform .18s;
+  animation: pinArrive .28s cubic-bezier(.22,1.4,.6,1);
+}
+.explore .photoPin::before {
+  content: '';
+  position: absolute;
+  bottom: -4px;
+  left: 24px;
+  width: 10px;
+  height: 10px;
+  transform: rotate(45deg);
+  background: white;
+  border-radius: 2px;
+}
+.explore .pinCrop {
+  position: relative;
+  display: block;
+  width: 50px;
+  height: 50px;
+  border-radius: 15px;
+  overflow: hidden;
+  background: #f0ebdf;
+}
+.explore .mapCanvas .photoPin .pinCrop > :is(img,.broken) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  border-radius: inherit;
+}
+.explore .photoPin:is(.activeMeet,.overlapping) { box-shadow: 0 0 0 2px #e99548, 0 6px 16px #8a4a134d; }
+.explore .photoPin[aria-pressed=true] { box-shadow: 0 0 0 3px var(--leaf), 0 0 0 8px #fff8; transform: scale(1.09); }
+.explore.afterDark .photoPin { box-shadow: 0 4px 14px #001021ab, 0 0 0 2px #92ead578; }
+.explore.afterDark .photoPin:is(.activeMeet,.overlapping,[aria-pressed=true]) {
+  box-shadow: 0 0 0 3px #ffcc70, 0 0 19px 5px #ffb456b3, 0 0 40px #fdac4877;
+}
+.explore .photoPin i { width: auto; min-width: 24px; height: 24px; padding: 0 4px; border-radius: 14px; }
+.explore .photoPin .liveLabel { top: -26px; transform: translateX(-50%); }
+@keyframes pinArrive { from { opacity: 0; transform: translateY(6px) scale(.84); } }
+
+.explore .mapFooter {
+  position: absolute;
+  z-index: 2;
+  inset-inline: 12px;
+  bottom: calc(var(--dock-space) + 24px);
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+.explore.mapPage .mapFooter > * {
+  pointer-events: auto;
+  position: static;
+  translate: none;
+  padding: 9px 14px;
+  background: var(--float);
+  border: 1px solid var(--edge);
+  color: var(--words);
+  box-shadow: var(--lift);
+  font-size: 12px;
+  line-height: 1.6;
+  border-radius: 21px;
+  max-width: min(100%, 420px);
+}
+.explore .mapNote, .explore .atlasNotice { display: flex; align-items: center; gap: 8px; }
+.explore .mapNote :is(button,a) { font-weight: 700; text-decoration: underline; flex: none; }
+.explore .mapFooter .mapPeek {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 58px minmax(0,1fr) 36px;
+  gap: 7px 12px;
+  animation: pinArrive .2s ease-out;
+}
+.explore .mapPeek .peekPhoto > :is(img,.broken) { width: 58px; height: 58px; border: 3px solid white; border-radius: 16px; }
+.explore .mapPeek small, .explore .mapPeek b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.explore .mapPeek .mapDismiss { position: static; display: grid; place-items: center; height: 40px; color: inherit; }
+.explore .mapPeek footer { grid-column: 1/-1; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.explore .mapPeek footer > * { border-radius: 16px; min-height: 38px; padding: 8px 12px; font-weight: 650; font-size: 13px; }
+.explore .mapPeek footer a { background: var(--leaf); color: white; margin-left: auto; }
+.explore.afterDark .mapPeek footer a { background: #ffe4aa; color: #412920; }
+.explore .atlasList h2, .explore .overlap h2 { padding-right: 36px; }
+.explore .atlasList small, .explore .overlap :is(small,.primary) { margin-top: 2px; }
+.explore .atlasList b { flex: none; }
+.explore .overlap { grid-template-columns: minmax(0,1fr); gap: 10px; }
+.explore .overlapChoices { max-height: 32dvh; overflow: auto; }
+.explore .sharePick { overflow-wrap: anywhere; }
+.explore .sharePick input[type=checkbox] { flex: 0 0 21px; height: 21px; }
+.explore .overlap .textBtn { min-height: 40px; padding: 6px; }
+@media (max-width: 350px) {
+  .explore .mapModes svg { display: none; }
+  .explore .mapTools button { padding-inline: 8px; font-size: 12px; }
+  .explore .mapPeek footer > * { padding-inline: 6px; }
+}
+@media (max-height: 580px) {
+  .explore .mapFooter { max-height: 40dvh; overflow-y: auto; pointer-events: auto; }
+  .explore .leaflet-control-zoom { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .explore .photoPin, .explore .mapFooter .mapPeek, .explore .leaflet-tile-pane { animation: none; transition: none; }
+}

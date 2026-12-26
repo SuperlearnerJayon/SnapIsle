@@ -49,6 +49,8 @@ export function updateQqGroup(
 export function entityDetail(store: Store, userId: string, entityId: string): EntityDetailResponse {
   return {
     entity: getEntity(store, entityId),
+    canEditQqGroup: !!store.db.prepare('SELECT 1 FROM entities WHERE entityId = ? AND creatorUserId = ?')
+      .get(entityId, userId),
     ...getNaming(store, entityId, userId, new Date().toISOString()),
     contributions: activeContributions(store, entityId),
     viewerPersonal: getViewerPersonal(store, userId, entityId),

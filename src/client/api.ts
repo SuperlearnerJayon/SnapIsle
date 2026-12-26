@@ -1,5 +1,9 @@
 import type {
   ApiError,
+  ArchiveSubscription,
+  UpdateQqGroupResponse,
+  CreateStickerRequest,
+  StickerResponse,
   EntityModelResponse,
   LinkCollectionResponse,
   IdentifyRequest,
@@ -148,6 +152,14 @@ export function newId() {
 }
 
 export const server = {
+  subscriptions: () => request<{ items: ArchiveSubscription[] }>('/me/subscriptions'),
+  subscribe: (id: string, subscribed: boolean) =>
+    request<{ subscribed: boolean }>('/me/subscriptions/' + encodeURIComponent(id), 'PUT', { subscribed }),
+  readSubscription: (id: string, contributionId: string) =>
+    request<{ unreadCount: number }>('/me/subscriptions/' + encodeURIComponent(id) + '/read', 'POST', { contributionId }),
+  updateGroup: (id: string, qqGroupNumber: string | null) =>
+    request<UpdateQqGroupResponse>('/entities/' + encodeURIComponent(id) + '/qq-group', 'PATCH', { qqGroupNumber }),
+  sticker: (body: CreateStickerRequest) => request<StickerResponse>('/ai/sticker', 'POST', body),
   model: (id: string, start = false) =>
     request<EntityModelResponse>('/entities/' + encodeURIComponent(id) + '/model', start ? 'POST' : 'GET'),
   link: (id: string, entityId: string, idempotencyKey: string) =>

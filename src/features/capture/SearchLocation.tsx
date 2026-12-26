@@ -121,7 +121,8 @@ function PointPicker({ close, confirm }: { close: () => void; confirm: (point: G
   const [point, setPoint] = useState<Position>();
   useEffect(() => {
     if (!ready || !target.current) return;
-    const L: Leaflet = window.L;
+    const L = (window as unknown as { L?: Leaflet }).L;
+    if (!L) return;
     const map = L.map(target.current, { maxZoom: 19 }).fitWorld();
     const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',

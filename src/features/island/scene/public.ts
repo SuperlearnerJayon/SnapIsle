@@ -5,23 +5,24 @@ import type { Slot } from './model';
 // Resolve only public jobs that exist. Only an explicit user action can POST.
 export function watchModels(
   slots: Slot[],
-  apply: (index: number, spec: EntityThreeModelSpec | null) => void,
+  apply: (personalEntityId: string, spec: EntityThreeModelSpec | null) => void,
   signal: AbortSignal,
 ) {
+  const byEntity = new Map(slots.map(s => [s.entityId, s]));
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
   const seen = new Map<string, string>();
   const revision = new Map<string, number>();
   function update(r: EntityModelResponse) {
     const id = r.entityId,
-      slot = slots.find((s) => s.entityId === id);
+      slot = byEntity.get(id);
     if (!slot || signal.aborted) return;
     revision.set(id, (revision.get(id) || 0) + 1);
     clearTimeout(timers.get(id));
     const spec = r.status === 'READY' ? r.spec : null;
     if (spec && r.jobId && seen.get(id) !== r.jobId) {
-      apply(slot.slot, spec);
+      apply(slot.id, spec);
       seen.set(id, r.jobId);
-    } else if (!spec && seen.delete(id)) apply(slot.slot, null);
+    } else if (r.status === 'IDLE' && seen.delete(id)) apply(slot.id, null);
     if (r.status === 'PENDING' || r.status === 'GENERATING' || spec)
       timers.set(
         id,

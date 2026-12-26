@@ -62,6 +62,12 @@ if (!base || new URL(base).hostname !== '127.0.0.1') throw Error('Use disposable
     await btn(a, '就是它').first().click();
     await a.getByLabel('我的爱称').fill('花卷');
     await btn(a, '带你回家').click();
+    const tag = a.getByRole('dialog', { name: '花卷的相遇名牌' });
+    await tag.waitFor();
+    await btn(tag, '翻面').click();
+    await tag.getByText('相遇手记').waitFor();
+    await btn(tag, '翻回正面').click();
+    await btn(tag, '查看原片').click();
     await a.locator('dialog .personalActions h2').waitFor();
     if (process.env.TEST_VISION) {
       await btn(a, '生成专属 3D 外观').click();
@@ -84,7 +90,7 @@ if (!base || new URL(base).hostname !== '127.0.0.1') throw Error('Use disposable
     await shot(a, 'layout');
     await a.mouse.move(177, 425);
     await a.mouse.down();
-    await a.mouse.move(239, 467, { steps: 7 });
+    await a.mouse.move(222, 431, { steps: 7 });
     await a.mouse.up();
     const layout = a.waitForResponse(
       (r) => r.url().endsWith('/api/me/world') && r.request().method() === 'PUT',

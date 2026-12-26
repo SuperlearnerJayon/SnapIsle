@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import NodeModule from 'node:module';
-import type { Keepsake } from '@/contracts/keepsake';
+import type { Keepsake, PublicKeepsake } from '@/contracts/keepsake';
 import type { IslandModelHint } from '@/contracts/types';
 import type { Store } from '@/server/db';
 import { DomainError } from '@/server/errors';
@@ -24,6 +24,20 @@ export function source(store: Store, userId: string, id: string) {
   return { photo: readThumbnail(store, asset.mediaId), kind: asset.modelHint };
 }
 
+/** 公共捏捏乐只使用有效贡献的独立副本，生成期间撤回也不再返回。 */
+export async function withPublicPhoto<T>(
+  store: Store, contributionId: string, render: (photo: Buffer, kind: IslandModelHint) => Promise<T>,
+): Promise<T> {
+  const active = store.db.prepare<[string], Source>(`
+    SELECT c.mediaId, e.modelHint FROM contributions c JOIN entities e ON e.entityId = c.entityId
+    WHERE c.contributionId = ? AND c.status = 'ACTIVE'`);
+  const asset = active.get(contributionId);
+  if (!asset) throw new DomainError('NOT_FOUND', '找不到这条公开记录');
+  const result = await render(readThumbnail(store, asset.mediaId), asset.modelHint);
+  if (!active.get(contributionId)) throw new DomainError('NOT_FOUND', '找不到这条公开记录');
+  return result;
+}
+
 export async function surface(photo: Buffer) {
   // Crop the server thumbnail. No metadata or client-supplied path gets embedded.
   const glass = Buffer.from(`<svg width="384" height="384" xmlns="http://www.w3.org/2000/svg">
@@ -39,7 +53,7 @@ export async function surface(photo: Buffer) {
 }
 
 // Closed lenticular relief. Luminance only controls the shallow surface detail, not estimated depth.
-export async function sculpt(memoryId: string, photo: Buffer, kind: IslandModelHint): Promise<Keepsake> {
+async function relief(photo: Buffer, kind: IslandModelHint): Promise<Omit<Keepsake, 'memoryId' | 'surfaceUrl'>> {
   const n = 32,
     steps = 48,
     rings = 24;
@@ -81,12 +95,24 @@ export async function sculpt(memoryId: string, photo: Buffer, kind: IslandModelH
     }
   }
   return {
-    memoryId,
     positions,
     uv,
     triangles,
-    surfaceUrl: '/api/me/memories/' + encodeURIComponent(memoryId) + '/keepsake?part=surface',
     spring: square ? 0.18 : 0.13,
+  };
+}
+
+export async function sculpt(memoryId: string, photo: Buffer, kind: IslandModelHint): Promise<Keepsake> {
+  return {
+    memoryId, ...await relief(photo, kind),
+    surfaceUrl: '/api/me/memories/' + encodeURIComponent(memoryId) + '/keepsake?part=surface',
+  };
+}
+
+export async function sculptPublic(contributionId: string, photo: Buffer, kind: IslandModelHint): Promise<PublicKeepsake> {
+  return {
+    contributionId, ...await relief(photo, kind),
+    surfaceUrl: '/api/contributions/' + encodeURIComponent(contributionId) + '/keepsake?part=surface',
   };
 }
 

@@ -28,9 +28,11 @@ import { readySlots } from './scene/model';
 const load = async () => {
   const data = await (await api()).island();
   const world = await readLayout();
-  const focus = new URLSearchParams(location.search).get('open');
+  const items = data.items.filter((p) => p.onIsland);
+  const params = new URLSearchParams(location.search);
+  const focus = params.get('open');
   const target = focus ? islandOf(world, focus) : localStorage.getItem('snap:active');
-  return { ...data, world, target };
+  return { ...data, items, world, target };
 };
 export default function Island() {
   const { data, error, reload } = useResource(load);
@@ -98,6 +100,14 @@ export default function Island() {
   }, []);
   useEffect(() => {
     if (!data || !host.current) return;
+    const params = new URLSearchParams(location.search);
+    const focus = params.get('open');
+    // 地图的原片入口也能指向没有上岛的相遇。
+    if (focus && !data.items.some((p) => p.personalEntityId === focus)) {
+      const memory = params.get('memory');
+      location.replace('/me?' + new URLSearchParams(memory ? { memory } : { personal: focus }));
+      return;
+    }
     const el = host.current;
     localStorage.setItem('snap:active', active.id);
     if (sessionStorage.getItem('snap:arrived-home')) {
@@ -109,9 +119,7 @@ export default function Island() {
     sceneError('');
     let disposed = false;
     const life = new AbortController();
-    const params = new URLSearchParams(location.search);
-    const focus = params.get('open');
-    if (focus && data.items.some((p) => p.personalEntityId === focus)) {
+    if (focus) {
       choose(focus, params.get('memory') || undefined);
       history.replaceState(history.state, '', '/');
     }
@@ -392,11 +400,16 @@ export default function Island() {
       )}
       {item && (
         <EntityCard
+          key={choice?.memory ?? item.primaryMemoryId}
           item={item}
           memoryId={choice?.memory}
-          close={() => {
+          close={(changed) => {
             set(undefined);
             scene.current?.release();
+            if (changed) {
+              draw(false);
+              reload();
+            }
           }}
         />
       )}

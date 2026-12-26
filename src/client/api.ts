@@ -5,6 +5,9 @@ import type {
   IdentifyRequest,
   IdentifyResult,
   ListMyCollectionsResponse,
+  ListMyMemoriesResponse,
+  UpdateCollectionRequest,
+  UpdateCollectionResponse,
   SaveToIslandRequest,
   SaveToIslandResponse,
   GetMemoryResponse,
@@ -51,10 +54,14 @@ async function request<T>(
   body?: unknown,
   headers: Record<string, string> = {},
   retry = true,
+  signal?: AbortSignal,
 ): Promise<T> {
   if (path !== '/session') await session();
 
+  signal?.throwIfAborted();
   const controller = new AbortController();
+  const abort = () => controller.abort();
+  signal?.addEventListener('abort', abort);
   const timer = setTimeout(() => controller.abort(), path === '/ai/identify' ? 22000 : 45000);
   try {
     const r = await fetch('/api' + path, {
@@ -67,7 +74,7 @@ async function request<T>(
     if (r.status === 204) return undefined as T;
     if (r.status === 401 && path !== '/session' && retry) {
       await session(true);
-      return request<T>(path, method, body, headers, false);
+      return request<T>(path, method, body, headers, false, signal);
     }
     const result = await r.json().catch(() => null);
     if (!r.ok || !result) {
@@ -77,22 +84,28 @@ async function request<T>(
           error?.message ||
             (r.status === 404 ? '未找到这条记录，或服务还未接入。' : '暂时无法读取，请重试。'),
         ),
-        { details: error?.details },
+        { code: error?.code, details: error?.details },
       );
     }
     return result;
   } catch (e) {
+    signal?.throwIfAborted();
     if (controller.signal.aborted) throw new Error('等得有点久，请稍后再试。');
     throw e;
   } finally {
     clearTimeout(timer);
+    signal?.removeEventListener('abort', abort);
   }
 }
 import type { World } from '@/contracts/world';
 import type { FlashCommand, FlashMeet } from '@/contracts/flash';
 const remote = {
   island: () => request<ListMyCollectionsResponse>('/me/collections'),
-  identify: (body: IdentifyRequest) => request<IdentifyResult>('/ai/identify', 'POST', body),
+  memories: () => request<ListMyMemoriesResponse>('/me/memories'),
+  updateCollection: (id: string, body: UpdateCollectionRequest) =>
+    request<UpdateCollectionResponse>('/me/collections/' + encodeURIComponent(id), 'PATCH', body),
+  identify: (body: IdentifyRequest, signal?: AbortSignal) =>
+    request<IdentifyResult>('/ai/identify', 'POST', body, {}, true, signal),
   save: (body: SaveToIslandRequest) => request<SaveToIslandResponse>('/me/collections', 'POST', body),
   create: (body: CreatePublicEntityRequest) => request<CreatePublicEntityResponse>('/entities', 'POST', body),
   memory: (id: string) => request<GetMemoryResponse>('/me/memories/' + encodeURIComponent(id)),
@@ -137,10 +150,10 @@ export function newId() {
 export const server = {
   model: (id: string, start = false) =>
     request<EntityModelResponse>('/entities/' + encodeURIComponent(id) + '/model', start ? 'POST' : 'GET'),
-  link: (id: string, entityId: string) =>
+  link: (id: string, entityId: string, idempotencyKey: string) =>
     request<LinkCollectionResponse>('/me/collections/' + encodeURIComponent(id) + '/link', 'POST', {
       entityId,
-      idempotencyKey: newId(),
+      idempotencyKey,
     }),
   world: () => request<World>('/me/world'),
   saveWorld: (layout: World) => request<World>('/me/world', 'PUT', layout),

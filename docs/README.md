@@ -10,5 +10,8 @@
 | 认出同一个它 | [识图](recognition/backend.md) | 选定裁片、确认候选、超时与未命中 |
 | 看见别人留下的后来 | [公共档案](archive/backend.md) | 确认建档、公开副本、撤回、无图状态 |
 | 大家怎么叫它 | [公共命名](naming/backend.md) | 投票、名字变迁与独立撞心 |
+| 发现两人都收藏的它 | [实拍地图](map/backend.md) | 个人、公共、分享码和授权重叠 |
+| 想再看看它 | [心愿与回信](actions/backend.md) | 回图权限、验收、Coins 结算与退款 |
+| 找取名或许愿的灵感 | [帮我想](suggestions/backend.md) | 按需中文建议与手动输入 |
 
 字段以[共享类型](../src/contracts/types.ts)为准。首轮用[甲私存、乙公开与撤回](../src/contracts/examples/shared-entity.ts)和[两只相似猫](../src/contracts/examples/similar-cats.ts)核对交互。接口约定可供并行开发，联调以实际响应和测试结果为准。启动命令见[项目首页](../README.md)。

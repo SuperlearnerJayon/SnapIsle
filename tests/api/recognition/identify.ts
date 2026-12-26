@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+import type { IdentifyRequest, IdentifyResult, ListMyCollectionsResponse, SaveToIslandResponse } from '../../../src/contracts/types';
+import type { DemoServer } from '../support/server';
+import { blue, orange } from '../support/photos';
+import type { startVisionStub } from './model';
+
+export async function identify(server: DemoServer, model: Awaited<ReturnType<typeof startVisionStub>>) {
+  const user = server.browser();
+  await user.session();
+  const path = '/api/ai/identify';
+  const request: IdentifyRequest = {
+    cropImageDataUrl: orange,
+    location: { lat: 30.5371, lng: 114.3652, zoneLabel: '中心草坪', source: 'MANUAL_ZONE' },
+  };
+  const recognize = () => user.json<IdentifyResult>(path, 'POST', request);
+  model.use('AMBIGUOUS');
+  const ambiguous = await recognize();
+  assert.equal(ambiguous.status, 'AMBIGUOUS');
+  assert.equal(ambiguous.canCreatePublicEntity, false);
+  assert.deepEqual(ambiguous.candidates.map(c => c.entityId).sort(), ['E17', 'E18']);
+  assert.ok(ambiguous.candidates.every(c => c.reason.length > 0));
+  assert.ok(model.requests.some(r => r.includes(orange)), '选定裁片应送到模型');
+  model.use('MATCHED');
+  const matched = await recognize();
+  assert.equal(matched.status, 'MATCHED');
+  assert.equal(matched.candidates[0].entityId, 'E18');
+  assert.equal(matched.canCreatePublicEntity, false);
+  model.use('NO_MATCH');
+  const none = await recognize();
+  assert.equal(none.status, 'NO_MATCH');
+  assert.equal(none.canCreatePublicEntity, true);
+  model.use('BROKEN');
+  await user.error(path, 502, 'IDENTIFY_PARSE_FAILED', 'POST', request);
+  model.use('TIMEOUT');
+  const timeout = await recognize();
+  assert.equal(timeout.status, 'TIMEOUT');
+  assert.equal(timeout.canCreatePublicEntity, false);
+  const collections = '/api/me/collections';
+  assert.deepEqual((await user.json<ListMyCollectionsResponse>(collections)).items, []);
+  const { memory } = await user.json<SaveToIslandResponse>(collections, 'POST', {
+    originalImageDataUrl: blue, entityId: null, idempotencyKey: 'after-timeout',
+  });
+  assert.equal(memory.entityId, null);
+  assert.ok(!model.requests.some(r => r.includes(blue)), '私人原图不能发给模型');
+}

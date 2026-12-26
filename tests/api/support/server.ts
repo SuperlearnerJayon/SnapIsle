@@ -1,0 +1,61 @@
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { once } from 'node:events';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Browser } from './browser';
+
+/** 使用真实生产构建，独占临时数据库和端口。重启时只换进程。 */
+export class DemoServer {
+  private child?: ChildProcess;
+  private origin = '';
+  private readonly env: NodeJS.ProcessEnv;
+
+  constructor(modelUrl: string) {
+    const dir = mkdtempSync(join(tmpdir(), 'snapisle-api-'));
+    this.env = {
+      ...process.env,
+      NODE_ENV: 'production',
+      SNAPISLE_DB_PATH: join(dir, 'api.sqlite'),
+      SNAPISLE_UPLOAD_DIR: join(dir, 'uploads'),
+      SNAPISLE_IDENTIFY_PROVIDER: 'deepseek',
+      SNAPISLE_IDENTIFY_TIMEOUT_MS: '1000', DEEPSEEK_VISION_MODEL: 'stub',
+      DEEPSEEK_BASE_URL: modelUrl, OPENAI_BASE_URL: modelUrl,
+      DEEPSEEK_API_KEY: 'local-test', OPENAI_API_KEY: 'local-test',
+    };
+  }
+
+  browser() {
+    return new Browser(() => this.origin);
+  }
+
+  seed() {
+    execFileSync(process.execPath, ['--import', 'tsx', 'scripts/seed.ts'], { env: this.env, stdio: 'inherit' });
+  }
+
+  async start() {
+    const child = spawn(process.execPath, [
+      require.resolve('next/dist/bin/next'), 'start', '-H', '127.0.0.1', '-p', '0',
+    ], { env: this.env, stdio: ['ignore', 'pipe', 'inherit'] });
+    this.child = child;
+    let output = '';
+    for await (const chunk of child.stdout.iterator({ destroyOnReturn: false })) {
+      output += chunk;
+      const url = output.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0];
+      if (url && output.includes('Ready in')) {
+        this.origin = url;
+        child.stdout.resume();
+        return;
+      }
+    }
+    throw new Error(`服务启动失败，请先运行 pnpm build。${output}`);
+  }
+
+  async stop() {
+    const child = this.child;
+    if (!child || child.exitCode !== null || child.signalCode !== null) return;
+    const exited = once(child, 'exit');
+    child.kill('SIGTERM');
+    await exited;
+  }
+}

@@ -573,14 +573,23 @@ export interface CancelActionRequest {
  * 收藏补认、群号及私有表情包
  * ========================= */
 
-/** PATCH /api/me/collections/[personalEntityId]：至少一项，不支持解绑或覆盖另一份收藏。 */
-export type UpdateCollectionRequest =
-  | { entityId: string; privateName?: string }
-  | { entityId?: string; privateName: string };
+/** PATCH /api/me/collections/[personalEntityId]：仅修改本人的私人爱称。 */
+export interface UpdateCollectionRequest {
+  privateName: string;
+}
 
 export interface UpdateCollectionResponse {
   personalEntity: PersonalEntity;
 }
+
+/** POST /api/me/collections/[personalEntityId]/link：只补认，不公开、不换绑。 */
+export interface LinkCollectionRequest {
+  entityId: string;
+  idempotencyKey: string;
+}
+
+/** 若已有另一份主收藏，409 CONFLICT 的 details.existingPersonalEntityId 指向本人的目标收藏。 */
+export type LinkCollectionResponse = UpdateCollectionResponse;
 
 /** PATCH /api/entities/[entityId]/qq-group：仅建档人可设置或撤销。 */
 export interface UpdateQqGroupRequest {

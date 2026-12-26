@@ -11,24 +11,21 @@
 
 ## 私存后补认或改私名
 
-`PATCH /api/me/collections/[personalEntityId]` 接收 `{ entityId?: string, privateName?: string }`，至少提交一项，字符串去掉首尾空白后不能为空；成功返回 `200 { personalEntity }`。`entityId` 是用户已确认的公共档案 ID，省略则不改关联；不接受 `null` 解除关联。`privateName` 只对本人可见，省略保留旧值，不改公共大名。补认只可把尚未关联的收藏绑定到公共档案，同一目标可重试。主收藏 ID、原片、记忆 ID 和槽位保留，也不会自动公开照片。
+以下调用需要会话。两者成功均返回 `200 { personalEntity }`，用返回值更新岛上相同 ID 的收藏。
+
+- `POST /api/me/collections/[personalEntityId]/link`：用户确认后发送 `{ entityId, idempotencyKey }`。每次操作用新键，网络重试沿用原键。同目标重试成功。保留收藏 ID、所有记忆和原片、私名及落位；不自动公开，不复制照片。公开仍需单独授权。
+- `PATCH /api/me/collections/[personalEntityId]`：仅发送 `{ privateName }` 修改私人爱称，去除首尾空白后不能为空。不改公共大名或关联。
 
 ```ts
-import type { ApiError, PersonalEntity } from '@/contracts/types';
+import type { ApiError, LinkCollectionRequest, LinkCollectionResponse } from '@/contracts/types';
 
-export async function updateCollection(
-  personalEntityId: string,
-  updates: { entityId?: string; privateName?: string },
-) {
-  const response = await fetch(`/api/me/collections/${encodeURIComponent(personalEntityId)}`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(updates),
+export async function linkCollection(personalEntityId: string, request: LinkCollectionRequest) {
+  const response = await fetch(`/api/me/collections/${encodeURIComponent(personalEntityId)}/link`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request),
   });
   if (!response.ok) throw (await response.json()) as ApiError;
-  return (await response.json()) as { personalEntity: PersonalEntity };
+  return (await response.json()) as LinkCollectionResponse;
 }
-// 例如 await updateCollection(personalEntityId, { entityId: 'E17', privateName: '小纸箱' });
 ```
 
-用响应中的 `personalEntity` 替换同 ID 的岛上项。该操作用现有会话与收藏数据库，无额外服务配置，也不需要幂等键。缺会话为 `401 UNAUTHORIZED`；参数无效为 `400 VALIDATION_ERROR`；收藏非本人、收藏不存在或目标不存在为 `404 NOT_FOUND`。要求换绑，或本人已有同一目标的另一份主收藏时，返回 `409 CONFLICT`；原收藏和同请求里的私名都不改，不自动合并。网络中断时可用同一正文重试；若收到冲突，刷新收藏并由用户重新选择，不自动改绑。
+缺会话为 `401 UNAUTHORIZED`，参数无效为 `400 VALIDATION_ERROR`，收藏非本人、收藏不存在或目标不存在为 `404 NOT_FOUND`。本人已有另一份目标收藏时返回 `409 CONFLICT`，`details.existingPersonalEntityId` 是本人目标收藏的 ID，可引导查看；不合并、不删除。换绑也返回 `409 CONFLICT`，无目标 ID 时保留原关联并刷新收藏列表。

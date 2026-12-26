@@ -25,6 +25,9 @@ export type ApiErrorCode =
   | 'NON_PHYSICAL_ENTITY'
   | 'IDENTIFY_TIMEOUT'
   | 'IDENTIFY_PARSE_FAILED'
+  | 'STICKER_FAILED'
+  | 'STICKER_UNAVAILABLE'
+  | 'STICKER_TIMEOUT'
   | 'INSUFFICIENT_COINS'
   | 'ALREADY_SETTLED'
   | 'INVALID_STATE_TRANSITION'
@@ -458,6 +461,7 @@ export type CoinLedgerReason =
   | 'ACTION_SETTLE'
   | 'ACTION_REFUND'
   | 'PLATFORM_FEE'
+  | 'STICKER_FREEZE'
   | 'STICKER_GENERATE'
   | 'STICKER_REFUND';
 
@@ -563,4 +567,35 @@ export interface AcceptActionRequest {
 /** POST /api/actions/[actionId]/cancel。仅发起人可在验收前取消。 */
 export interface CancelActionRequest {
   idempotencyKey: string;
+}
+
+/* =========================
+ * 收藏补认、群号及私有表情包
+ * ========================= */
+
+/** PATCH /api/me/collections/[personalEntityId]：至少一项，不支持解绑或覆盖另一份收藏。 */
+export type UpdateCollectionRequest =
+  | { entityId: string; privateName?: string }
+  | { entityId?: string; privateName: string };
+
+export interface UpdateCollectionResponse {
+  personalEntity: PersonalEntity;
+}
+
+/** PATCH /api/entities/[entityId]/qq-group：仅建档人可设置或撤销。 */
+export interface UpdateQqGroupRequest {
+  qqGroupNumber: string | null;
+}
+export type UpdateQqGroupResponse = UpdateQqGroupRequest;
+
+/** POST /api/ai/sticker：每张 10 币；重试沿用同一键，成功返回 StickerResponse。 */
+export interface CreateStickerRequest {
+  entityId: string;
+  caption?: string;
+  idempotencyKey: string;
+}
+
+/** GET /api/me/stickers：仅列出本人已成功生成的私有贴纸。 */
+export interface ListMyStickersResponse {
+  items: StickerResponse[];
 }

@@ -8,10 +8,11 @@ import { Browser } from './browser';
 /** 使用真实生产构建，独占临时数据库和端口。重启时只换进程。 */
 export class DemoServer {
   private child?: ChildProcess;
+  private worker?: ChildProcess;
   private origin = '';
   private readonly env: NodeJS.ProcessEnv;
 
-  constructor(modelUrl: string, provider: 'deepseek' | 'openai' = 'deepseek') {
+  constructor(modelUrl: string, provider: 'deepseek' | 'openai' = 'deepseek', slowModel?: string) {
     const dir = mkdtempSync(join(tmpdir(), 'snapisle-api-'));
     this.env = {
       ...process.env,
@@ -24,11 +25,31 @@ export class DemoServer {
       SNAPISLE_SUGGEST_TIMEOUT_MS: '650', DEEPSEEK_TEXT_MODEL: 'stub-text',
       DEEPSEEK_BASE_URL: modelUrl, OPENAI_BASE_URL: modelUrl,
       DEEPSEEK_API_KEY: 'local-test', OPENAI_API_KEY: 'local-test',
+      ...(slowModel && {
+        SNAPISLE_MODEL3D_PROVIDER: 'deepseek', SNAPISLE_MODEL3D_MODEL: slowModel,
+        SNAPISLE_MODEL3D_TIMEOUT_MS: '45000',
+      }),
     };
   }
 
   browser() {
     return new Browser(() => this.origin);
+  }
+
+  startWorker() {
+    if (this.worker) throw new Error('模型 worker 已启动');
+    this.worker = spawn(process.execPath, ['--import', 'tsx', 'scripts/model-worker.ts'], {
+      env: this.env, stdio: 'inherit',
+    });
+  }
+
+  async interruptWorker() {
+    const child = this.worker;
+    this.worker = undefined;
+    if (!child || child.exitCode !== null || child.signalCode !== null) return;
+    const exited = once(child, 'exit');
+    child.kill('SIGKILL');
+    await exited;
   }
 
   seed() {
@@ -54,6 +75,7 @@ export class DemoServer {
   }
 
   async stop() {
+    await this.interruptWorker();
     const child = this.child;
     if (!child || child.exitCode !== null || child.signalCode !== null) return;
     const exited = once(child, 'exit');

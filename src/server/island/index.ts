@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type {
+  UpdateCollectionRequest, UpdateCollectionResponse,
   EntityDetailResponse, GeoPoint, GetMemoryResponse, IslandModelHint, IslandPlacement,
   ListMyCollectionsResponse, Memory, PersonalEntity, SaveToIslandRequest, SaveToIslandResponse,
 } from '@/contracts/types';
@@ -95,6 +96,37 @@ function openCard(store: Store, row: CardRow): PersonalEntity {
 export function listCollections(store: Store, userId: string): ListMyCollectionsResponse {
   const rows = store.db.prepare<[string], CardRow>(`${cards} ORDER BY p.slotIndex`).all(userId);
   return { items: rows.map(toCard), guestVisitor: null };
+}
+
+export function updateCollection(
+  { db }: Store, userId: string, personalEntityId: string, input: UpdateCollectionRequest,
+): UpdateCollectionResponse {
+  return db.transaction(() => {
+    const select = db.prepare<[string, string], CardRow>(`${cards} AND p.personalEntityId = ?`);
+    const card = select.get(userId, personalEntityId);
+    if (!card) throw new DomainError('NOT_FOUND', '找不到这份收藏');
+    const { entityId, privateName = card.privateName } = input;
+    const binding = entityId !== undefined && entityId !== card.entityId;
+    if (binding) {
+      if (!db.prepare('SELECT 1 FROM entities WHERE entityId = ?').get(entityId)) {
+        throw new DomainError('NOT_FOUND', '找不到关联的公共档案');
+      }
+      if (card.entityId !== null) throw new DomainError('CONFLICT', '已关联的收藏不能换绑');
+      if (db.prepare('SELECT 1 FROM personalEntities WHERE ownerUserId = ? AND entityId = ?').get(userId, entityId)) {
+        throw new DomainError('CONFLICT', '这个档案已有主收藏');
+      }
+    }
+    if (!binding && privateName === card.privateName) return { personalEntity: toCard(card) };
+    db.prepare(`UPDATE personalEntities SET entityId = ?, privateName = ?, updatedAt = ?,
+      seenContributionRowId = CASE WHEN ?
+        THEN (SELECT COALESCE(MAX(rowid), 0) FROM contributions) ELSE seenContributionRowId END
+      WHERE ownerUserId = ? AND personalEntityId = ?`).run(
+      entityId ?? card.entityId, privateName, new Date().toISOString(), Number(binding), userId, personalEntityId,
+    );
+    const updated = select.get(userId, personalEntityId);
+    if (!updated) throw new DomainError('INTERNAL_ERROR', '收藏更新失败');
+    return { personalEntity: toCard(updated) };
+  }).immediate();
 }
 
 type MemoryRow = Omit<Memory, 'media' | 'location'> & { mediaId: string } & (

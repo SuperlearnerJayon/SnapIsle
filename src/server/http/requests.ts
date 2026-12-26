@@ -1,11 +1,22 @@
 import { z } from 'zod';
 import type {
   CreatePublicEntityRequest, IdentifyRequest, PublishContributionRequest,
-  SaveToIslandRequest, VoteEntityNameRequest,
+  SaveToIslandRequest, VoteEntityNameRequest, UpdateCollectionRequest, UpdateQqGroupRequest, CreateStickerRequest,
 } from '@/contracts/types';
 import { imageDataUrl } from '@/server/media';
 
 const text = z.string().trim().min(1);
+export const collectionPatch: z.ZodType<UpdateCollectionRequest> = z.union([
+  z.object({ entityId: text, privateName: text.optional() }).strict(),
+  z.object({ entityId: text.optional(), privateName: text }).strict(),
+]);
+export const qqGroupPatch: z.ZodType<UpdateQqGroupRequest> = z.object({
+  qqGroupNumber: z.string().regex(/^\d{5,12}$/).nullable(),
+}).strict();
+export const stickerRequest: z.ZodType<CreateStickerRequest> = z.object({
+  entityId: text, caption: z.string().optional(), idempotencyKey: text,
+}).strict();
+
 const image = z.string().regex(imageDataUrl);
 const point = z.object({
   lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180),

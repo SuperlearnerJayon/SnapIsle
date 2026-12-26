@@ -12,6 +12,8 @@
 | 看见别人留下的后来 | [公共档案](archive/backend.md) | 确认建档、公开副本、撤回、无图状态 |
 | 大家怎么叫它 | [公共命名](naming/backend.md) | 投票、名字变迁与独立撞心 |
 | 发现两人都收藏的它 | [实拍地图](map/backend.md) | 个人、公共、分享码和授权重叠 |
+| 维护外部社群 | [QQ 群号](archive/qq-group.md) | 仅建档人可设置、撤销 |
+| 制作捏捏乐素材 | [私有贴纸](stickers/backend.md) | 生图、幂等扣费与全额退款 |
 | 想再看看它 | [心愿与回信](actions/backend.md) | 回图权限、验收、Coins 结算与退款 |
 | 找取名或许愿的灵感 | [帮我想](suggestions/backend.md) | 按需中文建议与手动输入 |
 

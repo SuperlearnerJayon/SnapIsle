@@ -21,11 +21,16 @@ export interface PreparedImage {
 export async function prepareImage(dataUrl: string): Promise<PreparedImage> {
   const match = imageDataUrl.exec(dataUrl);
   if (!match) throw new DomainError('VALIDATION_ERROR', '需要 PNG、JPEG 或 WebP 图片');
-  const original = Buffer.from(match[2], 'base64');
+  return prepareImageBytes(Buffer.from(match[2], 'base64'), match[1]);
+}
+
+export async function prepareImageBytes(original: Buffer, expectedFormat?: string): Promise<PreparedImage> {
   const image = getSharp(1)(original);
   try {
     const { format } = await image.metadata();
-    if (format !== match[1]) throw new Error('图片格式与声明不符');
+    if (!['png', 'jpeg', 'webp'].includes(format) || (expectedFormat && format !== expectedFormat)) {
+      throw new Error('图片格式与声明不符');
+    }
     const thumbnail = await image.rotate().resize({ width: 384, height: 384, fit: 'inside', withoutEnlargement: true })
       .webp({ quality: 82 }).toBuffer();
     return { original, thumbnail, mime: `image/${format}` };
@@ -124,6 +129,7 @@ export function readMedia(store: Store, userId: string, mediaId: string, variant
   const row = store.db.prepare<{ mediaId: string; userId: string }, { mime: string }>(`
     SELECT mime FROM media m WHERE m.mediaId = @mediaId AND (
       EXISTS (SELECT 1 FROM memories WHERE mediaId = m.mediaId AND ownerUserId = @userId)
+      OR EXISTS (SELECT 1 FROM stickers WHERE mediaId = m.mediaId AND ownerUserId = @userId)
       OR EXISTS (SELECT 1 FROM contributions WHERE mediaId = m.mediaId AND status = 'ACTIVE')
       OR EXISTS (
         SELECT 1 FROM action_replies r JOIN entity_actions a ON a.actionId = r.actionId

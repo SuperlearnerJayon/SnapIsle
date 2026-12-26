@@ -25,6 +25,9 @@ export type ApiErrorCode =
   | 'NON_PHYSICAL_ENTITY'
   | 'IDENTIFY_TIMEOUT'
   | 'IDENTIFY_PARSE_FAILED'
+  | 'STICKER_FAILED'
+  | 'STICKER_UNAVAILABLE'
+  | 'STICKER_TIMEOUT'
   | 'INSUFFICIENT_COINS'
   | 'ALREADY_SETTLED'
   | 'INVALID_STATE_TRANSITION'
@@ -460,6 +463,7 @@ export type CoinLedgerReason =
   | 'ACTION_SETTLE'
   | 'ACTION_REFUND'
   | 'PLATFORM_FEE'
+  | 'STICKER_FREEZE'
   | 'STICKER_GENERATE'
   | 'STICKER_REFUND';
 
@@ -602,4 +606,44 @@ export interface EntityModelResponse {
   jobId: string | null;
   spec: EntityThreeModelSpec | null;
   errorCode: string | null;
+}
+
+/* =========================
+ * 收藏补认、群号及私有表情包
+ * ========================= */
+
+/** PATCH /api/me/collections/[personalEntityId]：仅修改本人的私人爱称。 */
+export interface UpdateCollectionRequest {
+  privateName: string;
+}
+
+export interface UpdateCollectionResponse {
+  personalEntity: PersonalEntity;
+}
+
+/** POST /api/me/collections/[personalEntityId]/link：只补认，不公开、不换绑。 */
+export interface LinkCollectionRequest {
+  entityId: string;
+  idempotencyKey: string;
+}
+
+/** 若已有另一份主收藏，409 CONFLICT 的 details.existingPersonalEntityId 指向本人的目标收藏。 */
+export type LinkCollectionResponse = UpdateCollectionResponse;
+
+/** PATCH /api/entities/[entityId]/qq-group：仅建档人可设置或撤销。 */
+export interface UpdateQqGroupRequest {
+  qqGroupNumber: string | null;
+}
+export type UpdateQqGroupResponse = UpdateQqGroupRequest;
+
+/** POST /api/ai/sticker：每张 10 币；重试沿用同一键，成功返回 StickerResponse。 */
+export interface CreateStickerRequest {
+  entityId: string;
+  caption?: string;
+  idempotencyKey: string;
+}
+
+/** GET /api/me/stickers：仅列出本人已成功生成的私有贴纸。 */
+export interface ListMyStickersResponse {
+  items: StickerResponse[];
 }

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type {
   CreatePublicEntityRequest, CreatePublicEntityResponse, Entity, EntityDetailResponse,
+  UpdateQqGroupRequest, UpdateQqGroupResponse,
 } from '@/contracts/types';
 import type { Store } from '@/server/db';
 import { DomainError } from '@/server/errors';
@@ -13,12 +14,12 @@ import { checkSubject, searchKeywords } from './subject';
 
 export { publish, revoke } from './contributions';
 
-type ArchiveRow = Omit<Entity, 'coverMedia' | 'publicLocation' | 'qqGroupNumber'> &
+type ArchiveRow = Omit<Entity, 'coverMedia' | 'publicLocation'> &
   Entity['publicLocation'] & { mediaId: string | null };
 
 function getEntity({ db }: Store, entityId: string): Entity {
   const row = db.prepare<[string], ArchiveRow>(`
-    SELECT ec.*, e.createdAt, e.updatedAt,
+    SELECT ec.*, e.createdAt, e.updatedAt, e.qqGroupNumber,
       COALESCE((SELECT status FROM entityModels WHERE entityId = e.entityId), 'IDLE') AS modelStatus,
       (SELECT count(*) FROM contributions WHERE entityId = e.entityId AND status = 'ACTIVE') AS publicPhotoCount,
       (SELECT count(*) FROM personalEntities WHERE entityId = e.entityId) AS keeperCount
@@ -26,9 +27,23 @@ function getEntity({ db }: Store, entityId: string): Entity {
   if (!row) throw new DomainError('NOT_FOUND', '找不到这个公共档案');
   const { mediaId, lat, lng, zoneLabel, ...fields } = row;
   return {
-    ...fields, publicLocation: { lat, lng, zoneLabel }, qqGroupNumber: null,
+    ...fields, publicLocation: { lat, lng, zoneLabel },
     coverMedia: mediaId ? mediaUrls(mediaId) : null,
   };
+}
+
+export function updateQqGroup(
+  { db }: Store, userId: string, entityId: string, { qqGroupNumber }: UpdateQqGroupRequest,
+): UpdateQqGroupResponse {
+  const result = db.prepare(`UPDATE entities SET qqGroupNumber = ?, updatedAt = ?
+    WHERE entityId = ? AND creatorUserId = ?`).run(qqGroupNumber, new Date().toISOString(), entityId, userId);
+  if (!result.changes) {
+    if (!db.prepare('SELECT 1 FROM entities WHERE entityId = ?').get(entityId)) {
+      throw new DomainError('NOT_FOUND', '找不到这个公共档案');
+    }
+    throw new DomainError('FORBIDDEN', '仅建档人可修改 QQ 群号');
+  }
+  return { qqGroupNumber };
 }
 
 export function entityDetail(store: Store, userId: string, entityId: string): EntityDetailResponse {

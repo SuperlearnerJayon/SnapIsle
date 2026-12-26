@@ -7,6 +7,7 @@ import { DomainError } from '@/server/errors';
 import { getMemory, getViewerPersonal, savePrepared } from '@/server/island';
 import { mediaUrls, prepareImage, publicCopy } from '@/server/media';
 import { getNaming, initializeName } from '@/server/naming';
+import { listComments } from './comments';
 import { activeContributions, contribute, contributionById } from './contributions';
 import { checkSubject, searchKeywords } from './subject';
 
@@ -35,7 +36,7 @@ export function entityDetail(store: Store, userId: string, entityId: string): En
     ...getNaming(store, entityId, userId, new Date().toISOString()),
     contributions: activeContributions(store, entityId),
     viewerPersonal: getViewerPersonal(store, userId, entityId),
-    comments: [],
+    comments: listComments(store, entityId),
   };
 }
 

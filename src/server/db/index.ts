@@ -5,6 +5,7 @@ import { islandSchema } from '@/server/island';
 import { namingSchema } from '@/server/naming';
 import { archiveSchema, contributionSchema } from '@/server/archive/schema';
 import { actionSchema } from '@/server/actions/schema';
+import { commentSchema } from '@/server/archive/comments';
 import { migrateLedger } from '@/server/ledger';
 
 export interface Store {
@@ -40,6 +41,7 @@ function openStore(): Store {
     db.exec(islandSchema);
     db.exec(contributionSchema);
     db.exec(namingSchema);
+    db.exec(commentSchema);
     db.exec(actionSchema);
     migrateLedger(db);
   }).immediate();

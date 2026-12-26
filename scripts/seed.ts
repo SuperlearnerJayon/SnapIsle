@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { IslandModelHint } from '../src/contracts/types';
 import { createEntity } from '../src/server/archive';
+import { createComment } from '../src/server/archive/comments';
 import { getStore } from '../src/server/db';
 import { vote } from '../src/server/naming';
 
@@ -37,6 +38,7 @@ export async function seed() {
     }, id);
     if (id === 'E17') vote(store, author, id, { newName: '烤肠税征收员', nameSource: 'INDEPENDENT' });
   }
+  createComment(store, author, 'E17', { body: '它今天又把纸箱当枕头了' }, 'demo-comment-E17');
   console.log('演示档案已就绪：E17 南门橘白猫、E18 图书馆橘白猫、E19 老银杏、E20 花窗咖啡馆、E21 草坪小队长。');
 }
 

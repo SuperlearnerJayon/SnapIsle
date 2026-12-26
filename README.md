@@ -1,5 +1,7 @@
 # 拍拍岛 SnapIsle
 
+[下一版产品方案与分工](docs/product/README.md) · [队友提示词](docs/product/sources/teammate.txt) · [Jayon 补充稿](docs/product/sources/jayon.txt)
+
 > 微派 2026 π客松（主题「我爱你」）参赛项目：拍下现实世界里你偏爱的具体事物，带回你的小岛，并遇见所有同样在意它的人。
 
 ## 快速启动

@@ -1,5 +1,7 @@
 # 拍拍岛开发文档
 
+[下一版产品方案与分工](product/README.md) · [队友提示词](product/sources/teammate.txt) · [Jayon 补充稿](product/sources/jayon.txt)
+
 按要解决的问题找文档。同一模块下，Movoid 维护 `backend.md`；Jayon 自行维护前端说明，例如 `frontend.md`。只在有内容时建文件。
 
 | 要做什么 | 后端接口 | 范围 |

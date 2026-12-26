@@ -5,6 +5,9 @@
   padding-bottom: calc(48px + var(--safe));
   overflow-wrap: anywhere;
 }
+.capture:has(> .isleNav) {
+  padding-bottom: calc(98px + var(--safe));
+}
 .capture .start {
   animation: shotUnfold 360ms ease-out;
 }

@@ -19,6 +19,7 @@ import {
 import { api, preview } from '@/client/api';
 import { useResource } from '@/client/useResource';
 import { Photo, Nav, Loading } from '@/ui/common';
+import Lighting, { useDaylight } from './Lighting';
 import MemoryTag from './MemoryTag';
 import { EntityCard } from '../entity/EntityCard';
 import type { Scene } from './scene/three.js';
@@ -89,7 +90,8 @@ export default function Island() {
   }
   const scene = useRef<Scene | null>(null),
     host = useRef<HTMLDivElement>(null);
-  const [night, dark] = useState(false),
+  const lighting = useDaylight(),
+    night = lighting.light === 'night',
     [flat, fallback] = useState(false),
     [ready, draw] = useState(false),
     [renderError, sceneError] = useState('');
@@ -109,7 +111,6 @@ export default function Island() {
   );
   useEffect(() => {
     personal(localStorage.getItem('snap:empty') === '1');
-    dark(localStorage.getItem('snap:night') === '1');
   }, []);
   useEffect(() => {
     if (!data || !host.current) return;
@@ -172,7 +173,7 @@ export default function Island() {
           slots,
           choose,
           () => set(undefined),
-          localStorage.getItem('snap:night') === '1',
+          lighting.light,
           { world, active, visit, arrivalId: requested ? focus ?? undefined : undefined },
         );
         const missing = scene.current.omitted();
@@ -190,14 +191,12 @@ export default function Island() {
       canvas.remove();
     };
   }, [choose, data, active, world, visit]);
+  useEffect(() => {
+    scene.current?.day(lighting.light);
+  }, [lighting.light]);
   const items = (data?.items ?? []).filter((p) => islandOf(world, p.personalEntityId) === active.id),
     item = items.find((p) => p.personalEntityId === choice?.id);
   const news = items.find((p) => p.pendingHints.length && !seen.includes(p.personalEntityId));
-  function toggle() {
-    scene.current?.day(!night);
-    dark(!night);
-    localStorage.setItem('snap:night', night ? '0' : '1');
-  }
   function switchIsland() {
     localStorage.setItem('snap:empty', empty ? '0' : '1');
     location.assign('/');
@@ -259,9 +258,7 @@ export default function Island() {
             <ChevronDown size={16} />
           </button>
         )}
-        <button className="circle" aria-label={night ? '切换白天' : '切换夜晚'} onClick={toggle}>
-          {night ? <Sun /> : <Moon />}
-        </button>
+        <Lighting {...lighting} />
       </header>
       {!ready && (
         <div className="floatLoad">

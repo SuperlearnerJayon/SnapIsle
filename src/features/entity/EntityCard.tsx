@@ -407,7 +407,7 @@ export function EntityDetail({ id, from, contribution }: {
         <Wishes key={wallet} entityId={id} name={e.currentName} />
       )}
       {/* The detail contract has no creator flag. Only the server can authorize this change. */}
-      <DiscussionGroup entity={e} offerEditor={!preview && !!viewer} refresh={reload} />
+      <DiscussionGroup entity={e} offerEditor={!preview && data.canEditQqGroup} refresh={reload} />
       <section className="discussion">
         <span className="eyebrow">留下的几句话</span>
         {data.comments.length ? (

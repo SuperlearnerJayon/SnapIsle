@@ -90,7 +90,7 @@ if (!base || new URL(base).hostname !== '127.0.0.1') throw Error('Use disposable
     await shot(a, 'layout');
     await a.mouse.move(177, 425);
     await a.mouse.down();
-    await a.mouse.move(239, 467, { steps: 7 });
+    await a.mouse.move(222, 431, { steps: 7 });
     await a.mouse.up();
     const layout = a.waitForResponse(
       (r) => r.url().endsWith('/api/me/world') && r.request().method() === 'PUT',

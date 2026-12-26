@@ -195,6 +195,14 @@ export interface Memory {
 }
 
 /** 经用户明确授权公开到实体档案的记录（可随时撤回） */
+/** 仅主动订阅的公共档案；已读进度独立于私人相遇。 */
+export interface ArchiveSubscription {
+  entityId: string;
+  currentName: string;
+  unreadCount: number;
+  latest: Contribution | null;
+}
+
 export interface Contribution {
   contributionId: string;
   entityId: string;
@@ -334,6 +342,8 @@ export interface GetMemoryResponse {
 
 /** GET /api/entities/[id]（公共字段与本人私有数据显式分离） */
 export interface EntityDetailResponse {
+  /** 仅建档人可编辑公共群号。 */
+  canEditQqGroup: boolean;
   entity: Entity;
   names: EntityName[];
   crownHistory: NameCrownHistoryEntry[];

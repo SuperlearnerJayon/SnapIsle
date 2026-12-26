@@ -144,6 +144,7 @@ export const SHARED_ENTITY_FIXTURE = {
         createdAt: '2026-12-20T10:02:00.000Z',
       },
     ],
+    canEditQqGroup: false,
     viewerPersonal: {
       personalEntity: {
         personalEntityId: 'PA',
@@ -269,6 +270,7 @@ export const SHARED_ENTITY_FIXTURE = {
       },
     ],
     comments: [],
+    canEditQqGroup: false,
     viewerPersonal: {
       personalEntity: {
         personalEntityId: 'PB',

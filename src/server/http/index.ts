@@ -10,6 +10,7 @@ const statusCode: Record<ApiErrorCode, number> = {
   UNAUTHORIZED: 401, FORBIDDEN: 403, NOT_FOUND: 404, VALIDATION_ERROR: 400,
   NON_PHYSICAL_ENTITY: 422, IDENTIFY_TIMEOUT: 504, IDENTIFY_PARSE_FAILED: 502, IDENTIFY_INCONCLUSIVE: 409,
   INSUFFICIENT_COINS: 409, ALREADY_SETTLED: 409, INVALID_STATE_TRANSITION: 409,
+  STICKER_FAILED: 502, STICKER_UNAVAILABLE: 503, STICKER_TIMEOUT: 504,
   CONFLICT: 409, INTERNAL_ERROR: 500,
 };
 
@@ -31,9 +32,9 @@ async function respond<T>(action: () => T | Promise<T>): Promise<Response> {
     const result = await action();
     response = result instanceof Response ? result : NextResponse.json(result);
   } catch (error) {
-    const { code, message } = error instanceof DomainError
+    const { code, message, details } = error instanceof DomainError
       ? error : new DomainError('INTERNAL_ERROR', '服务暂时不可用，请稍后重试');
-    response = NextResponse.json<ApiError>({ code, message }, { status: statusCode[code] });
+    response = NextResponse.json<ApiError>({ code, message, details }, { status: statusCode[code] });
   }
   response.headers.set('Cache-Control', 'private, no-store');
   return response;

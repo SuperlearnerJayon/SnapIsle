@@ -27,6 +27,13 @@ export class DemoServer {
     };
   }
 
+  configureImageStub(url: string, timeoutMs: number) {
+    this.env.IMAGE_API_BASE_URL = url;
+    this.env.IMAGE_API_KEY = 'local-image-test';
+    this.env.OPENAI_IMAGE_MODEL = 'stub-image';
+    this.env.SNAPISLE_STICKER_TIMEOUT_MS = String(timeoutMs);
+  }
+
   browser() {
     return new Browser(() => this.origin);
   }

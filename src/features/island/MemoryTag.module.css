@@ -1,0 +1,290 @@
+.thread,
+.tag {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 6;
+}
+
+.thread {
+  pointer-events: none;
+  height: 2px;
+  background: #fff3ca;
+  box-shadow: 0 1px 3px #44251188;
+  transform-origin: left center;
+}
+
+.thread::before {
+  content: '';
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  left: -6px;
+  top: -5px;
+  border: 2px solid #fff5d9;
+  background: #de8256;
+  border-radius: 50%;
+  box-shadow: 0 1px 5px #5c371e77;
+}
+
+.tag {
+  --serif: 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
+  width: min(246px, 100vw - 28px);
+  height: min(290px, 100dvh - 28px);
+  border-radius: 17px;
+  outline: none;
+  color: #472e1d;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: grab;
+  perspective: 920px;
+}
+
+.lift,
+.card {
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+}
+
+.lift {
+  transform: rotateZ(-1.5deg) rotateX(3deg);
+  animation: rise 340ms cubic-bezier(.2, .85, .27, 1.12);
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(15px) rotateZ(2deg) rotateX(-10deg) scale(.91); }
+}
+
+.card {
+  transition: transform 360ms cubic-bezier(.24, .78, .28, 1.08);
+}
+
+.tag[data-dragging] .photo::after {
+  --shine: calc(100% - 100% * sin(var(--drag)));
+}
+
+.tag[data-dragging] .card {
+  cursor: grabbing;
+  transition: none;
+}
+
+/* A laminated paper edge remains visible when both faces are edge-on. */
+.edge,
+.edge::after {
+  position: absolute;
+  top: 11px;
+  bottom: 11px;
+  width: 6px;
+  background: linear-gradient(90deg, #fff0cc, #c48c56 24%, #f3d19c 55%, #dfab72 80%, #fff6e4);
+}
+
+.edge {
+  left: -3px;
+  transform: rotateY(90deg);
+  transform-style: preserve-3d;
+}
+
+.edge::after {
+  content: '';
+  inset: 0;
+  transform: translateZ(min(246px, 100vw - 28px));
+}
+
+.front,
+.back {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: 17px;
+  border: 1px solid #fff4cc;
+  background:
+    repeating-linear-gradient(112deg, #9e5a2305 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at 25% 0%, #fffefa 0%, #fff6e2 60%, #f8e4c4);
+  box-shadow:
+    inset 0 1px 2px white, inset 0 -2px 4px #ba75352b,
+    0 1px #ebcf9d, 0 3px #d7aa75, 0 4px 1px #a86f48,
+    0 7px 11px #51321040, 0 20px 38px -5px #36200c5c;
+  backface-visibility: hidden;
+}
+
+.front {
+  padding: 11px 11px 9px;
+  transform: translateZ(3px);
+}
+
+.photo {
+  position: relative;
+  min-height: 0;
+  flex: 1;
+  border-radius: 10px 10px 5px 5px;
+  overflow: hidden;
+  background: #eadac6;
+  box-shadow: 0 1px 0 #fff;
+}
+
+.photo > * {
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.photo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(122deg, transparent 33%, #fff9dc55 48%, #fff9dc22 53%, transparent 65%) var(--shine, 100%) 0 / 240% 100%,
+    linear-gradient(125deg, #fff9dc38, transparent 35%, transparent 84%, #633c1426);
+  box-shadow: inset 0 1px 4px #45250e4d;
+}
+
+/* Translucent, torn paper tape over the film border. */
+.front::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: -7px;
+  width: 68px;
+  height: 17px;
+  transform: rotate(-26deg);
+  background: repeating-linear-gradient(60deg, #9dba92d9 0 6px, #fffef3a8 6px 8px);
+  clip-path: polygon(0 0, 100% 0, 97% 25%, 100% 50%, 98% 75%, 100% 100%, 0 100%, 3% 70%, 0 45%, 2% 24%);
+  pointer-events: none;
+}
+
+.original,
+.close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #fff8e9ee;
+  box-shadow: 0 1px 4px #4f2b1029;
+}
+
+.original { right: 58px; }
+
+.caption {
+  position: relative;
+  padding: 9px 49px 10px 5px;
+  font-size: 12px;
+  color: #865234;
+}
+
+.caption h2,
+.info {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.caption h2 {
+  font: bold 22px/1.4 var(--serif);
+  color: #402b1d;
+  margin: 0 0 2px;
+}
+
+.stamp {
+  position: absolute;
+  width: 50px;
+  top: 8px;
+  right: 0;
+  transform: rotate(13deg);
+  color: #bd593ccc;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px dashed #d6b991;
+  padding: 7px 3px 0;
+  margin-top: auto;
+}
+
+.actions button,
+.actions a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 37px;
+  padding: 0 4px;
+  border-radius: 30px;
+  color: #67432c;
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.actions .primary {
+  color: #fffbef;
+  background: linear-gradient(#416853, #2b5142);
+  padding: 0 14px;
+  box-shadow: inset 0 1px 2px #ffffff40, 0 2px #163a2b, 0 3px 6px #5945272b;
+}
+
+.back {
+  transform: rotateY(180deg) translateZ(3px);
+  padding: 18px 15px 9px;
+}
+
+.back h2 {
+  margin: 0;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font: bold 19px/1.4 var(--serif);
+  color: #984927;
+  letter-spacing: .08em;
+}
+
+.date {
+  font-size: 12px;
+  color: #805234;
+  margin-top: 4px;
+}
+
+.back p {
+  margin: 11px 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  height: 84px;
+  font: 16px/28px var(--serif);
+  background: repeating-linear-gradient(transparent 0 27px, #d1b89080 27px 28px);
+}
+
+.info {
+  flex: none;
+  font-size: 13px;
+  line-height: 23px;
+  color: #644328;
+}
+
+.info svg {
+  vertical-align: -2px;
+  margin-right: 5px;
+}
+
+@media (max-height: 590px) {
+  .tag { height: min(246px, 100dvh - 28px); }
+  .back p { height: 56px; -webkit-line-clamp: 2; margin: 6px 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .photo::after { background: none; }
+  .lift { animation: none; transform: none; }
+  .tag .card { transition: none; transform: none !important; }
+  .tag .back { transform: none; }
+  .tag [inert], .edge { display: none; }
+}

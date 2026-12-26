@@ -1,14 +1,15 @@
 'use client';
 import { useCallback, useRef, useState, useEffect } from 'react';
-import { Coins, Heart, RefreshCw, Camera } from 'lucide-react';
+import { Coins, Heart, RefreshCw, Camera, LockKeyhole } from 'lucide-react';
 import Link from 'next/link';
 import { session, server, message, newId } from '@/client/api';
 import { useResource } from '@/client/useResource';
 import { Loading, Photo, Sheet } from '@/ui/common';
 import { original } from '../capture/image';
 import type { ActionView } from '@/contracts/types';
+import './actions.css';
 
-type Dialog = { kind: 'new' } | { kind: 'reply'; id: string };
+type Dialog = { kind: 'new' } | { kind: 'reply'; id: string; recipient: string; title: string; reward: number };
 export function Wishes({ entityId, name }: { entityId?: string; name?: string }) {
   const { data, error, reload } = useResource(
     useCallback(async () => {
@@ -34,6 +35,7 @@ export function Wishes({ entityId, name }: { entityId?: string; name?: string })
     window.addEventListener('focus', refresh);
     return () => window.removeEventListener('focus', refresh);
   }, [modal, view, busy, reload]);
+  const locked = useRef(false);
   const attempt = useRef({ op: '', key: '' });
   function start(mode: Dialog) {
     open(mode);
@@ -47,7 +49,8 @@ export function Wishes({ entityId, name }: { entityId?: string; name?: string })
     attempt.current = { op: '', key: '' };
   }
   async function run(op: string, task: (key: string) => Promise<ActionView>, done: string) {
-    if (busy) return;
+    if (locked.current || busy) return;
+    locked.current = true;
     if (attempt.current.op !== op) attempt.current = { op, key: newId() };
     setBusy(true);
     warn('');
@@ -56,11 +59,15 @@ export function Wishes({ entityId, name }: { entityId?: string; name?: string })
       await task(attempt.current.key);
       attempt.current = { op: '', key: '' };
       open(undefined);
+      setImage('');
+      write('');
       say(done);
       reload();
     } catch (e) {
       warn(message(e));
+      reload();
     } finally {
+      locked.current = false;
       setBusy(false);
     }
   }
@@ -106,6 +113,8 @@ export function Wishes({ entityId, name }: { entityId?: string; name?: string })
     }
   }
   const creating = modal?.kind === 'new';
+  const invalidAmount = !amount || !Number.isSafeInteger(+amount) || +amount < 0;
+  const insufficient = !!data && +amount > data.user.coinsAvailable;
   return (
     <section className="entityCommunity wishes">
       <div className="actionsHeading">
@@ -124,7 +133,7 @@ export function Wishes({ entityId, name }: { entityId?: string; name?: string })
               可用 {data.user.coinsAvailable} · 冻结 {data.user.coinsFrozen}
             </span>
             {entityId && (
-              <button className="textBtn" onClick={() => start({ kind: 'new' })}>
+              <button className="textBtn" disabled={busy} onClick={() => start({ kind: 'new' })}>
                 <Heart size={16} />
                 许个心愿
               </button>
@@ -143,25 +152,28 @@ export function Wishes({ entityId, name }: { entityId?: string; name?: string })
           )}
           {data.views.map(({ action: a, replies }) => {
             const mine = a.creatorUserId === data.user.userId,
-              active = ['OPEN', 'IN_PROGRESS'].includes(a.status);
+              active = a.status === 'OPEN' || a.status === 'IN_PROGRESS';
+            const letters = replies.filter(r => mine || r.responderUserId === data.user.userId);
+            const openLabel = mine
+              ? letters.length ? '有了回信' : '等待回信'
+              : letters.length ? '已回信' : '可回信';
             return (
               <article key={a.actionId} className="wish">
                 <small>
                   {mine ? '我' : a.creatorNickname} · {a.coinAmount ? a.coinAmount + ' Coins' : '免费'} ·{' '}
                   {active
-                    ? replies.length
-                      ? '有了回信'
-                      : '等待回信'
+                    ? openLabel
                     : a.status === 'COMPLETED'
                       ? '已验收'
                       : '已取消'}
                 </small>
                 <strong>{a.title}</strong>
                 <p>{a.description}</p>
-                {replies.map((r) => (
+                {letters.map((r) => (
                   <div className="letter" key={r.replyId}>
                     <small>
-                      {r.responderNickname} · 私密回信 {r.accepted ? '· 已采纳' : ''}
+                      <LockKeyhole size={13} />{mine ? r.responderNickname : '我'} · 私密回信
+                      {r.accepted && (mine ? ' · 已采纳' : ' · 已采纳，收到 ' + a.coinAmount + ' Coins')}
                     </small>
                     <p>{r.text}</p>
                     {r.media && (
@@ -200,7 +212,7 @@ export function Wishes({ entityId, name }: { entityId?: string; name?: string })
                         disabled={busy}
                         className="textBtn"
                         onClick={() => {
-                          if (confirm('取消心愿并退回冻结的 Coins？'))
+                          if (confirm('取消心愿并退回冻结的 ' + a.coinAmount + ' Coins？'))
                             run(
                               'cancel:' + a.actionId,
                               (key) => server.cancel(a.actionId, { idempotencyKey: key }),
@@ -214,7 +226,10 @@ export function Wishes({ entityId, name }: { entityId?: string; name?: string })
                       <button
                         className="basic"
                         disabled={busy}
-                        onClick={() => start({ kind: 'reply', id: a.actionId })}
+                        onClick={() => start({
+                          kind: 'reply', id: a.actionId, recipient: a.creatorNickname,
+                          title: a.title, reward: a.coinAmount,
+                        })}
                       >
                         给 TA 回信
                       </button>
@@ -236,12 +251,17 @@ export function Wishes({ entityId, name }: { entityId?: string; name?: string })
           close={() => {
             if (!busy) {
               open(undefined);
+              setImage('');
+              write('');
               warn('');
             }
           }}
         >
           <div className="cardText">
             <h2>{creating ? '替我看一眼' : '给 TA 回信'}</h2>
+            {modal.kind === 'reply' && (
+              <p className="wishRecipient">寄给 {modal.recipient} ·「{modal.title}」· {modal.reward} Coins</p>
+            )}
             <fieldset disabled={busy}>
               {creating ? (
                 <>
@@ -260,15 +280,20 @@ export function Wishes({ entityId, name }: { entityId?: string; name?: string })
                     </button>
                   ))}
                   <label className="formLabel">
-                    悬赏 Coins，填 0 免费
+                    悬赏 Coins，填 0 免费 · 可用 {data?.user.coinsAvailable ?? '…'}
                     <input
                       type="number"
+                      inputMode="numeric"
+                      aria-invalid={invalidAmount || insufficient}
                       value={amount}
                       min={0}
                       max={data?.user.coinsAvailable}
                       onChange={(e) => setAmount(e.target.value)}
                     />
                   </label>
+                  {(invalidAmount || insufficient) && (
+                    <small role="alert">{invalidAmount ? '请输入 0 或正整数。' : '可用 Coins 不足，请调低悬赏。'}</small>
+                  )}
                 </>
               ) : (
                 <>
@@ -283,8 +308,9 @@ export function Wishes({ entityId, name }: { entityId?: string; name?: string })
                       onChange={async (e) => {
                         const file = e.target.files?.[0];
                         if (!file) return;
+                        e.target.value = '';
+                        warn('');
                         setBusy(true);
-                        setImage('');
                         try {
                           setImage(await original(file));
                         } catch (e) {
@@ -311,10 +337,11 @@ export function Wishes({ entityId, name }: { entityId?: string; name?: string })
               />
               <small>
                 {creating
-                  ? '心愿公开展示。发布时冻结 Coins，取消后退回。'
-                  : '只有回信双方能看。仅选中者获赏，验收前可能取消。'}
+                  ? '心愿标题和说明会公开。发布时冻结悬赏，取消退回，验收后全部给选中的回信人。'
+                  : '文字和照片只给你和发起人看，不进入地图或公共档案。仅选中者获赏，验收前可能取消。'}
               </small>
               {errorText && <p role="alert">{errorText}</p>}
+              {error && <button className="basic" onClick={reload}>重新获取余额与心愿</button>}
               <button
                 className="primary"
                 disabled={
@@ -322,10 +349,7 @@ export function Wishes({ entityId, name }: { entityId?: string; name?: string })
                   (creating
                     ? !title.trim() ||
                       !text.trim() ||
-                      !amount ||
-                      !Number.isSafeInteger(+amount) ||
-                      +amount < 0 ||
-                      +amount > (data?.user.coinsAvailable ?? 0)
+                      !data || invalidAmount || insufficient
                     : !image && !text.trim())
                 }
                 onClick={send}

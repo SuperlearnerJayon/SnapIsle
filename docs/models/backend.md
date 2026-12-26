@@ -1,6 +1,6 @@
 # 小岛实体外观：异步 Three.js 模型
 
-先[建立会话](../session/backend.md)。按公共 `entityId` 请求 `/api/entities/[entityId]/model`，同一实体可共用外观；纯私存没有公共 `entityId`，可用本人 `GET /api/me/memories/[memoryId]/keepsake?part=model` 即时展示（前端 PR #8），也可沿用 `modelHint`。
+先[建立会话](../session/backend.md)。按公共 `entityId` 请求 `/api/entities/[entityId]/model`，同一实体可共用外观；纯私存没有公共 `entityId`，可继续使用本人记忆的即时外观。猫、狗、树、咖啡馆、建筑五类预制槽使用 `GET /api/me/memories/[memoryId]/keepsake?part=model`；通用照片（`object`）和额外槽位使用不带查询参数的 `keepsake` 网格与 `surfaceUrl` 贴图。
 
 | 方法 | 行为 |
 | --- | --- |

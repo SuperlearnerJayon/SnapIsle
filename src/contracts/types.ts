@@ -106,6 +106,7 @@ export interface NameCrownHistoryEntry {
 }
 
 export interface Entity {
+  modelStatus?: EntityModelStatus;
   entityId: string;
   /** 当代大名（由服务端按 AUR 热度选出） */
   currentName: string;
@@ -151,6 +152,7 @@ export interface IslandHint {
 
 /** 个人小岛上的主收藏（同一人对同一公共实体仅保留一份主收藏） */
 export interface PersonalEntity {
+  modelStatus?: EntityModelStatus;
   personalEntityId: string;
   ownerUserId: string;
   /** 关联的公共实体 ID；纯私人带回尚未关联时为 null */
@@ -570,6 +572,43 @@ export interface AcceptActionRequest {
 /** POST /api/actions/[actionId]/cancel。仅发起人可在验收前取消。 */
 export interface CancelActionRequest {
   idempotencyKey: string;
+}
+
+/* =========================
+ * 岛上实体外观（模型只描述形状，落位与点击仍跟随个人收藏）
+ * ========================= */
+
+export type EntityModelStatus = 'IDLE' | 'PENDING' | 'GENERATING' | 'READY' | 'FAILED';
+export type Vec3 = [number, number, number];
+
+/** 局部坐标 Y 向上、+Z 朝前；旋转为 XYZ 欧拉角（弧度），颜色 #RRGGBB。 */
+export type ModelPrimitive = {
+  position: Vec3;
+  rotation: Vec3;
+  color: string;
+} & (
+  | { kind: 'box'; size: Vec3 }
+  | { kind: 'lit'; size: Vec3 }
+  | { kind: 'rock'; radii: Vec3; low: boolean }
+  | { kind: 'cyl'; radius: number; height: number; segments: number; topRatio: number }
+);
+
+/** 服务端计算变换后边界，底面中心为原点，最长边为 1。 */
+export interface EntityThreeModelSpec {
+  version: 1;
+  primitives: ModelPrimitive[];
+  animation: 'NONE' | 'BREATHE' | 'SWAY';
+  bounds: { min: Vec3; max: Vec3 };
+  hitBox: { center: Vec3; size: Vec3 };
+}
+
+/** GET 只读；POST 首次申请、复用或失败后重试。仅 READY 带 spec。 */
+export interface EntityModelResponse {
+  entityId: string;
+  status: EntityModelStatus;
+  jobId: string | null;
+  spec: EntityThreeModelSpec | null;
+  errorCode: string | null;
 }
 
 /* =========================

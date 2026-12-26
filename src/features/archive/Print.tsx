@@ -1,4 +1,4 @@
-import { Maximize } from 'lucide-react';
+import { Hand, Maximize } from 'lucide-react';
 import { dateText } from '@/ui/common';
 import './print.css';
 
@@ -51,6 +51,7 @@ export function Print({
   loaded,
   heart,
   liked,
+  play,
   dir = 0,
 }: {
   src: string;
@@ -61,6 +62,7 @@ export function Print({
   loaded?: () => void;
   heart?: () => void;
   liked?: boolean;
+  play?: () => void;
   dir?: number;
 }) {
   const ink = (
@@ -85,6 +87,12 @@ export function Print({
             <Maximize size={17} />
           </i>
         </button>
+        {play && (
+          <button className="toySeal" aria-label="捏捏乐" onClick={play}>
+            <Hand size={16} />
+            捏捏乐
+          </button>
+        )}
         <footer>
           <InkDate value={date} />
           {heart ? (

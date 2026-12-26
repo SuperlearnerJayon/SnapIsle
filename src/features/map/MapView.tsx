@@ -204,7 +204,7 @@ function Explore({ start }: { start: Start }) {
               )}
               {picked.entityId ? (
                 <Link href={'/e/' + encodeURIComponent(picked.entityId) + '?from=map'}>打开档案 →</Link>
-              ) : picked.personalEntityId && <Link href={'/me?personal=' + encodeURIComponent(picked.personalEntityId)}>打开私人档案 →</Link>}
+              ) : picked.personalEntityId && <Link href={'/archive?' + new URLSearchParams({personal:picked.personalEntityId,from:'map'})}>打开私人档案 →</Link>}
             </footer>
           </section>
         ) : (

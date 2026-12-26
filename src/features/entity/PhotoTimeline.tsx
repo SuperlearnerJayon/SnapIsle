@@ -31,8 +31,7 @@ export function Subscription({
     say('');
     try {
       if (op === 'toggle') {
-        const { subscribed } = await server.subscribe(id, !data);
-        say(subscribed ? '订阅好了。新的照片会出现在档案馆。' : '已取消订阅。');
+        await server.subscribe(id, !data);
       } else if (displayed) {
         const { unreadCount } = await server.readSubscription(id, displayed);
         say(unreadCount ? '还剩 ' + unreadCount + ' 张未读。' : '已经读到这里了。');
@@ -46,24 +45,26 @@ export function Subscription({
   }
   const latest = data?.latest?.contributionId;
   return (
-    <div className="storyUpdates">
+    <div className="followMark">
       {error ? (
         <button className="textBtn" onClick={reload}>
           重试读取订阅
         </button>
       ) : (
         <button
-          className="textBtn"
+          className="followBadge"
+          aria-label={data ? '取消订阅' : '订阅后来'}
+          title={data ? '取消订阅' : '订阅新照片和动态'}
           disabled={pending || data === undefined}
           aria-pressed={!!data}
           onClick={() => update('toggle')}
         >
-          {data ? <BellRing size={16} /> : <Bell size={16} />}
-          {data === undefined ? '读取订阅中…' : data ? '取消订阅' : '订阅后来'}
+          {data ? <BellRing size={12} /> : <Bell size={12} />}
+          {data ? '已订阅' : '订阅'}
         </button>
       )}
       {data && data.unreadCount > 0 && (
-        <>
+        <div className="readProgress">
           <strong>{data.unreadCount} 张未读</strong>
           {latest && latest !== displayed && (
             <button className="textBtn" onClick={() => show(latest)}>
@@ -75,7 +76,7 @@ export function Subscription({
               确认已读至此
             </button>
           )}
-        </>
+        </div>
       )}
       {feedback && <small role="status">{feedback}</small>}
     </div>

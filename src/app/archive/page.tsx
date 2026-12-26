@@ -12,6 +12,7 @@ import { EncounterRow, isFavorite, loadMemories, matches } from '@/features/arch
 import { PictureBook, SearchField, EmptyBook } from '@/features/archive/PictureBook';
 import { loadUpdates, PaperTab } from '@/features/archive/Updates';
 import './archive.css';
+import { EntityTop, PrivateJournal } from '@/features/archive/Journal';
 
 const loadSlips = () => (preview ? Promise.resolve([]) : loadUpdates());
 
@@ -54,6 +55,26 @@ function Archive() {
   const pages = entries
     .filter(isFavorite)
     .sort((a, b) => Date.parse(b.memory.takenAt) - Date.parse(a.memory.takenAt));
+  const personal = params.get('personal');
+  if (personal) {
+    const own = entries.filter((item) => item.personalEntity.personalEntityId === personal);
+    return (
+      <>
+        <EntityTop from={params.get('from')} contribution={null} />
+        {!records.data ? (
+          <Loading error={records.error} retry={records.reload} />
+        ) : own[0] ? (
+          <PrivateJournal
+            key={personal}
+            name={own[0].personalEntity.privateName}
+            memories={own.map((x) => x.memory)}
+          />
+        ) : (
+          <p>找不到这份私人档案。</p>
+        )}
+      </>
+    );
+  }
   const unread = slips.data?.reduce((sum, item) => sum + item.unreadCount, 0);
   function select(key: 'tab' | 'page', value: string) {
     const query = new URLSearchParams(params);
@@ -109,7 +130,6 @@ function Archive() {
             all={entries}
             page={params.get('page')}
             turn={(id) => select('page', id)}
-            open={open}
           />
         ) : (
           <EmptyBook hasHistory={!!entries.length} history={() => select('tab', 'history')} />

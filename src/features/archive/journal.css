@@ -1,0 +1,240 @@
+.page.entityPage {
+  padding: var(--head) clamp(16px, 4vw, 36px) calc(128px + var(--safe));
+  max-width: 790px;
+}
+.journalBack {
+  display: flex;
+  position: relative;
+  z-index: 1;
+  height: 38px;
+}
+.journalBack a {
+  color: var(--leaf);
+}
+.journal {
+  max-width: 540px;
+  margin: auto;
+  overflow-wrap: anywhere;
+}
+.journal .entryTitle {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.journalName {
+  display: flex;
+  align-items: center;
+  gap: 6px 22px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.journal .entryTitle a {
+  margin-left: auto;
+}
+.journalName .followBadge {
+  border-radius: 7px;
+  padding: 5px 8px;
+  gap: 3px;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  background: color-mix(in srgb, var(--spice) 11%, transparent);
+  color: var(--spice);
+  box-shadow: inset 0 0 0 1px currentColor;
+  position: relative;
+}
+.followBadge:before,
+.toySeal:before {
+  content: '';
+  position: absolute;
+  inset: -9px -4px;
+}
+.followBadge[aria-pressed='true'] {
+  color: var(--leaf);
+  background: color-mix(in srgb, var(--leaf) 9%, transparent);
+  box-shadow: none;
+}
+.followMark {
+  display: contents;
+}
+.journal .readProgress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  width: 100%;
+  font-size: 12px;
+  color: var(--spice);
+}
+.journal .readProgress button {
+  padding: 4px;
+  font-size: 12px;
+  min-height: 32px;
+}
+.journal .followMark small {
+  width: 100%;
+  color: var(--quiet);
+}
+.toySeal {
+  position: absolute;
+  bottom: 13%;
+  right: 6%;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: #713419;
+  background: linear-gradient(#fff9e5, #ffd597);
+  padding: 8px 12px;
+  font-weight: 650;
+  border-radius: 24px;
+  border: 1.5px solid #fff8e8;
+  box-shadow:
+    inset 0 -2px #d9834b53,
+    0 3px 12px #391c113d;
+}
+.toySeal svg {
+  rotate: -16deg;
+}
+.toySeal:active {
+  transform: scale(1.06, 0.83);
+}
+.closeToy {
+  display: block;
+  margin: 12px auto 18px;
+  border-radius: 24px;
+  background: var(--bg-soft);
+  color: var(--leaf);
+  padding: 11px 22px;
+  font-size: 14px;
+}
+.journal .originals,
+.journal .wishes {
+  border-top: 1px dashed color-mix(in srgb, var(--quiet) 30%, transparent);
+  margin-top: 26px;
+  padding: 20px 0 0;
+}
+.journal :is(.journalHeading, .actionsHeading) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+.journal :is(.journalHeading, .actionsHeading) h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font:
+    bold 21px/1.3 'Songti SC',
+    serif;
+  letter-spacing: 0.03em;
+  margin: 0;
+}
+.journal .journalAction,
+.manageOriginals {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--leaf);
+  font-size: 13px;
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 22px;
+  background: var(--paper);
+  box-shadow: var(--lift);
+}
+.journal .wish {
+  border: 0;
+  position: relative;
+  border-radius: 4px 14px 14px 4px;
+  color: var(--ink-cocoa);
+  background:
+    linear-gradient(95deg, color-mix(in srgb, var(--spice) 7%, transparent), transparent), var(--paper);
+  border-left: 3px solid var(--spice);
+  box-shadow: 0 3px 9px #361c110a;
+  padding: 17px 18px;
+}
+.journal .wish p {
+  font-size: 14px;
+}
+.journal .wish strong {
+  font:
+    bold 17px/1.45 'Songti SC',
+    serif;
+}
+.journal .wish .wallet {
+  margin-bottom: 0;
+}
+.journal .wish .wallet button {
+  font-size: 13px;
+  min-height: 34px;
+}
+.journal .wish .letter {
+  background: var(--bg-soft);
+}
+.journal .timeline .memoryCard {
+  grid-template-columns: 88px minmax(0, 1fr);
+  gap: 18px;
+  padding: 4px 2px 20px;
+}
+.journal .timeline .memoryPhoto {
+  background: #fffdf5;
+  padding: 4px;
+  rotate: -2deg;
+  box-shadow: 0 3px 10px #45290f24;
+  border-radius: 4px;
+}
+.journal .memoryPhoto img {
+  width: 100%;
+  height: 80px;
+  border-radius: 2px;
+}
+.journal .memoryCopy .meta,
+.journal .memoryCopy .textBtn {
+  font-size: 12px;
+}
+.journal .memoryCopy p {
+  font-size: 15px;
+  font-family: 'Songti SC', serif;
+}
+.journal .manageOriginals {
+  box-shadow: none;
+  background: none;
+  padding: 0;
+  font-size: 13px;
+  color: var(--quiet);
+}
+.journal .notice {
+  bottom: calc(93px + var(--safe));
+  pointer-events: none;
+}
+.journal .sharePick span {
+  min-width: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .toySeal:hover svg {
+    animation: waveHand 0.52s ease-in-out;
+  }
+  @keyframes waveHand {
+    45% {
+      transform: rotate(28deg);
+    }
+    75% {
+      transform: rotate(-10deg);
+    }
+  }
+}
+
+html[data-sky='night'] .journal .timeline :is(.memoryCard, .memoryCopy) {
+  background: transparent;
+}
+.journal .almanac .film {
+  margin-bottom: clamp(26px, 4svh, 46px);
+}
+.journal .journalName {
+  gap: 6px 27px;
+}
+.journal .entryPlace {
+  padding-top: 0;
+}

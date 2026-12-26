@@ -99,9 +99,15 @@ async function run(mode) {
             const el=document.querySelector('[data-memory-tag]');
             return el && Math.abs(el.getBoundingClientRect().top-top)>1;
           },after.y,{timeout:5000});
-          await btn('查看档案').click();
-          await checkOriginal(memory);
-          await btn('关闭').click();
+          const zoomed=await tag.boundingBox();
+          assert.equal(zoomed.width,box.width);
+          assert.equal(zoomed.height,box.height);
+          await tag.getByRole('link',{name:'查看档案'}).click();
+          await btn('捏捏乐').waitFor();
+          assert.equal(await btn('许个心愿').count(),0);
+          assert.equal(await page.locator('.filmImage img').getAttribute('src'),memory.media.originalUrl);
+          await page.getByRole('link',{name:'返回'}).click();
+          await page.locator('.stage canvas').waitFor();
         } else {
           await page.keyboard.press('Escape');
         }

@@ -15,7 +15,12 @@ export function useDetail(id: string, initial: string | null) {
       if (token !== serial.current) return;
       set(result);
       warn('');
-      select(before => before && result.contributions.some(c=>c.status==='ACTIVE'&&c.contributionId===before) ? before : null);
+      select(before => {
+        if (!before) return null;
+        if (result.contributions.some(c=>c.status==='ACTIVE' && c.contributionId===before)) return before;
+        const original = result.viewerPersonal?.memories.find(m=>m.memoryId===before);
+        return original?.activeContributionId ?? original?.memoryId ?? null;
+      });
     } catch (e) {
       if (token === serial.current) warn(message(e));
     }

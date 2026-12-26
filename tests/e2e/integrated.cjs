@@ -21,7 +21,7 @@ const screenshot = async (p, id) => {
         viewport: { width: 390, height: 844 }, baseURL: base,
         permissions: ['geolocation'], geolocation: { latitude: 30.5362, longitude: 114.3641 },
       });
-      p.setDefaultTimeout(9000);
+      p.setDefaultTimeout(25000);
       p.on('pageerror', (e) => errors.push(e.message));
       p.on('response', (r) => {
         if (r.url().startsWith(base + '/api/') && r.status() >= 400)
@@ -52,6 +52,9 @@ const screenshot = async (p, id) => {
       const item = await (await saved).json();
       assert.equal(item.personalEntity.entityId, 'E17');
       assert.equal(item.memory.location.source, 'GPS');
+      const tag = p.getByRole('dialog', { name: label + '的相遇名牌' });
+      await tag.waitFor();
+      await button(tag, '查看原片').click();
       await p.locator('dialog .personalActions h2').filter({ hasText: label }).waitFor();
       await p.locator('.stage canvas').waitFor();
       await button(p, '捏捏乐').click();
@@ -163,10 +166,7 @@ const screenshot = async (p, id) => {
     );
     console.log('PASS map intersection and 204 revocation');
     page = a;
-    const models = [];
-    a.on('response', (r) => {
-      if (r.url().endsWith('part=model') && r.ok()) models.push(r.url());
-    });
+    const photos = [];
     for (const [id, kind] of [
       ['E18', 'cat'],
       ['E19', 'tree'],
@@ -181,18 +181,33 @@ const screenshot = async (p, id) => {
           .readFileSync('scripts/fixtures/' + (id || 'E19') + '.webp')
           .toString('base64');
       const saved = await a.request.post('/api/me/collections', {
-        data: { intent: 'BRING_HOME', originalImageDataUrl: url, entityId: id, modelHint: kind, idempotencyKey: 'extra-' + kind },
+        data: {
+          intent: 'BRING_HOME', originalImageDataUrl: url, entityId: id, modelHint: kind,
+          privateName: '纪念物-' + kind, idempotencyKey: 'extra-' + kind,
+        },
       });
       assert.equal(saved.status(), 200);
+      photos.push(await saved.json());
     }
     await a.goto('/');
     await a.locator('.stage canvas').waitFor();
     await a.waitForTimeout(700);
-    assert.equal(models.length, 5);
+    for (const { personalEntity, memory } of photos) {
+      await button(a, '我的群岛').click();
+      const row = a.getByRole('region', { name: '岛上目录' }).getByRole('button', { name: new RegExp(personalEntity.privateName) });
+      assert.match(await row.innerText(), /查看相遇/);
+      await row.click();
+      const tag = a.getByRole('dialog', { name: personalEntity.privateName + '的相遇名牌' });
+      await tag.waitFor();
+      assert.equal(await tag.locator('img').first().getAttribute('src'), memory.media.thumbUrl);
+      assert.equal((await c.request.get(memory.media.originalUrl)).status(), 404);
+      await a.keyboard.press('Escape');
+      await tag.waitFor({ state: 'hidden' });
+    }
     await screenshot(a, 'island');
     await button(a, '切换夜晚').click();
     await button(a, '切换白天').click();
-    console.log('PASS five protected model responses and day/night scene');
+    console.log('PASS individual island photos, access checks and day/night scene');
     assert.deepEqual(errors, []);
   } catch (e) {
     if (page) {

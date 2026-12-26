@@ -9,6 +9,7 @@ import { DomainError } from '@/server/errors';
 // 复用 Next 随附的图片处理器，在 Node 中加载，避免 webpack 打包原生 libvips。
 const load = NodeModule.createRequire(join(process.cwd(), 'package.json'));
 const { getSharp } = load('next/dist/server/image-optimizer') as typeof import('next/dist/server/image-optimizer');
+export { getSharp };
 
 export const imageDataUrl = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/;
 

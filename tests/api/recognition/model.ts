@@ -21,6 +21,7 @@ async function streamReply(res: ServerResponse, content: string, truncated: bool
 export async function startVisionStub(transport: 'json' | 'stream' = 'json') {
   let scenario: 'AMBIGUOUS' | 'MATCHED' | 'NO_MATCH' | 'REJECTED_NON_PHYSICAL' | 'BROKEN' | 'TIMEOUT' | 'TRUNCATED' | 'JSON_REPLY' = 'AMBIGUOUS';
   const requests: string[] = [];
+  let catPhotos: string[] = [];
   const server = createServer(async (req, res) => {
     if (req.url !== '/v1/chat/completions' || req.method !== 'POST') {
       res.writeHead(404).end();
@@ -39,21 +40,30 @@ export async function startVisionStub(transport: 'json' | 'stream' = 'json') {
       return;
     }
     const task = messages[0].content;
-    const cats = [
-      { entityId: 'E17', confidence: 0.64, reason: '左耳缺口' },
-      { entityId: 'E18', confidence: 0.59, reason: '前爪白袜' },
-    ];
+    const small = task.startsWith('SNAPISLE_IDENTIFY_SMALL');
+    const rank = task.startsWith('SNAPISLE_RANK');
+    const fingerprint = {
+      visualSummary: '橘白猫', suggestedModelHint: 'cat',
+      features: { category: '猫', colors: ['橘色', '白色'], patterns: [], marks: ['白前爪'],
+        context: [], mobility: 'MOVABLE' },
+    };
     let content: string;
     if (scenario === 'BROKEN') {
       content = '这不是结构化识别结果';
     } else if (task.startsWith('SNAPISLE_FINGERPRINT')) {
-      content = JSON.stringify({ visualSummary: '橘白猫', suggestedModelHint: 'cat', keywords: ['橘白猫', '白袜', '左耳'] });
-    } else if (task.startsWith('SNAPISLE_RANK') && scenario === 'REJECTED_NON_PHYSICAL') {
-      content = JSON.stringify({ status: scenario, candidates: [], rejectionReason: '这是一个聊天软件界面' });
-    } else if (task.startsWith('SNAPISLE_RANK')) {
+      content = JSON.stringify(fingerprint);
+    } else if (small || rank) {
+      // 根据实际发来的公开图选择本轮编号，不能依赖数据库或召回的排序。
+      const references = Array.from(body.matchAll(/data:image\/webp;base64,([\w+/=]+)/g), m => m[1]);
+      const cats = catPhotos.map((photo, i) => ({
+        number: references.indexOf(photo) + 1, confidence: i ? 0.59 : 0.64, reason: i ? '前爪白袜' : '环纹尾巴',
+      }));
       const status = scenario === 'JSON_REPLY' || scenario === 'TRUNCATED' ? 'MATCHED' : scenario;
-      const candidates = status === 'MATCHED' ? [{ ...cats[1], confidence: 0.98 }] : cats;
-      content = JSON.stringify({ status, candidates: status === 'NO_MATCH' ? [] : candidates });
+      const candidates = status === 'MATCHED' ? [{ ...cats[1], confidence: 0.98 }]
+        : status === 'AMBIGUOUS' ? cats : [];
+      content = JSON.stringify({ ...(small ? fingerprint : {}), status, candidates,
+        ...(status === 'REJECTED_NON_PHYSICAL' ? { rejectionReason: '这是一个聊天软件界面' } : {}),
+      });
     } else {
       res.writeHead(400).end();
       return;
@@ -71,6 +81,7 @@ export async function startVisionStub(transport: 'json' | 'stream' = 'json') {
   if (!address || typeof address === 'string') throw new Error('测试模型未取得端口');
   return {
     url: `http://127.0.0.1:${address.port}/v1`, requests,
+    setCats(photos: string[]) { catPhotos = photos; },
     use(next: typeof scenario) { scenario = next; },
     close() { server.close(); server.closeAllConnections(); },
   };

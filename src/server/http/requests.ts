@@ -32,7 +32,7 @@ export const saveRequest: z.ZodType<SaveToIslandRequest> = z.object({
   ...photo, entityId: text.nullable(), note: z.string().optional(), location: point.nullish(),
 });
 export const identifyRequest: z.ZodType<IdentifyRequest> = z.object({
-  cropImageDataUrl: image, location: point.nullish(),
+  cropImageDataUrl: image, location: point.nullish(), areaHint: text.max(120).optional(),
 });
 export const createRequest: z.ZodType<CreatePublicEntityRequest> = z.object({
   ...photo, initialPublicName: text, summary: text,

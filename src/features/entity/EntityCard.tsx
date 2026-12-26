@@ -20,6 +20,8 @@ import { useResource } from '@/client/useResource';
 import { dateText, Photo, Sheet, Loading, Top } from '@/ui/common';
 import { message } from '@/client/api';
 import type { EntityComment } from '@/contracts/types';
+import { ModelControl, LinkMemory } from './PersonalTools';
+import { FlashPanel } from '../actions/Flash';
 import { Wishes } from '../actions/Wishes';
 import { ActionBoard } from '@/features/actions/ActionBoard';
 export function EntityCard({
@@ -79,9 +81,12 @@ export function EntityCard({
               <Link className="primary" href={'/e/' + encodeURIComponent(item.entityId)}>
                 看看它的后来 <ArrowUpRight size={18} />
               </Link>
-            ) : (
+            ) : preview ? (
               <small>只在我的岛上 · 还没关联公共档案</small>
+            ) : (
+              <LinkMemory item={item} />
             )}
+            {!preview && item.entityId && <ModelControl id={item.entityId} />}
           </div>
         </>
       ) : (
@@ -332,6 +337,7 @@ export function EntityDetail({ id }: { id: string }) {
           </Link>
         </div>
       )}
+      {!preview && <FlashPanel id={id} name={e.currentName} />}
       <section className="entityLove">
         <span className="eyebrow">我也很在意它</span>
         <h2>给它留个称呼</h2>
@@ -407,11 +413,7 @@ export function EntityDetail({ id }: { id: string }) {
               <button className="basic" onClick={() => setCommentOpen(false)}>
                 先不说
               </button>
-              <button
-                className="primary"
-                disabled={!commentDraft.trim() || sending}
-                onClick={submitComment}
-              >
+              <button className="primary" disabled={!commentDraft.trim() || sending} onClick={submitComment}>
                 <Send size={15} />
                 留下这句话
               </button>

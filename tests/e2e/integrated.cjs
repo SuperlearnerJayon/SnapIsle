@@ -101,7 +101,8 @@ const screenshot = async (p, id) => {
     await button(a, '写一句').click();
     await a.getByLabel('留句话').fill('还好你还在');
     await button(a, '留下这句话').click();
-    await a.getByText('还好你还在').waitFor();
+    // The textarea still contains the draft until the server confirms and the archive reloads.
+    await a.locator('.comment p').filter({ hasText: '还好你还在' }).waitFor();
     await a.getByLabel('新名字').fill('煎蛋');
     await button(a, '送一颗心').click();
     await a.locator('.nameChoice[aria-pressed=true]').filter({ hasText: '煎蛋' }).waitFor();

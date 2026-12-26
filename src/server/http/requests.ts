@@ -1,15 +1,15 @@
 import { z } from 'zod';
 import type {
-  CreatePublicEntityRequest, IdentifyRequest, PublishContributionRequest,
+  CreatePublicEntityRequest, IdentifyRequest, LinkCollectionRequest, PublishContributionRequest,
   SaveToIslandRequest, VoteEntityNameRequest, UpdateCollectionRequest, UpdateQqGroupRequest, CreateStickerRequest,
 } from '@/contracts/types';
 import { imageDataUrl } from '@/server/media';
 
 const text = z.string().trim().min(1);
-export const collectionPatch: z.ZodType<UpdateCollectionRequest> = z.union([
-  z.object({ entityId: text, privateName: text.optional() }).strict(),
-  z.object({ entityId: text.optional(), privateName: text }).strict(),
-]);
+export const collectionPatch: z.ZodType<UpdateCollectionRequest> = z.object({ privateName: text }).strict();
+export const collectionLink: z.ZodType<LinkCollectionRequest> = z.object({
+  entityId: text, idempotencyKey: text,
+}).strict();
 export const qqGroupPatch: z.ZodType<UpdateQqGroupRequest> = z.object({
   qqGroupNumber: z.string().regex(/^\d{5,12}$/).nullable(),
 }).strict();

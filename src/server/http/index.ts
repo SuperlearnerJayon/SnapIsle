@@ -32,9 +32,9 @@ async function respond<T>(action: () => T | Promise<T>): Promise<Response> {
     const result = await action();
     response = result instanceof Response ? result : NextResponse.json(result);
   } catch (error) {
-    const { code, message } = error instanceof DomainError
+    const { code, message, details } = error instanceof DomainError
       ? error : new DomainError('INTERNAL_ERROR', '服务暂时不可用，请稍后重试');
-    response = NextResponse.json<ApiError>({ code, message }, { status: statusCode[code] });
+    response = NextResponse.json<ApiError>({ code, message, details }, { status: statusCode[code] });
   }
   response.headers.set('Cache-Control', 'private, no-store');
   return response;

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type {
-  UpdateCollectionRequest, UpdateCollectionResponse,
+  LinkCollectionRequest, LinkCollectionResponse, UpdateCollectionRequest, UpdateCollectionResponse,
   EntityDetailResponse, GeoPoint, GetMemoryResponse, IslandModelHint, IslandPlacement,
   ListMyCollectionsResponse, Memory, PersonalEntity, SaveToIslandRequest, SaveToIslandResponse,
 } from '@/contracts/types';
@@ -98,34 +98,47 @@ export function listCollections(store: Store, userId: string): ListMyCollections
   return { items: rows.map(toCard), guestVisitor: null };
 }
 
+function ownedCard({ db }: Store, userId: string, personalEntityId: string): CardRow {
+  const row = db.prepare<[string, string], CardRow>(`${cards} AND p.personalEntityId = ?`).get(userId, personalEntityId);
+  if (!row) throw new DomainError('NOT_FOUND', '找不到这份收藏');
+  return row;
+}
+
 export function updateCollection(
-  { db }: Store, userId: string, personalEntityId: string, input: UpdateCollectionRequest,
+  store: Store, userId: string, personalEntityId: string, { privateName }: UpdateCollectionRequest,
 ): UpdateCollectionResponse {
+  const { db } = store;
   return db.transaction(() => {
-    const select = db.prepare<[string, string], CardRow>(`${cards} AND p.personalEntityId = ?`);
-    const card = select.get(userId, personalEntityId);
-    if (!card) throw new DomainError('NOT_FOUND', '找不到这份收藏');
-    const { entityId, privateName = card.privateName } = input;
-    const binding = entityId !== undefined && entityId !== card.entityId;
-    if (binding) {
-      if (!db.prepare('SELECT 1 FROM entities WHERE entityId = ?').get(entityId)) {
-        throw new DomainError('NOT_FOUND', '找不到关联的公共档案');
-      }
-      if (card.entityId !== null) throw new DomainError('CONFLICT', '已关联的收藏不能换绑');
-      if (db.prepare('SELECT 1 FROM personalEntities WHERE ownerUserId = ? AND entityId = ?').get(userId, entityId)) {
-        throw new DomainError('CONFLICT', '这个档案已有主收藏');
-      }
+    const card = ownedCard(store, userId, personalEntityId);
+    if (privateName === card.privateName) return { personalEntity: toCard(card) };
+    db.prepare(`UPDATE personalEntities SET privateName = ?, updatedAt = ?
+      WHERE ownerUserId = ? AND personalEntityId = ?`).run(privateName, new Date().toISOString(), userId, personalEntityId);
+    return { personalEntity: toCard(ownedCard(store, userId, personalEntityId)) };
+  }).immediate();
+}
+
+export function linkCollection(
+  store: Store, userId: string, personalEntityId: string, { entityId }: LinkCollectionRequest,
+): LinkCollectionResponse {
+  const { db } = store;
+  return db.transaction(() => {
+    const card = ownedCard(store, userId, personalEntityId);
+    // 关联只能从空值设为一个固定目标，因此同目标的重试不需要另存请求键。
+    if (card.entityId === entityId) return { personalEntity: toCard(card) };
+    if (!db.prepare('SELECT 1 FROM entities WHERE entityId = ?').get(entityId)) {
+      throw new DomainError('NOT_FOUND', '找不到关联的公共档案');
     }
-    if (!binding && privateName === card.privateName) return { personalEntity: toCard(card) };
-    db.prepare(`UPDATE personalEntities SET entityId = ?, privateName = ?, updatedAt = ?,
-      seenContributionRowId = CASE WHEN ?
-        THEN (SELECT COALESCE(MAX(rowid), 0) FROM contributions) ELSE seenContributionRowId END
-      WHERE ownerUserId = ? AND personalEntityId = ?`).run(
-      entityId ?? card.entityId, privateName, new Date().toISOString(), Number(binding), userId, personalEntityId,
-    );
-    const updated = select.get(userId, personalEntityId);
-    if (!updated) throw new DomainError('INTERNAL_ERROR', '收藏更新失败');
-    return { personalEntity: toCard(updated) };
+    const existing = db.prepare<[string, string], Pick<CardRow, 'personalEntityId'>>(`
+      SELECT personalEntityId FROM personalEntities WHERE ownerUserId = ? AND entityId = ?
+    `).get(userId, entityId);
+    if (existing) {
+      throw new DomainError('CONFLICT', '这个档案已有主收藏', { existingPersonalEntityId: existing.personalEntityId });
+    }
+    if (card.entityId !== null) throw new DomainError('CONFLICT', '已关联的收藏不能换绑');
+    db.prepare(`UPDATE personalEntities SET entityId = ?, updatedAt = ?,
+      seenContributionRowId = (SELECT COALESCE(MAX(rowid), 0) FROM contributions)
+      WHERE ownerUserId = ? AND personalEntityId = ?`).run(entityId, new Date().toISOString(), userId, personalEntityId);
+    return { personalEntity: toCard(ownedCard(store, userId, personalEntityId)) };
   }).immediate();
 }
 

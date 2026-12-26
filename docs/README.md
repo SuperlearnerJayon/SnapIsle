@@ -4,6 +4,7 @@
 
 | 要做什么 | 后端接口 | 范围 |
 | --- | --- | --- |
+| 通过 HTTP 准备演示 | [空库与导入](integration/import.md) | 动态 ID、操作范围、重复导入与中断处理 |
 | 跑通首轮联调 | [启动与双人验收](integration/backend.md) | 演示数据、两份独立会话、复现命令 |
 | 进入小岛 | [会话与通用约定](session/backend.md) | 建立身份、携带 Cookie、读取错误 |
 | 先带回家，之后找到原片 | [私人收藏](island/backend.md) | 本人收藏、每次遇见、受控原图 |

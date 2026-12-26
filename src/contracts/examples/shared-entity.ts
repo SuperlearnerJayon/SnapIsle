@@ -15,6 +15,7 @@ import type {
   EntityDetailResponse,
   ListMyCollectionsResponse,
   RevokeContributionResponse,
+  VoteEntityNameRequest,
 } from '../types';
 
 export const SHARED_ENTITY_FIXTURE = {
@@ -322,3 +323,22 @@ export const SHARED_ENTITY_FIXTURE = {
     message: '该公开照片已被作者撤回或不存在',
   } satisfies ApiError,
 };
+
+/** 撤回最后一张公开照，甲仍能看历史名与自己的 M1。 */
+const beforeRevoke = SHARED_ENTITY_FIXTURE.alphaEntityDetailBeforeRevoke;
+export const ALPHA_AFTER_REVOKE = {
+  ...beforeRevoke,
+  entity: {
+    ...beforeRevoke.entity,
+    publicPhotoCount: 0,
+    coverMedia: null,
+    updatedAt: '2026-12-20T10:10:00.000Z',
+  },
+  contributions: [],
+} satisfies EntityDetailResponse;
+
+/** 另一次命名：未看公共名也未用「帮我想」，独立输入恰好已有的外号。 */
+export const INDEPENDENT_NAME_REQUEST = {
+  newName: '门卫',
+  nameSource: 'INDEPENDENT',
+} satisfies VoteEntityNameRequest;

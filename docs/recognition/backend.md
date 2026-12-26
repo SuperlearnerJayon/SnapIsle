@@ -1,0 +1,16 @@
+# 拍一下：识图与确认
+
+`POST /api/ai/identify` 传 `IdentifyRequest`：`cropImageDataUrl` 为用户选定的压缩裁片，`location` 可省略或为 `null`。裁片不落盘，不自动收藏、关联或公开。云端比对仅使用选定裁片和获准公开的参照图。无可靠距离时 `distanceMeters: null`。
+
+| 返回 | 用户可以做什么 |
+| --- | --- |
+| `200 MATCHED` | 首项是建议对象，确认后再关联 |
+| `200 AMBIGUOUS` | 按照片、位置和 `reason` 让人区分候选，不能默认选第一只猫 |
+| `200 NO_MATCH` | `canCreatePublicEntity: true`，允许主动建档，`creationReason: 'NO_MATCH'` |
+| `200 REJECTED_NON_PHYSICAL` | 展示 `rejectionReason`，不开放建档 |
+| `200 TIMEOUT` | 候选可为空，可重试、手选已有对象或先私存，禁止建档 |
+| `502 IDENTIFY_PARSE_FAILED` | 读取 `ApiError.code`，保留原片，可重试或先私存，禁止建档 |
+
+`200` 时读 `IdentifyResult.status`，只有 `NO_MATCH` 的 `canCreatePublicEntity` 为真。另有一种人工操作：对 `MATCHED` 或 `AMBIGUOUS` 明确点「都不是」后可展示[新建入口](../archive/backend.md)，再主动确认才提交 `creationReason: 'REJECTED_CANDIDATES'`。否认本身不写入。
+
+示例：[同色猫、超时与先私存](../../src/contracts/examples/similar-cats.ts)。

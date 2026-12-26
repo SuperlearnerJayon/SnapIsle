@@ -1,8 +1,13 @@
 # 拍拍岛开发文档
 
-两端在这里分别维护自己的联调说明，按各自的开发节奏更新。
+按要解决的问题找文档。同一模块下，Movoid 维护 `backend.md`；Jayon 自行维护前端说明，例如 `frontend.md`。只在有内容时建文件。
 
-- **后端**：Movoid 维护 `docs/backend.md`，记录请求、返回、失败处理和验证方法。
-- **前端**：Jayon 自行维护页面、交互与联调说明，文件名和组织方式自定。
+| 要做什么 | 后端接口 | 范围 |
+| --- | --- | --- |
+| 进入小岛 | [会话与通用约定](session/backend.md) | 建立身份、携带 Cookie、读取错误 |
+| 先带回家，之后找到原片 | [私人收藏](island/backend.md) | 本人收藏、每次遇见、受控原图 |
+| 认出同一个它 | [识图](recognition/backend.md) | 选定裁片、确认候选、超时与未命中 |
+| 看见别人留下的后来 | [公共档案](archive/backend.md) | 确认建档、公开副本、撤回、无图状态 |
+| 大家怎么叫它 | [公共命名](naming/backend.md) | 投票、名字变迁与独立撞心 |
 
-跨端字段以 [共享类型](../src/contracts/types.ts) 为准。可直接对照[甲私存、乙公开与撤回](../src/contracts/examples/shared-entity.ts)和[两只相似猫](../src/contracts/examples/similar-cats.ts)两个场景。启动命令见[项目首页](../README.md)。
+字段以[共享类型](../src/contracts/types.ts)为准。首轮用[甲私存、乙公开与撤回](../src/contracts/examples/shared-entity.ts)和[两只相似猫](../src/contracts/examples/similar-cats.ts)核对交互。接口约定可供并行开发，联调以实际响应和测试结果为准。启动命令见[项目首页](../README.md)。

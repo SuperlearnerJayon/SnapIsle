@@ -8,6 +8,7 @@
  */
 
 import type {
+  CreatePublicEntityRequest,
   IdentifyResult,
   SaveToIslandRequest,
   SaveToIslandResponse,
@@ -131,3 +132,13 @@ export const SIMILAR_CATS_FIXTURE = {
     },
   } satisfies SaveToIslandResponse,
 };
+
+/** 与先私存互斥的另一条路径：明确否认两只候选，再确认公开建档。 */
+export const CREATE_AFTER_REJECTION = {
+  creationReason: 'REJECTED_CANDIDATES',
+  originalImageDataUrl: SIMILAR_CATS_FIXTURE.savePrivateUnlinkedRequest.originalImageDataUrl,
+  initialPublicName: '小尾巴',
+  summary: '中心草坪常见的橘白猫，尾尖有一圈白毛',
+  location: SIMILAR_CATS_FIXTURE.savePrivateUnlinkedRequest.location,
+  idempotencyKey: 'idem_create_grass_cat_001',
+} satisfies CreatePublicEntityRequest;

@@ -15,6 +15,7 @@ next-env.d.ts
 *.sqlite-wal
 
 # Local agent tooling (local-only, never commit to shared repo)
+/.collab/
 .codegraph/
 openspec/
 .openspec/

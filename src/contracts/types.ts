@@ -68,6 +68,7 @@ export interface User {
   createdAt: string;
 }
 
+/** POST /api/session（无请求体，建立或复用匿名会话） */
 export interface SessionResponse {
   user: User;
 }
@@ -112,8 +113,8 @@ export interface Entity {
     lng: number;
     zoneLabel: string;
   };
-  /** 公共代表封面图（仅来自有效公开贡献或建档公开图） */
-  coverMedia: MediaUrls;
+  /** 仅取有效公开图；最后一张撤回后为 null，绝不使用私照 */
+  coverMedia: MediaUrls | null;
   /** 有效公开照片数 */
   publicPhotoCount: number;
   /** 收藏/在意这个实体的总人数 */
@@ -239,7 +240,7 @@ export interface IdentifyResult {
   rejectionReason?: string;
   /** 候选实体列表（MATCHED 时首项为最高置信命中；AMBIGUOUS 时为待用户区分的候选） */
   candidates: IdentifyCandidate[];
-  /** 是否允许进入「新建公共档案」：仅在真正 NO_MATCH 时为 true，TIMEOUT 严禁为 true */
+  /** 识图直接允许建档仅限 NO_MATCH；人工否认已有候选另由用户确认。超时禁止建档。 */
   canCreatePublicEntity: boolean;
 }
 
@@ -286,13 +287,15 @@ export interface SaveToIslandResponse {
 
 /** POST /api/entities（用户明确发起新建公共档案） */
 export interface CreatePublicEntityRequest {
+  /** 未匹配，或用户明确否认 MATCHED / AMBIGUOUS 的候选后主动建档 */
+  creationReason: 'NO_MATCH' | 'REJECTED_CANDIDATES';
   /** 必须传入之前识图或私人记忆的来源图 */
   originalImageDataUrl: string;
   initialPublicName: string;
   summary: string;
   location: GeoPoint;
   modelHint?: IslandModelHint;
-  /** 可选：同时为发起人写入个人私名并带回小岛 */
+  /** 同时带回小岛；私人爱称可省略 */
   privateName?: string;
   takenAt?: string;
   idempotencyKey: string;
@@ -360,6 +363,8 @@ export interface VoteEntityNameRequest {
   /** 投票给已有 nameId，或传 newName 提名新外号并投票；两者皆空则撤回当前投票 */
   nameId?: string | null;
   newName?: string | null;
+  /** 仅用于 newName。独立输入前未见公共名称且未使用 AI 建议；省略时不触发撞心。 */
+  nameSource?: 'INDEPENDENT' | 'ASSISTED';
 }
 
 export interface VoteEntityNameResponse {

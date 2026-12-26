@@ -1,0 +1,16 @@
+# 公共档案与可撤回照片
+
+## 新建档案
+
+[识图或人工确认](../recognition/backend.md)后，由用户明确同意公开照片再发 `POST /api/entities`。按 `CreatePublicEntityRequest` 传 `creationReason`、`originalImageDataUrl`、`initialPublicName`、`summary`、`location`、`idempotencyKey`。服务端校验实际对象和位置，`GPS` 或 `MANUAL_ZONE` 可用。给纯软件名加坐标仍返回 `422 NON_PHYSICAL_ENTITY`。不把私人原图自动转发给云端模型。
+
+成功返回 `CreatePublicEntityResponse`：公共实体、发起人主收藏、私人记忆和首条公开贡献。私人原片与公开副本使用不同 `mediaId`。只想自己保留时请用[私人收藏](../island/backend.md)。
+
+## 看后来、公开和撤回
+
+- `GET /api/entities/[entityId]` → `EntityDetailResponse`。`viewerPersonal` 只含当前用户的主收藏和记忆，未收藏为 `null`。公共区只展示有效贡献，按 `takenAt` 比对今昔。动物只显示粗略位置。公共历史名可以恰好与某人的私名相同。
+- `POST /api/entities/[entityId]/contributions`，正文 `{ memoryId, caption? }` → `PublishContributionResponse`。选择本人已关联该实体的记忆，生成独立公开副本。公开配文不自动带入私人备注。
+- `DELETE /api/contributions/[contributionId]` → `RevokeContributionResponse`。仅作者撤回。刷新详情后贡献消失，旧公开缩略图和原图均返回 `404`。作者记忆的 `activeContributionId` 恢复为 `null`，双方原片仍可由本人读取。
+- 撤回封面时重选有效公开图。最后一张撤回后 `publicPhotoCount: 0`、`entity.coverMedia: null`，详情和名称历史保留，跳过公开照片对照。无图档案不进入依赖照片的识图候选、访客和公共地图，不借用私人原片。
+
+示例：[甲私存、乙公开和撤回](../../src/contracts/examples/shared-entity.ts)。

@@ -1,5 +1,5 @@
 'use client'
-import {useRef,useEffect,type ReactNode,useState} from 'react'
+import { createContext, useContext, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import {Camera,ArrowLeft,BookOpen,Map,TreePalm,UserRound,X,ImageOff,LoaderCircle} from 'lucide-react'
 import Link from 'next/link'
 import './navigation.css'
@@ -20,23 +20,75 @@ const destinations = [
   { id: 'me', href: '/me', label: '我的', icon: UserRound },
 ] as const
 
-export function Nav({active = 'island'}: {active?: typeof destinations[number]['id']}) {
+type Destination = typeof destinations[number]['id']
+type DockOrigin = { slot: number; night: boolean }
+const LastDock = createContext<RefObject<DockOrigin | null> | null>(null)
+
+// Routes own visibility (e.g. editing an island or taking a picture hides the dock).
+// Only the starting point of the next transition survives a route change.
+export function NavigationMotion({ children }: { children: ReactNode }) {
+  const origin = useRef<DockOrigin | null>(null)
+  return <LastDock.Provider value={origin}>{children}</LastDock.Provider>
+}
+
+export function Nav({ active = 'island' }: { active?: Destination }) {
+  const origin = useContext(LastDock)
+  const ref = useRef<HTMLElement>(null)
+  const slot = destinations.findIndex(item => item.id === active)
+
+  useLayoutEffect(() => {
+    const nav = ref.current!
+    if (!origin) return
+    const from = origin.current
+    if (from && from.slot !== slot) {
+      nav.style.setProperty('--from-slot', String(from.slot))
+      nav.dataset.from = destinations[from.slot].id
+      nav.dataset.fromNight = String(from.night)
+    }
+    return () => {
+      origin.current = { slot, night: !!nav.closest('.afterDark, .world.night') }
+    }
+  }, [origin, slot])
+
   return (
-    <nav className="dock isleNav" data-floating={active === 'island'} aria-label="主导航">
-      {destinations.map(({id, href, label, icon: Icon}) => (
-        <Link key={id} href={href} aria-current={active === id ? 'page' : undefined}
-          className={id === 'capture' ? 'shutter' : undefined}>
-          <span><Icon aria-hidden="true" size={22} /></span>
-          {label}
-        </Link>
-      ))}
+    <nav ref={ref} className="dock isleNav" data-floating={active === 'island'} aria-label="主导航"
+      style={{ '--slot': slot } as CSSProperties}>
+      <div className="dockSurface">
+        <div className="dockTrack">
+          <i className="dockMarker" aria-hidden="true" />
+          {destinations.map(({id, href, label, icon: Icon}) => (
+            <Link key={id} href={href} aria-current={active === id ? 'page' : undefined}
+              className={id === 'capture' ? 'shutter' : undefined}>
+              <span><Icon aria-hidden="true" size={22} /></span>
+              {label}
+            </Link>
+          ))}
+        </div>
+      </div>
     </nav>
   )
 }
-export function Sheet({title,close,children}:{title:string,close:()=>void,children:ReactNode}){
- const ref=useRef<HTMLDialogElement>(null)
- const closeRef=useRef(close);closeRef.current=close
- useEffect(()=>{const el=ref.current!;el.showModal();const key=(e:KeyboardEvent)=>{if(e.key==='Escape')closeRef.current()};document.addEventListener('keydown',key);return ()=>{document.removeEventListener('keydown',key);el.close()}},[])
- return <dialog ref={ref} aria-label={title} onCancel={close} onClick={e=>{if(e.target===ref.current)close()}}><div className="sheet"><button aria-label="关闭" className="circle close" onClick={close}><X/></button>{children}</div></dialog>
+
+export function Sheet({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useLayoutEffect(() => {
+    const dialog = ref.current!
+    dialog.showModal()
+    return () => dialog.close()
+  }, [])
+  return (
+    <dialog ref={ref} className="isleSheet" aria-label={title}
+      onCancel={event => {
+        event.preventDefault()
+        event.stopPropagation()
+        close()
+      }}
+      onClick={event => { if (event.target === event.currentTarget) close() }}>
+      <div className="sheet">
+        <button type="button" aria-label="关闭" className="circle close" onClick={close}><X /></button>
+        {children}
+      </div>
+    </dialog>
+  )
 }
 export function Loading({error,retry}:{error?:string,retry?:()=>void}){return <div className="status" role="status">{error?<>{error}{retry&&<button className="basic" onClick={retry}>重试</button>}</>:<><LoaderCircle className="spin"/> 正在打开…</>}</div>}

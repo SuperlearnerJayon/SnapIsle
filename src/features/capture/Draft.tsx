@@ -5,18 +5,19 @@ import type { CreatePublicEntityRequest, SaveToIslandRequest, SaveToIslandRespon
 import { api, message, preview, server } from '@/client/api';
 import { Photo, Sheet } from '@/ui/common';
 import { bounds, type Crop } from './image';
+import { Shore } from './Shore';
 import { Compare } from './Compare';
 import { useDiscovery } from './useDiscovery';
 import { coordinates, SearchLocation } from './SearchLocation';
 
 export type Shot = { id: string; src: string; takenAt: string };
-type Intent = SaveToIslandRequest['intent'];
+export type SaveAction = SaveToIslandRequest['intent'] | 'CREATE';
 type Props = {
   shot: Shot;
   enabled: boolean;
   target: string | null;
-  saving: boolean;
-  setSaving: (saving: boolean) => void;
+  action: SaveAction | null;
+  setAction: (action: SaveAction | null) => void;
 };
 
 function localDay(when: string) {
@@ -39,7 +40,8 @@ async function placeOnActiveIsland(id: string) {
   }
 }
 
-export function Draft({ shot, enabled, target, saving, setSaving }: Props) {
+export function Draft({ shot, enabled, target, action, setAction }: Props) {
+  const saving = action !== null;
   const router = useRouter();
   const photo = useRef<HTMLImageElement>(null);
   const [size, resize] = useState({ w: 1, h: 1 });
@@ -70,7 +72,7 @@ export function Draft({ shot, enabled, target, saving, setSaving }: Props) {
     setCrop(next);
     change(d.search);
   }
-  async function save(action: Intent | 'CREATE') {
+  async function save(action: SaveAction) {
     if (lock.current || blocked) return;
     const common = {
       originalImageDataUrl: shot.src,
@@ -80,7 +82,7 @@ export function Draft({ shot, enabled, target, saving, setSaving }: Props) {
       idempotencyKey: shot.id,
     };
     lock.current = true;
-    setSaving(true);
+    setAction(action);
     warn('');
     d.stop();
     try {
@@ -94,7 +96,7 @@ export function Draft({ shot, enabled, target, saving, setSaving }: Props) {
           create(false);
           d.fail('档案照片已经变更，请重新查找。');
           lock.current = false;
-          setSaving(false);
+          setAction(null);
           return;
         }
       }
@@ -127,13 +129,13 @@ export function Draft({ shot, enabled, target, saving, setSaving }: Props) {
       lock.current = false;
       if (d.state.status === 'pending' || d.state.status === 'idle') change(null);
       warn(message(e));
-      setSaving(false);
+      setAction(null);
     }
   }
   return (
     <>
       <fieldset className="shotDraft" disabled={saving}>
-        <div className="shotPrint">
+        <div className="shotPrint" data-searching={d.searching && !saving}>
           <div className="cropArea">
             <button className="crop" aria-label="点选识别主体" onClick={(e) => {
               const box = e.currentTarget.getBoundingClientRect();
@@ -142,8 +144,10 @@ export function Draft({ shot, enabled, target, saving, setSaving }: Props) {
             }}>
               <img ref={photo} src={shot.src} alt="原片预览"
                 onLoad={(e) => resize({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })} />
-              <span style={{ left: `${x / size.w * 100}%`, top: `${y / size.h * 100}%`,
-                width: `${side / size.w * 100}%`, height: `${side / size.h * 100}%` }} />
+              <span className="shotFocus" aria-hidden="true" style={{ left: `${x / size.w * 100}%`, top: `${y / size.h * 100}%`,
+                width: `${side / size.w * 100}%`, height: `${side / size.h * 100}%` }}>
+                <i key={`${crop.x}:${crop.y}`} />
+              </span>
             </button>
           </div>
           <label className="slider">轻点选主体
@@ -186,7 +190,6 @@ export function Draft({ shot, enabled, target, saving, setSaving }: Props) {
               ? `关联「${selected.entity.currentName}」，原片${point ? '与拍摄点' : ''}仅自己可见。`
               : '只保存完整原片和你写下的回忆，不需要位置。'}</small>
             {!creating && error && <p role="alert">{error}</p>}
-            {saving && <small role="status">正在收好这次相遇…</small>}
             <div className="line shotActions">
               <button className="basic" onClick={() => save('RECORD')}><NotebookPen size={17} />只记住这次</button>
               <button className="primary" onClick={() => save('BRING_HOME')}><House size={17} />带你回家</button>
@@ -194,6 +197,8 @@ export function Draft({ shot, enabled, target, saving, setSaving }: Props) {
           </>
         )}
       </fieldset>
+      {action === 'BRING_HOME' && <Departure src={shot.src} />}
+      {action === 'RECORD' && <small className="shotSaving" role="status">正在收好这次相遇…</small>}
       {creating && point && reason && result && (
         <Sheet title="公开建档" close={() => { if (!saving) create(false); }}>
           <fieldset className="cardText shotPublish" disabled={saving}>
@@ -205,11 +210,21 @@ export function Draft({ shot, enabled, target, saving, setSaving }: Props) {
             <small>拍摄点 · {coordinates(point)}（公开时约至百米）</small>
             <small>完整照片副本、名称、描述、日期 {localDay(takenAt)} 和大致地点将公开，同时带回小岛。私名仅自己可见。{note.trim() && '本次建档不保存私人备注。'}</small>
             {error && <p role="alert">{error}</p>}
+            {action === 'CREATE' && <Departure src={shot.src} />}
             <button className="primary" disabled={!title.trim()} onClick={() => save('CREATE')}>确认公开这张照片</button>
           </fieldset>
         </Sheet>
       )}
     </>
+  );
+}
+
+function Departure({ src }: { src: string }) {
+  return (
+    <div className="shotDeparture" role="status">
+      <div aria-hidden="true"><img src={src} alt="" /><Shore /></div>
+      正在收好这次相遇，带你回家…
+    </div>
   );
 }
 

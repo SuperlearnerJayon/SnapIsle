@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Compass, Footprints, List, LocateFixed, Maximize, Moon, Sun, Users, X, Zap } from 'lucide-react';
+import { Camera, CheckCircle2, Compass, Footprints, List, LocateFixed, Maximize, Moon, Sun, Users, X, Zap } from 'lucide-react';
 import type { MapMarker, MapMode } from '@/contracts/types';
 import { preview } from '@/client/api';
 import { Nav, Photo, Top, Loading, Sheet } from '@/ui/common';
@@ -130,6 +130,13 @@ function Explore({ start }: { start: Start }) {
     PUBLIC: '这里还没有公开照片。拍下你想记住的那一刻吧。',
     OVERLAP: '暂时没有带公开照片的共同收藏。',
   };
+  const EmptyIcon = mode === 'PERSONAL' ? Footprints : mode === 'OVERLAP' ? Users : Camera;
+  const emptyMessage = (
+    <div className="atlasEmpty">
+      <span aria-hidden="true"><EmptyIcon size={22} /></span>
+      <p>{empty[mode]}</p>
+    </div>
+  );
   const liveCount = rows.filter(live).length;
   return (
     <main className={'mapPage explore' + (night ? ' afterDark' : '')}>
@@ -180,7 +187,7 @@ function Explore({ start }: { start: Start }) {
         ) : error ? (
           <div className="mapNote" role="alert">{error}<button onClick={reload}>重试</button></div>
         ) : !pins ? <Loading /> : picked ? (
-          <section className="mapPeek">
+          <section key={picked.markerId} className="mapPeek">
             <button className="peekPhoto" aria-label="查看这张照片" onClick={() => enlarge(picked.photoMedia.mediaId)}>
               <Photo src={picked.photoMedia.thumbUrl} />
             </button>
@@ -191,8 +198,9 @@ function Explore({ start }: { start: Start }) {
             <button className="mapDismiss" onClick={() => choose(undefined)} aria-label="收起"><X size={18} /></button>
             <footer>
               {!preview && picked.entityId && (
-                <button className="peekFlash" onClick={() => show(picked.markerId)}>
-                  <Zap size={14} fill="currentColor" />{meet ? '闪聚 · ' + progress(meet) : '发起闪聚'}
+                <button className="peekFlash" data-state={meet?.state} aria-live="polite" onClick={() => show(picked.markerId)}>
+                  {meet?.state === 'READY' ? <CheckCircle2 size={16} /> : <Zap size={14} fill="currentColor" />}
+                  {meet ? '闪聚 · ' + progress(meet) : '发起闪聚'}
                 </button>
               )}
               {picked.entityId ? (
@@ -201,11 +209,11 @@ function Explore({ start }: { start: Start }) {
             </footer>
           </section>
         ) : (
-          <div className="mapNote" role="status">
+          <div key={mode} className="mapNote" role="status">
             {nearby && pins.length > 0 && mode === 'PUBLIC' ? (
               nearby.length ? <button onClick={() => list(nearby.map(p => p.markerId))}>看看这附近 · {nearby.length} 处</button>
                 : <>这附近暂时没有照片<button onClick={() => fit(map!, pins)}>看全部</button></>
-            ) : pins.length ? hints[mode] : empty[mode]}
+            ) : pins.length ? hints[mode] : emptyMessage}
             {mode === 'OVERLAP' && !preview && <button onClick={() => open(true)}>调整范围</button>}
             {!pins.length && mode === 'PERSONAL' && <Link href="/archive">翻开档案馆</Link>}
             {!pins.length && mode === 'PUBLIC' && <Link href="/capture">拍一拍</Link>}
@@ -223,7 +231,7 @@ function Explore({ start }: { start: Start }) {
             <h2>{listing === 'flash' ? '此刻闪聚' : Array.isArray(listing) ? '在这一带' : '照片列表'}</h2>
             <small>{listing === 'flash' ? '免费参加或发起，集合点以活动说明为准。' : hints[mode]}</small>
             {error ? <Loading error={error} retry={reload} /> : !choices ? <Loading /> : !choices.length ? (
-              <p>{empty[mode]}</p>
+              emptyMessage
             ) : choices.map(p => {
               const m = active(p);
               return (
@@ -236,7 +244,7 @@ function Explore({ start }: { start: Start }) {
                 }}>
                   <Photo src={p.photoMedia.thumbUrl} />
                   <span>{p.title}<small>{m?.title || p.zoneLabel}</small></span>
-                  <b>{m ? progress(m) : listing === 'flash' ? '发起' : '查看'}</b>
+                  <b data-state={m?.state}>{m ? progress(m) : listing === 'flash' ? '发起' : '查看'}</b>
                 </button>
               );
             })}

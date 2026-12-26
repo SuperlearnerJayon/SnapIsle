@@ -1,11 +1,11 @@
 import { useCallback, useState } from 'react';
 import Link from 'next/link';
-import { Bell, BellRing, ChevronLeft, ChevronRight, Columns2, Hand, Maximize2 } from 'lucide-react';
+import { Bell, BellRing, ChevronLeft, ChevronRight, Columns2, ChevronsLeftRight, Maximize2 } from 'lucide-react';
 import type { Contribution, EntityDetailResponse } from '@/contracts/types';
 import { message, preview, server } from '@/client/api';
 import { useResource } from '@/client/useResource';
 import { dateText, Photo, Sheet } from '@/ui/common';
-import Squeeze from './Squeeze';
+import Squeeze, { ToyButton } from './Squeeze';
 
 function Subscription({ id, displayed, show, revision }: {
   id: string;
@@ -86,9 +86,7 @@ function Frame({ photo, loaded, onLoad }: {
         </button>
       )}
       {loaded && !preview && (
-        <button className="storyToy" aria-label="捏捏乐" onClick={() => setOpen('toy')}>
-          <Hand size={21} />捏捏乐
-        </button>
+        <ToyButton onClick={() => setOpen('toy')} />
       )}
       {open === 'zoom' && (
         <Sheet title="查看公开照片" close={close}><Photo className="expanded" src={photo.media.originalUrl} /></Sheet>
@@ -106,6 +104,40 @@ function Frame({ photo, loaded, onLoad }: {
   );
 }
 
+function elapsed(earlier: Contribution, later: Contribution) {
+  const days = Math.floor((Date.parse(later.takenAt) - Date.parse(earlier.takenAt)) / 86_400_000);
+  return days ? '相隔 ' + days.toLocaleString('zh-CN') + ' 天' : '相隔不到一天';
+}
+
+function Comparison({ earlier, later }: { earlier: Contribution; later: Contribution }) {
+  const [split, setSplit] = useState(50);
+  return (
+    <div className="storyPair" role="group" aria-label="两次相遇">
+      <div className="storySplit">
+        <div style={{ clipPath: 'inset(0 ' + (100 - split) + '% 0 0)' }}>
+          <Photo src={earlier.media.originalUrl} alt={dateText(earlier.takenAt) + '的照片'} />
+        </div>
+        <div style={{ clipPath: 'inset(0 0 0 ' + split + '%)' }}>
+          <Photo src={later.media.originalUrl} alt={dateText(later.takenAt) + '的照片'} />
+        </div>
+        <span aria-hidden="true" style={{ left: split + '%' }}><ChevronsLeftRight /></span>
+        <input type="range" min={0} max={100} value={split} aria-label="拖动对照两张照片"
+          aria-valuetext={'左图 ' + split + '%，右图 ' + (100 - split) + '%'}
+          onChange={(event) => setSplit(event.target.valueAsNumber)} />
+      </div>
+      <div className="storyCredits">
+        {[earlier, later].map((photo) => (
+          <div key={photo.contributionId}>
+            <time dateTime={photo.takenAt}>{dateText(photo.takenAt)}</time>
+            <small>{photo.authorNickname}</small>
+          </div>
+        ))}
+      </div>
+      <small>{elapsed(earlier, later)} · 左右拖动，看两次相遇的变化</small>
+    </div>
+  );
+}
+
 export function PhotoTimeline({ detail, selected, select }: {
   detail: EntityDetailResponse;
   selected: string | null;
@@ -119,7 +151,9 @@ export function PhotoTimeline({ detail, selected, select }: {
   const found = photos.findIndex((c) => c.contributionId === selected);
   const index = found >= 0 ? found : photos.length - 1;
   const current = photos[index];
-  const pair = index === 0 ? [current, photos[photos.length - 1]] : [photos[0], current];
+  const earlier = photos[0];
+  const latest = photos[photos.length - 1];
+  const later = index === 0 ? latest : current;
   function show(id: string) {
     if (id === current?.contributionId) return;
     setLoaded('');
@@ -131,9 +165,15 @@ export function PhotoTimeline({ detail, selected, select }: {
       {selected && found < 0 && <p className="muted" role="status">原来那张照片已不可见。</p>}
       {current ? (
         <>
-          <Frame key={current.contributionId} photo={current} loaded={visible}
-            onLoad={(ok) => setLoaded(ok ? current.contributionId : '')} />
-          <div className="storyCaption" aria-live="polite">
+          <div className="storyPrint">
+            <Frame key={current.contributionId} photo={current} loaded={visible}
+              onLoad={(ok) => setLoaded(ok ? current.contributionId : '')} />
+            {visible && <span className="storyStamp">
+              {photos.length === 1 ? '影像记录' : index === 0 ? '最早的照片' : index === photos.length - 1 ? '最近的照片' : '那天的照片'}
+              {index > 0 && ' · 与上一张' + elapsed(photos[index - 1], current)}
+            </span>}
+          </div>
+          <div key={current.contributionId + '-caption'} className="storyCaption" aria-live="polite">
             <div><time dateTime={current.takenAt}>{dateText(current.takenAt)}</time>
               <span>{index + 1} / {photos.length}</span>
             </div>
@@ -151,16 +191,11 @@ export function PhotoTimeline({ detail, selected, select }: {
                   <Columns2 size={16} />{compare ? '收起对照' : '今昔对照'}
                 </button>
               </div>
-              {compare && (
-                <div className="storyPair" aria-label="两次相遇">
-                  {pair.map((photo) => (
-                    <figure key={photo.contributionId}>
-                      <Photo src={photo.media.originalUrl} alt={dateText(photo.takenAt) + '的照片'} />
-                      <figcaption>{dateText(photo.takenAt)}<small>{photo.authorNickname}</small></figcaption>
-                    </figure>
-                  ))}
-                </div>
-              )}
+              <div className="storyDates">
+                <time dateTime={earlier.takenAt}>{dateText(earlier.takenAt)}</time>
+                <time dateTime={latest.takenAt}>{dateText(latest.takenAt)}</time>
+              </div>
+              {compare && <Comparison key={current.contributionId} earlier={earlier} later={later} />}
             </>
           )}
         </>

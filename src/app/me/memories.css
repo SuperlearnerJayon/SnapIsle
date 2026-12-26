@@ -1,85 +1,149 @@
 .islandProfile.page {
-  padding-top: calc(var(--head) + 6px);
-  padding-bottom: calc(110px + var(--safe));
+  max-width: 900px;
+  padding: var(--head) clamp(14px, 4vw, 28px) calc(110px + var(--safe));
   overflow-wrap: anywhere;
 }
 .myPostcard {
-  padding: clamp(15px, 4.5vw, 25px);
-  margin-bottom: 22px;
   color: var(--leaf);
-  background:
-    radial-gradient(circle at 86% 20%, #ffca7c 0 17px, #ffe3b480 18px 25px, transparent 26px),
-    radial-gradient(ellipse 54% 45% at 101% 46%, #cfdabdec 58%, transparent 59%),
-    radial-gradient(ellipse 69% 42% at 70% 64%, #e2e7c8 62%, transparent 63%),
-    linear-gradient(145deg, #f6e7d0, #fff4dc 66%, #fae2c5);
-  border: 1px solid #ecdec7;
-  border-radius: 24px 24px 12px;
-  box-shadow: 0 7px 20px #5639120c;
+  background: var(--paper);
+  border: 1px solid #e9dbc4;
+  border-radius: 25px 25px 15px 15px;
+  box-shadow: 0 7px 22px #5639120c;
+  margin-bottom: 18px;
 }
-.myPostcard header, .myRecordTitle, .myStickers h2, .myRecordTitle a {
+.profileSky {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 24px 24px 0 0;
+  background: linear-gradient(115deg, #fae7c9, #fff5db 54%, #f9d4a9);
+  padding: 22px 32% 22px clamp(14px, 4vw, 32px);
+  min-height: clamp(128px, 21vw, 172px);
+  display: grid;
+  align-items: center;
+}
+.profileCoast {
+  position: absolute;
+  z-index: -1;
+  bottom: 0;
+  right: 0;
+  width: min(58%, 290px);
+  mask-image: linear-gradient(to right, transparent, black 37%);
+}
+.profileSky header, .myShortcuts, .myShortcuts a, .myRecordTitle, .myRecordTitle a,
+.firstMemory, .moreMemories, .myStickers h2 {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
-.myPostcard header > span {
+.profileSky header { gap: clamp(10px, 3vw, 20px); }
+.profileSky header > span {
   flex: none;
   display: grid;
   place-items: center;
-  width: clamp(50px, 15vw, 70px);
+  width: clamp(48px, 14vw, 76px);
   aspect-ratio: 1;
   border-radius: 50%;
-  color: var(--paper);
+  font-size: clamp(22px, 6vw, 32px);
+  font-weight: 700;
+  color: white;
+  text-shadow: 0 1px 4px #39200888;
+  background-image: linear-gradient(#32240724, #32240755);
   border: 3px solid var(--paper);
   box-shadow: var(--lift);
 }
-.myPostcard h1 { font-size: clamp(22px, 6vw, 26px); }
-.myPostcard small { margin-top: 5px; color: #605538; }
-.myShortcuts {
-  display: flex;
-  margin-top: 22px;
-  padding: 10px 2px;
-  border-radius: 16px;
-  background: #fffcf4ee;
+.profileSky h1 {
+  margin: 4px 0;
+  font: 700 clamp(23px, 6vw, 31px)/1.25 Georgia, 'Songti SC', serif;
 }
-.myShortcuts a {
-  flex: 1;
-  min-width: 0;
-  font-size: clamp(12px, 3.4vw, 14px);
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-  padding-block: 4px;
+.profileSky small { color: #695536; }
+.profileSky small:first-child { letter-spacing: .12em; }
+.myShortcuts { padding: 5px 0; gap: 0; }
+.myShortcuts a { flex: 1; justify-content: center; min-height: 44px; font-size: 14px; }
+.myShortcuts a + a { border-left: 1px solid var(--border-warm); }
+@media (max-width: 620px) {
+  .myShortcuts a { flex-direction: column; font-size: 12px; gap: 4px; padding-block: 5px; }
 }
-.myShortcuts a:nth-child(n+3) svg { color: #ae4c30; }
-.islandProfile h2 { font-size: 19px; color: var(--leaf); }
-.islandProfile #letters, .islandProfile #stickers { scroll-margin-top: 10px; }
-.islandProfile .wishes { margin-top: 0; padding-top: 0; border-top: 0; }
-.islandProfile .wallet { flex-wrap: wrap; }
-.islandProfile .letter img { max-width: 100%; }
-.islandProfile .letter button { max-width: 100%; }
-.myStickers, .islandProfile .encounters { border-top: 1px solid var(--border-warm); margin-top: 24px; padding-top: 12px; }
-.myStickers h2, .myRecordTitle { justify-content: space-between; flex-wrap: wrap; }
-.myStickers small { font-weight: 400; }
-.stickerStrip { display: flex; gap: 12px; overflow-x: auto; padding: 8px; }
-.stickerStrip button { flex: none; width: 116px; }
-.stickerStrip button > :first-child { width: 100%; aspect-ratio: 1; object-fit: contain; }
-.stickerStrip small { justify-content: center; margin-top: 6px; }
-.myRecordTitle a { gap: 4px; color: var(--leaf); font-size: 13px; min-height: 42px; }
-.islandProfile .encounterFilters {
-  display: flex;
-  gap: 6px;
-  margin: 0 0 8px;
-  border-bottom: 1px solid var(--border-warm);
-}
-.islandProfile .encounterFilters button {
-  padding: 12px 8px;
-  border-bottom: 2px solid transparent;
-  color: var(--quiet);
-  font-size: 14px;
-}
-.islandProfile .encounterFilters button[aria-pressed='true'] {
+.encounters .encounterFilters { display: flex; gap: 8px; margin-bottom: 12px; }
+.encounters .encounterFilters button { padding: 10px; border-radius: 16px; font-size: 13px; }
+.encounters .encounterFilters [aria-pressed=true] { color: var(--leaf); background: #e3ecdf; }
+.myShortcuts svg { color: #ac512f; }
+.profileDesk { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.profileDesk :is(.myRecordTitle, .actionsHeading) h2 { font-size: 18px; color: var(--leaf); margin: 0; }
+.islandProfile :is(#letters, #stickers) { scroll-margin-top: var(--head); }
+.myRecordTitle { justify-content: space-between; flex-wrap: wrap; }
+.myRecordTitle a, .moreMemories, .firstMemory {
   color: var(--leaf);
-  font-weight: 650;
-  border-color: var(--accent-terracotta);
+  font-size: 13px;
+  min-height: 44px;
+  gap: 4px;
 }
-.islandProfile .encounterFilters em { margin-left: 3px; font-size: 17px; }
+.firstMemory { gap: 9px; padding-inline: 4px; }
+.firstMemory svg:last-child, .myStickers h2 small { margin-left: auto; }
+.islandProfile .encounterRow { padding-top: 6px; border: 0; }
+.islandProfile .encounterRow + .encounterRow { border-top: 1px dashed var(--border-warm); padding-top: 15px; }
+.moreMemories { margin: -6px auto 0; }
+.moreMemories[aria-expanded=true] svg { rotate: 180deg; }
+.myStickers {
+  border-top: 1px dashed #dacbb6;
+  margin-top: 6px;
+  padding: 16px 4px 0;
+}
+.myStickers h2 { font-size: 16px; flex-wrap: wrap; }
+.myStickers h2 > svg { color: #ad572f; rotate: -10deg; }
+.myStickers small { font-weight: 400; }
+.myStickers > p { margin: 8px 0 0 28px; }
+.stickerStrip {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  gap: 14px;
+  padding: 14px 6px 8px;
+}
+.stickerStrip button { flex: none; width: 100px; scroll-snap-align: center; }
+.stickerStrip button > :first-child {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  rotate: -4deg;
+  filter: drop-shadow(0 4px 3px #49230724);
+}
+.stickerStrip button:nth-child(even) > :first-child { rotate: 4deg; }
+.stickerStrip small { justify-content: center; margin-top: 8px; }
+.islandProfile .wishes {
+  margin: 0;
+  padding: 15px clamp(12px, 3vw, 20px) 18px;
+  border: 0;
+  border-radius: 5px 5px 18px 18px;
+  background:
+    repeating-linear-gradient(115deg, #c97352 0 12px, transparent 12px 19px, #769783 19px 31px, transparent 31px 38px) top / 100% 4px no-repeat,
+    linear-gradient(125deg, #fff5e1, #f6ecda);
+}
+.islandProfile .wishes > .wallet { margin: 4px 0 10px; }
+.islandProfile .coinPill { color: #764619; background: #f9e2b5; font-variant-numeric: tabular-nums; }
+.islandProfile .wishes .wish { border: 0; margin: 12px 0 0; border-radius: 12px; box-shadow: 0 3px 10px #5639120a; }
+.islandProfile .wish > .wallet { margin: 4px 0 -6px; }
+.islandProfile .wish > .wallet a { padding-inline: 0; font-size: 14px; }
+.islandProfile .wish .letter { background: #edf1e7; border-radius: 4px 12px 12px 4px; }
+.islandProfile .wishes > [role=status] { font-weight: 650; }
+@media (min-width: 760px) {
+  .profileDesk:has(#letters) { grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); gap: 32px; align-items: start; }
+  .myPostcard { margin-bottom: 28px; }
+}
+@media (max-width: 410px) {
+  .profileSky { padding-right: 25%; }
+  .profileCoast { width: 49%; mask-image: linear-gradient(to right, transparent 15%, black 56%); }
+  .profileSky small:last-child { max-width: 10em; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .profileCoast { animation: coastArrive 320ms ease-out; }
+  .moreMemories svg, .stickerStrip button > :first-child { transition: rotate 220ms ease-out, translate 220ms ease-out; }
+  .stickerStrip button:is(:hover, :focus-visible, :active) > :first-child { rotate: 0deg; translate: 0 -4px; }
+  .islandProfile :is(.encounterRow + .encounterRow, .wish, .wishes > [role=status], .stickerStrip) {
+    animation: isleReveal 240ms ease-out;
+  }
+  @keyframes coastArrive { from { opacity: .4; translate: 12px 5px; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .islandProfile :is(button, a):active { transform: none; }
+}

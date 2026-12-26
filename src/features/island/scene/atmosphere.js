@@ -5,29 +5,35 @@ import * as T from 'three';
 const seaFragment = `
   varying vec2 screen;
   uniform vec3 ocean, skyTop, haze, reflection;
-  uniform float time, aspect, stars;
+  uniform float time, aspect, stars, horizon;
   float random(vec2 p) { return fract(sin(dot(p,vec2(12.3,78.9))) * 4358.21); }
   void main() {
     float y = screen.y;
     float x = (screen.x - .31) * aspect;
-    float height = y - .86;
+    float height = y - horizon;
     vec2 sun = vec2(x, height - .036);
     float r = length(sun);
-    vec3 sky = mix(haze, skyTop, smoothstep(0., .15, height));
+    vec3 sky = mix(haze, skyTop, smoothstep(-.025, .14, height));
     sky += reflection * (.43 * exp(-7.5*r) + .72 * (1.-smoothstep(.033,.035,r)));
     vec2 cell = vec2(x, y) * 42.;
     float seed = random(floor(cell));
     float dotLight = 1. - smoothstep(.01, .083, length(fract(cell)-.5));
     sky += stars * dotLight * step(.81,seed) * (.75+.24*sin(time*2.+seed*51.));
     float distanceToHorizon = max(0., -height);
-    float row = floor(distanceToHorizon * 165.);
+    float row = floor(distanceToHorizon * 132.);
     float glitter = random(vec2(row, 2.));
     float drift = sin(time*1.2 + row*9.4) * .027;
     float width = .03 + .24 * distanceToHorizon;
     float beam = exp(-abs(x + drift + (glitter-.5)*width) / width);
-    float wave = smoothstep(.26, .47, abs(fract(distanceToHorizon*165.)-.5));
+    // 高光随波面漂移，只在地平线下绘制。分段打散长直反射。
+    vec2 tile = vec2(x * 9. + time * .09 + glitter * 17., distanceToHorizon * 132.);
+    vec2 pt = fract(tile) - .5;
+    float glint = random(floor(tile));
+    float wave = (1.-smoothstep(.05, .22, abs(pt.y))) * (1.-smoothstep(.05, .5, abs(pt.x)));
+    float pulse = .6 + .4 * sin(glint * 46. + time * 1.6);
     vec3 sea = mix(ocean, haze, .76*exp(-distanceToHorizon*8.));
-    sea += reflection * beam * (.11 + wave * glitter*.63) * (1.-distanceToHorizon);
+    sea += reflection * beam * (.08 + wave * glitter*.68) * max(0., 1.-distanceToHorizon);
+    sea += reflection * wave * smoothstep(.76, 1., glint) * pulse * (.36 - .26 * stars);
     gl_FragColor = vec4(mix(sea, sky, smoothstep(-.012, .01, height)), 1.);
     #include <colorspace_fragment>
   }`;
@@ -47,7 +53,7 @@ export function atmosphere(scene, water, { sky, sun, fill, glow, lamps, ao }, in
       position: new T.Vector3(-17, 7, -9),
     },
     night: {
-      top: '#101539', haze: '#5867a0', sea: '#123259', reflection: '#adcffa',
+      top: '#101539', haze: '#445290', sea: '#123259', reflection: '#adcffa',
       dome: '#8da7ff', ground: '#a77aaf', sun: '#87afff', rim: '#bd9afb', window: '#ffda7c',
       ambient: 1.05, key: 1.08, edge: 0.57, lamp: 7, stars: 1, shadow: 0.24,
       position: new T.Vector3(-10, 14, -8),
@@ -56,7 +62,7 @@ export function atmosphere(scene, water, { sky, sun, fill, glow, lamps, ao }, in
   const uniforms = {
     ocean: { value: new T.Color() }, skyTop: { value: new T.Color() },
     haze: { value: new T.Color() }, reflection: { value: new T.Color() },
-    time: { value: 0 }, stars: { value: 0 }, aspect: { value: 1 },
+    horizon: { value: 0.86 }, time: { value: 0 }, stars: { value: 0 }, aspect: { value: 1 },
   };
   const backdrop = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({
     uniforms, depthWrite: false,
@@ -97,7 +103,8 @@ export function atmosphere(scene, water, { sky, sun, fill, glow, lamps, ao }, in
   const initialPhase = typeof initial === 'string' && initial in phases ? initial : 'day';
   let target = phases[initialPhase];
   const color = new T.Color();
-  function update(dt, clock, aspect) {
+  function update(dt, clock, aspect, horizon = 0.86) {
+    uniforms.horizon.value = horizon;
     const a = reduced ? 1 : 1 - Math.exp(-5.6 * dt);
     const blend = (c, key) => c.lerp(color.set(target[key]), a);
     const approach = (current, key) => current + (target[key] - current) * a;

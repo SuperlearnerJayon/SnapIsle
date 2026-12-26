@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, ChevronDown, LoaderCircle, MapPin } from 'lucide-react';
+import { Check, ChevronDown, ChevronsLeftRight, Columns2, MapPin, ScanLine } from 'lucide-react';
 import { message, preview } from '@/client/api';
 import { dateText, Photo } from '@/ui/common';
 import { candidate, publicPhotos, type Candidate, type SearchArea } from './lookup';
@@ -18,7 +18,7 @@ export function Compare({ discovery: d, src, date }: { discovery: Discovery; src
     <section className="compareShot">
       {!picked && !selected && (
         <div aria-live="polite">
-          {(state.status === 'pending' || (state.status === 'idle' && (scope?.point || scope?.area.trim()))) && <div className="meta"><LoaderCircle className="spin" size={16} />正在翻找以前的照片…</div>}
+          {d.searching && <div className="meta shotSeeking"><ScanLine size={17} />正在翻找以前的照片…</div>}
           {state.status === 'error' && <p role="alert">{state.error}</p>}
           {blocked && <p>{result.rejectionReason || '暂时无法为这个画面建档。可以换一个主体再试。'}</p>}
           {result?.status === 'NO_MATCH' && <p>暂时没找到相同的档案。可以先把这张照片留给自己。</p>}
@@ -27,8 +27,8 @@ export function Compare({ discovery: d, src, date }: { discovery: Discovery; src
         </div>
       )}
       {!!items.length && (
-        <div className="shotMatches">
-          <strong>{selected ? selected.viewerPersonal ? '又见面了，再记一次？' : '记在同一份档案下' : '是你遇见的它吗？'}</strong>
+        <div className="shotMatches" data-linked={!!selected}>
+          <strong aria-live="polite">{selected ? selected.viewerPersonal ? '又见面了，再记一次？' : '记在同一份档案下' : '是你遇见的它吗？'}</strong>
           {items.map((item) => {
             const { entity, viewerPersonal } = item;
             const last = selected && viewerPersonal?.memories[0];
@@ -36,17 +36,8 @@ export function Compare({ discovery: d, src, date }: { discovery: Discovery; src
             const when = last ? last.takenAt : item.takenAt;
             return (
               <article key={entity.entityId} aria-label={entity.currentName}>
-                <div className="shotPair">
-                  <figure>
-                    {old && <img src={old.thumbUrl} alt={last ? '我的上次相遇' : '档案旧照'}
-                      onError={() => { setPicked(undefined); d.fail('照片已失效，请重新查找。'); }} />}
-                    <figcaption>{last ? '我上次拍的' : '档案照片'}{when && <time>{dateText(when)}</time>}</figcaption>
-                  </figure>
-                  <figure>
-                    <img src={src} alt="这次相遇" />
-                    <figcaption>这一次<time>{dateText(date)}</time></figcaption>
-                  </figure>
-                </div>
+                {old && <PhotoPair key={old.mediaId} old={old.thumbUrl} when={when} last={!!last} src={src} date={date}
+                  fail={() => { setPicked(undefined); d.fail('照片已失效，请重新查找。'); }} />}
                 <b>{entity.currentName}</b>
                 <small><MapPin size={13} />{entity.publicLocation.zoneLabel}</small>
                 <p>{last ? `你叫它「${viewerPersonal.personalEntity.privateName}」。这张照片会追加到原来的相遇里。` : item.reason}</p>
@@ -73,6 +64,38 @@ export function Compare({ discovery: d, src, date }: { discovery: Discovery; src
         </>
       )}
     </section>
+  );
+}
+
+function PhotoPair({ old, when, last, src, date, fail }: {
+  old: string; when?: string; last: boolean; src: string; date: string; fail: () => void;
+}) {
+  const [layered, setLayered] = useState(false);
+  const [split, setSplit] = useState(50);
+  return (
+    <div className="shotPair" data-layered={layered}>
+      <div className="shotFrames">
+        <img src={src} alt="这次相遇" onLoad={(e) => { e.currentTarget.dataset.ready = 'true'; }} />
+        <img src={old} alt={last ? '我的上次相遇' : '档案旧照'} onError={fail}
+          onLoad={(e) => { e.currentTarget.dataset.ready = 'true'; }}
+          style={layered ? { clipPath: `inset(0 ${100 - split}% 0 0)` } : undefined} />
+        {layered && (
+          <>
+            <i style={{ left: `${split}%` }} aria-hidden="true"><ChevronsLeftRight size={20} /></i>
+            <input type="range" aria-label="滑动对比两张照片" aria-valuetext={`旧照占 ${split}%`}
+              min={0} max={100} value={split} onChange={(event) => setSplit(Number(event.target.value))} />
+          </>
+        )}
+      </div>
+      <div className="shotDates">
+        <div>{last ? '我上次拍的' : '档案照片'}{when && <time dateTime={when}>{dateText(when)}</time>}</div>
+        <button aria-pressed={layered} onClick={() => setLayered(!layered)}>
+          {layered ? <Columns2 size={15} /> : <ChevronsLeftRight size={16} />}
+          {layered ? '并排看' : '叠图对比'}
+        </button>
+        <div>这一次<time dateTime={date}>{dateText(date)}</time></div>
+      </div>
+    </div>
   );
 }
 

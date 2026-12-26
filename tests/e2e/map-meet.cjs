@@ -28,13 +28,21 @@ async function setup(page) {
   const photo = await page.request.get(tall.photoMedia.originalUrl);
   assert.ok(photo.ok());
   const crop = await getSharp(1)(await photo.body()).resize(220, 360, { fit: 'cover' }).webp().toBuffer();
-  const { memory } = await json(await page.request.post('/api/me/collections', {
+  const { memory, personalEntity } = await json(await page.request.post('/api/me/collections', {
     data: {
       entityId: 'E18', intent: 'RECORD', privateName: '竖幅相遇', idempotencyKey: randomUUID(),
       originalImageDataUrl: `data:image/webp;base64,${crop.toString('base64')}`,
       location: { lat: tall.lat, lng: tall.lng, zoneLabel: tall.zoneLabel, source: 'MANUAL_ZONE' },
     },
   }));
+  // 仅记录不进入足迹；主动收藏后，同一竖幅私照才应出现在个人地图。
+  const personalMap = async () => (await json(await page.request.get('/api/map?mode=PERSONAL'))).markers;
+  assert.deepEqual(await personalMap(), []);
+  const saved = await json(await page.request.patch('/api/me/collections/' + personalEntity.personalEntityId, {
+    data: { collected: true },
+  }));
+  assert.equal(saved.personalEntity.onIsland, false);
+  assert.deepEqual((await personalMap()).map(p => p.photoMedia.thumbUrl), [memory.media.thumbUrl]);
   return { user, wide, portrait: memory.media.thumbUrl };
 }
 
@@ -158,6 +166,8 @@ async function meet(host, guest) {
   await both(two);
   await button(row(guest), '退出闪聚').click();
   await both(one);
+  // 真实点击会触发浏览器确认框，默认关闭等同于放弃取消。
+  host.once('dialog', dialog => dialog.accept());
   await button(row(host), '取消闪聚').click();
   await status(host, '1/2 人 · 已取消');
   const rejected = await join();

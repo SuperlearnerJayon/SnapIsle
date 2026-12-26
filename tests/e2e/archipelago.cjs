@@ -76,7 +76,9 @@ if (!base || new URL(base).hostname !== '127.0.0.1') throw Error('Use disposable
     }
     await btn(a, '关闭').click();
     await a.locator('.stage canvas').waitFor();
-    await btn(a, '切换白天').click();
+    await btn(a, '切换光照').click();
+    await btn(a, '晴日').click();
+    assert.equal(await btn(a, '切换光照').getAttribute('data-light'), 'day');
     await btn(a, '我的群岛').click();
     await btn(a, '新建主题岛').click();
     await btn(a, '宠物岛').click();
@@ -106,8 +108,9 @@ if (!base || new URL(base).hostname !== '127.0.0.1') throw Error('Use disposable
     await btn(a, '群岛全景').click();
     await pause();
     await shot(a, 'bridge');
-    await a.mouse.click(195, 215);
-    await pause();
+    await btn(a, '过桥去我的岛').click();
+    await a.locator('.islandSelect').filter({ hasText: '我的岛' }).waitFor();
+    await a.locator('.stage canvas[data-rendered]').waitFor();
     assert.match(await a.locator('.islandSelect').innerText(), /我的岛/);
     assert.ok(saved.places[0].x > 1);
     await shot(a, 'home');

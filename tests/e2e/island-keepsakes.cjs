@@ -54,6 +54,7 @@ async function run(mode) {
         await tag.waitFor();
         assert.equal(await tag.locator('img').first().getAttribute('src'), memory.media.thumbUrl);
         if (!i) {
+          if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/' + mode + '-tag.png' });
           const box = await tag.boundingBox();
           const { width, height } = page.viewportSize();
           assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height);

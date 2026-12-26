@@ -3,8 +3,6 @@ import Link from 'next/link';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import {
   Compass,
-  Moon,
-  Sun,
   TreePalm,
   ChevronRight,
   Minus,
@@ -149,15 +147,18 @@ export default function Island() {
     );
     const canvas = document.createElement('canvas');
     canvas.setAttribute('aria-label', '我的小岛，点地面行走，拖动旋转，双指缩放');
-    const fail = () => {
+    const degrade = () => {
       if (!disposed) {
-        sceneError('小岛场景未能启动，照片图鉴仍可正常浏览。');
+        scene.current?.destroy();
+        scene.current = null;
+        canvas.remove();
+        sceneError('当前设备暂时无法显示 3D，可以继续翻看照片。');
         edit(false);
         fallback(true);
         draw(true);
       }
     };
-    canvas.addEventListener('webglcontextlost', fail);
+    canvas.addEventListener('webglcontextlost', degrade);
     Promise.all([
       import('./scene/three.js'),
       readySlots(
@@ -167,6 +168,9 @@ export default function Island() {
     ])
       .then(([{ createWalk }, slots]) => {
         if (disposed) return;
+        // 只有浏览器明确拒绝创建上下文，或已触发 contextlost，才改用照片目录。
+        const context = canvas.getContext('webgl2', { alpha: false, antialias: true, powerPreference: 'high-performance' });
+        if (!context) return degrade();
         el.appendChild(canvas);
         scene.current = createWalk(
           canvas,
@@ -174,18 +178,27 @@ export default function Island() {
           choose,
           () => set(undefined),
           lighting.light,
-          { world, active, visit, arrivalId: requested ? focus ?? undefined : undefined },
+          { context, world, active, visit, arrivalId: requested ? focus ?? undefined : undefined },
         );
         const missing = scene.current.omitted();
         leaveInBook(missing);
         if (focus && !missing.includes(focus)) scene.current.focusItem(focus);
         draw(true);
       })
-      .catch(fail);
+      .catch((error) => {
+        if (disposed) return;
+        console.error('[SnapIsle] 3D 场景初始化失败', error);
+        // 清理失败场景时主动释放的上下文不代表设备不支持 WebGL。
+        canvas.removeEventListener('webglcontextlost', degrade);
+        scene.current?.destroy();
+        scene.current = null;
+        canvas.remove();
+        sceneError('小岛场景加载失败，请重试。');
+      });
     return () => {
       disposed = true;
       life.abort();
-      canvas.removeEventListener('webglcontextlost', fail);
+      canvas.removeEventListener('webglcontextlost', degrade);
       scene.current?.destroy();
       scene.current = null;
       canvas.remove();
@@ -193,7 +206,7 @@ export default function Island() {
   }, [choose, data, active, world, visit]);
   useEffect(() => {
     scene.current?.day(lighting.light);
-  }, [lighting.light]);
+  }, [ready, lighting.light]);
   const items = (data?.items ?? []).filter((p) => islandOf(world, p.personalEntityId) === active.id),
     item = items.find((p) => p.personalEntityId === choice?.id);
   const news = items.find((p) => p.pendingHints.length && !seen.includes(p.personalEntityId));
@@ -262,7 +275,7 @@ export default function Island() {
       </header>
       {!ready && (
         <div className="floatLoad">
-          <Loading error={error} retry={reload} />
+          <Loading error={error || renderError} retry={reload} />
         </div>
       )}
       {ready && !flat && !item && (
@@ -336,9 +349,12 @@ export default function Island() {
             ) : (
               <div className="bridges">
                 {world.islands
-                  .filter((_, i) => Math.abs(i - world.islands.indexOf(active)) === 1)
+                  .filter((t, i) => {
+                    const here = world.islands.indexOf(active);
+                    return t !== active && ((here < 3 && i < 3) || Math.abs(i - here) === 1);
+                  })
                   .map((t) => (
-                    <button key={t.id} onClick={() => visit(t.id)}>
+                    <button key={t.id} onClick={() => scene.current?.cross(t.id)}>
                       <ThemeIcon theme={t.theme} />
                       <span>过桥去{t.name}</span>
                       <ChevronRight size={15} />
@@ -432,9 +448,12 @@ export default function Island() {
           key={choice?.memory ?? item.primaryMemoryId}
           item={item}
           memoryId={choice?.memory}
-          close={(changed) => {
+          close={async (changed: boolean, removed = false) => {
             closeChoice();
             if (changed) {
+              const currentScene = scene.current;
+              if (removed) await currentScene?.depart(item.personalEntityId);
+              if (currentScene !== scene.current) return;
               draw(false);
               reload();
             }

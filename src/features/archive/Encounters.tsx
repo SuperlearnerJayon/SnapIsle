@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Bookmark, Camera, ChevronRight, TreePalm } from 'lucide-react';
 import Link from 'next/link';
 import type { GetMemoryResponse } from '@/contracts/types';
@@ -18,19 +19,20 @@ export function matches({ memory, personalEntity }: GetMemoryResponse, query: st
     .some(value => value?.toLocaleLowerCase().includes(term));
 }
 
-export function FirstPhoto() {
+export function FirstPhoto({ artwork }: { artwork?: ReactNode }) {
   return (
     <div className="firstEncounter">
-      <Camera size={32} />
+      {artwork ?? <Camera size={32} />}
       <p>第一张照片，留给你想记住的那一刻。</p>
       <Link className="primary" href="/capture">去拍第一张，或从相册选</Link>
     </div>
   );
 }
 
-export function EncounterRow({ entry: { memory, personalEntity: item }, open }: {
+export function EncounterRow({ entry: { memory, personalEntity: item }, open, pageNumber }: {
   entry: GetMemoryResponse;
   open: () => void;
+  pageNumber?: number;
 }) {
   return (
     <button className="encounterRow" onClick={open}>
@@ -45,7 +47,7 @@ export function EncounterRow({ entry: { memory, personalEntity: item }, open }: 
           {memory.activeContributionId && ' · 已分享副本'}
         </small>
       </span>
-      <ChevronRight size={17} />
+      {pageNumber ? <span className="archivePageNumber">第 {pageNumber} 页</span> : <ChevronRight size={17} />}
     </button>
   );
 }

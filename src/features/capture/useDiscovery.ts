@@ -18,6 +18,8 @@ export function useDiscovery(
   const [rejected, reject] = useState(false);
   const run = useRef<AbortController | null>(null);
   const scope = search?.kind === 'nearby' ? search.scope : null;
+  const searching = state.status === 'pending' || (state.status === 'idle' &&
+    (search?.kind === 'target' || !!scope?.point || !!scope?.area.trim()));
   const data = state.status === 'ready' ? state.data : undefined;
   const result = data?.result;
   function restart(next: Search | null) {
@@ -66,7 +68,7 @@ export function useDiscovery(
     : rejected && (result?.status === 'MATCHED' || result?.status === 'AMBIGUOUS') ? 'REJECTED_CANDIDATES'
     : undefined;
   return {
-    state, scope, data, selected, rejected, result, reason, search, restart,
+    state, searching, scope, data, selected, rejected, result, reason, search, restart,
     stop: () => run.current?.abort(),
     choose: (value?: Candidate) => { select(value); reject(false); },
     exclude: () => { select(undefined); reject(true); },

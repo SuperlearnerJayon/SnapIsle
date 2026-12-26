@@ -27,49 +27,84 @@ function position(point: Point | null, w: number, h: number) {
   point = { x: clamp(point.x, 0, width), y: clamp(point.y, 0, height) };
   const x = clamp(point.x - w / 2, edge, width - w - edge);
   const above = point.y - h - gap;
-  if (above >= edge) return { x, y: Math.min(above, height - h - edge) };
-  if (point.y + gap + h <= height - edge) return { x, y: Math.max(edge, point.y + gap) };
+  // Keep the tag above the subject when only the thread needs shortening.
+  if (point.y >= edge + h + 12) return { x, y: Math.max(edge, above) };
   // A short landscape viewport can fit the tag beside the keepsake instead.
   const y = clamp(point.y - h / 2, edge, height - h - edge);
   if (point.x + gap + w <= width - edge) return { x: point.x + gap, y };
   if (point.x - gap - w >= edge) return { x: point.x - gap - w, y };
+  if (point.y + gap + h <= height - edge) return { x, y: point.y + gap };
   return { x, y: point.y > height / 2 ? edge : height - h - edge };
 }
 
 function useProjection(anchor: Props['anchor']) {
+  const layer = useRef<HTMLDivElement>(null);
   const tag = useRef<HTMLDivElement>(null);
   const thread = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    const el = tag.current!, line = thread.current!;
+    const root = layer.current!, el = tag.current!, line = thread.current!;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
     let frame: number;
     let previous: Point | null | undefined;
-    function place(force = false) {
+    let placed: Point | undefined;
+    let last = performance.now();
+    function tick(now: number) {
+      frame = requestAnimationFrame(tick);
+      const elapsed = Math.max(0, now - last);
+      last = now;
+      if (el.dataset.dragging) return;
       const p = anchor();
-      if (!force && previous !== undefined && p?.x === previous?.x && p?.y === previous?.y) return;
-      previous = p && { ...p };
+      if (previous !== undefined && p?.x === previous?.x && p?.y === previous?.y) return;
       const w = el.offsetWidth, h = el.offsetHeight;
-      const { x, y } = position(p, w, h);
+      let { x, y } = position(p, w, h);
+      // Ease across a change of side while the camera is still approaching.
+      if (placed && !reduced.matches && Math.hypot(x - placed.x, y - placed.y) > 0.5) {
+        const lag = Math.exp(-elapsed / 48);
+        x += (placed.x - x) * lag;
+        y += (placed.y - y) * lag;
+        previous = undefined;
+      } else {
+        previous = p && { ...p };
+      }
+      placed = { x, y };
       el.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+      root.style.transformOrigin = `${p?.x ?? x + w / 2}px ${p?.y ?? y + h / 2}px`;
       line.hidden = !p;
       if (p) {
-        const dx = x + w / 2 - p.x, dy = y + h / 2 - p.y;
+        const dx = clamp(p.x, x + 20, x + w - 20) - p.x;
+        const dy = clamp(p.y, y + 20, y + h - 20) - p.y;
         line.style.width = `${Math.hypot(dx, dy)}px`;
         line.style.transform = `translate(${p.x}px, ${p.y}px) rotate(${Math.atan2(dy, dx)}rad)`;
       }
     }
-    function tick() {
-      place();
-      frame = requestAnimationFrame(tick);
-    }
-    const resize = () => place(true);
-    tick();
+    const resize = () => { previous = placed = undefined; };
+    tick(performance.now());
     window.addEventListener('resize', resize);
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener('resize', resize);
     };
   }, [anchor]);
-  return { tag, thread };
+  return { layer, tag, thread };
+}
+
+// The scene also dismisses the tag directly (blank tap or Escape). Let it
+// release the camera immediately; only an inert image of the tag fades out.
+function retract(layer: HTMLDivElement) {
+  const host = layer.parentElement;
+  queueMicrotask(() => {
+    if (layer.isConnected || !host?.isConnected || document.hidden ||
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const copy = layer.cloneNode(true) as HTMLDivElement;
+    copy.inert = true;
+    copy.setAttribute('aria-hidden', 'true');
+    host.append(copy);
+    const exit = copy.animate([
+      { opacity: 1, transform: 'scale(1)' },
+      { opacity: 0, transform: 'scale(.38)' },
+    ], { duration: 190, easing: 'cubic-bezier(.42,0,.78,.38)', fill: 'forwards' });
+    exit.onfinish = exit.oncancel = () => copy.remove();
+  });
 }
 
 function IslandStamp() {
@@ -103,7 +138,7 @@ function Tag({ item, anchor, close, open }: Props) {
   }, [primaryMemoryId, personalEntityId, ownerUserId]));
   const memory = data?.memory;
   const current = data?.personalEntity ?? item;
-  const { tag, thread } = useProjection(anchor);
+  const { layer, tag, thread } = useProjection(anchor);
   const [turn, setTurn] = useState(0);
   const back = turn % 2 !== 0;
   const drag = useRef<(Point & { id: number; distance: number }) | null>(null);
@@ -119,11 +154,13 @@ function Tag({ item, anchor, close, open }: Props) {
   useLayoutEffect(() => {
     const trigger = document.activeElement;
     const el = tag.current!;
+    const root = layer.current!;
     el.focus({ preventScroll: true });
     return () => {
+      retract(root);
       if (el.contains(document.activeElement) && trigger instanceof HTMLElement) trigger.focus({ preventScroll: true });
     };
-  }, [tag]);
+  }, [layer, tag]);
 
   useEffect(() => {
     function interrupt(e: globalThis.PointerEvent) {
@@ -134,16 +171,18 @@ function Tag({ item, anchor, close, open }: Props) {
       e.stopPropagation();
     }
     function escape(e: KeyboardEvent) {
-      if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('dialog[open]')) close();
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('dialog[open]')) return;
+      e.preventDefault();
+      close();
     }
     window.addEventListener('pointerdown', interrupt, true);
     window.addEventListener('blur', reset);
-    window.addEventListener('keydown', escape);
+    window.addEventListener('keydown', escape, true);
     document.addEventListener('visibilitychange', reset);
     return () => {
       window.removeEventListener('pointerdown', interrupt, true);
       window.removeEventListener('blur', reset);
-      window.removeEventListener('keydown', escape);
+      window.removeEventListener('keydown', escape, true);
       document.removeEventListener('visibilitychange', reset);
     };
   }, [close, reset]);
@@ -157,6 +196,7 @@ function Tag({ item, anchor, close, open }: Props) {
     e.stopPropagation();
     if (e.button !== 0 || !e.isPrimary || (e.target as Element).closest('button, a')) return;
     const el = e.currentTarget;
+    e.preventDefault();
     el.focus({ preventScroll: true });
     el.setPointerCapture(e.pointerId);
     drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, distance: el.offsetWidth * 0.62 };
@@ -196,7 +236,7 @@ function Tag({ item, anchor, close, open }: Props) {
   const note = memory ? memory.note.trim() || '那天，只留下一张照片。' : error ? '暂时读不到这页手记' : '';
 
   return (
-    <>
+    <div className={styles.layer} ref={layer}>
       <div aria-hidden="true" className={styles.thread} ref={thread} />
       <div
         ref={tag}
@@ -211,6 +251,7 @@ function Tag({ item, anchor, close, open }: Props) {
         onLostPointerCapture={end}
         onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) reset(); }}
         onWheel={e => e.stopPropagation()}
+        onContextMenu={e => { e.preventDefault(); e.stopPropagation(); }}
         onClick={e => e.stopPropagation()}
         onDragStart={e => e.preventDefault()}
         onKeyDown={e => {
@@ -224,6 +265,7 @@ function Tag({ item, anchor, close, open }: Props) {
       >
         <div className={styles.lift}>
           <div className={styles.card} style={{ transform: `rotateY(calc(${turn * 180}deg + var(--drag, 0deg)))` }}>
+            <div className={styles.paper} aria-hidden="true" />
             <div className={styles.edge} aria-hidden="true" />
             <div className={styles.front} inert={back} aria-hidden={back}>
               <div className={styles.photo}>
@@ -241,6 +283,7 @@ function Tag({ item, anchor, close, open }: Props) {
               </div>
             </div>
             <div className={styles.back} inert={!back} aria-hidden={!back}>
+              <IslandStamp />
               {dismiss}
               {current.entityId && (
                 <button className={styles.original} type="button" aria-label="查看原片" onClick={open}>
@@ -268,6 +311,6 @@ function Tag({ item, anchor, close, open }: Props) {
           </div>
         </div>
       </div>
-    </>
+    </div>
   );
 }

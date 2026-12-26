@@ -53,7 +53,7 @@ export function layoutFor(
 
   // Start near the path. Progressively fill gaps between curated items and scenery;
   // a rejected candidate stays invalid as the occupied area can only grow.
-  function* candidates() {
+  function* candidates(): Generator<Point, void, unknown> {
     yield { x: -1.5, z: 0.65 };
     // Broad clearings between the hills, fences and the landmark.
     yield { x: -4.28, z: -2.8 };
@@ -76,10 +76,17 @@ export function layoutFor(
   const omitted: string[] = [];
   for (const slot of slots) {
     if (sites.has(slot.id)) continue;
-    let next = spots.next();
-    while (!next.done && !valid(slot.id, next.value, minimum, sites.values())) next = spots.next();
-    if (next.done) omitted.push(slot.id);
-    else add(slot, next.value, false);
+    while (true) {
+      const next = spots.next();
+      if (next.done) {
+        omitted.push(slot.id);
+        break;
+      }
+      if (valid(slot.id, next.value, minimum, sites.values())) {
+        add(slot, next.value, false);
+        break;
+      }
+    }
   }
   // Use extra clearance for bigger silhouettes without displacing any other item.
   const placed = [...sites.values()];

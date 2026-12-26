@@ -21,12 +21,13 @@ export function PhotoPin({ map, pin, selected, meet, count, select }: {
     <button
       className={['photoPin', pin.isOverlapShared && 'overlapping', meet && 'activeMeet'].filter(Boolean).join(' ')}
       aria-label={[pin.title, pin.zoneLabel, count > 1 && `共 ${count} 处`, activity].filter(Boolean).join(' · ')}
+      data-state={meet?.state}
       aria-pressed={selected}
       onClick={event => { event.stopPropagation(); select(); }}
     >
       <span className="pinCrop"><Photo src={pin.photoMedia.thumbUrl} /></span>
       {count > 1 ? <i>{count}</i> : pin.isOverlapShared && <i>双</i>}
-      {activity && <span className="liveLabel">{activity}</span>}
+      {activity && <span key={activity} className="liveLabel">{activity}</span>}
     </button>, container,
   );
 }

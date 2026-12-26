@@ -55,17 +55,24 @@ function save(client, entityId, privateName, year, fixture = entityId) {
       const gap = page.viewportSize().height - box.y - box.height;
       assert.ok(path === '/' ? gap > 0 && box.x > 0 : Math.abs(gap) < 1, `${name} 底部间距 ${gap}`);
     }
+    const shot = async name => {
+      if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/' + name + '.png', animations: 'disabled' });
+    };
     await page.goto('/me');
     await visit('我的空间', '/');
     await visit('拍一拍', '/capture');
     await button('拍一张').waitFor();
     await nav.waitFor();
+    await shot('camera');
     await visit('我的', '/me');
     await page.getByRole('heading', { name: /私有贴纸/ }).waitFor();
+    await shot('me');
     await visit('地图', '/map');
     step = '地图照片列表打开同一公共档案并返回';
     await button('照片列表').click();
     await page.getByRole('dialog', { name: '地图照片' }).getByRole('button').filter({ hasText: seed.entity.currentName }).click();
+    await page.locator('.mapPeek img').waitFor();
+    await shot('map');
     await page.getByRole('link', { name: /打开档案/ }).click();
     await page.waitForURL(url => url.pathname === '/e/E17' && url.searchParams.get('from') === 'map');
     await button('订阅后来').waitFor();
@@ -78,6 +85,7 @@ function save(client, entityId, privateName, year, fixture = entityId) {
     const leaf = book.getByRole('article').getByRole('img');
     const firstName = await leaf.getAttribute('alt');
     assert.equal(firstName, '南门小橘');
+    await shot('book');
     await button('下一页').click();
     await book.getByText('第 2 / 2 页').waitFor();
     assert.equal(await leaf.getAttribute('alt'), '书架白袜');

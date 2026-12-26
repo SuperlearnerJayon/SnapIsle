@@ -1,84 +1,211 @@
+/* The landmark has its final bounds immediately. Move only the surface, never
+   a page, map pane or scene hit target. Both boxes use the viewport as origin. */
 nav.dock.isleNav {
-  --inset: env(safe-area-inset-bottom, 0px);
   --bar: 70px;
+  --edge-height: calc(var(--bar) + env(safe-area-inset-bottom, 0px));
+  --float-width: min(422px, calc(100% - 24px));
+  --float-gap: var(--safe);
+  --edge-shadow: 0 -6px 26px #49332010, inset 0 1px #6e57331c;
+  --float-shadow: 0 10px 26px #24442f38, inset 0 1px #fff, inset 0 -3px #ddc6a245;
+  --day-surface: #fffdf6f5;
+  --night-surface: #102736f7;
+  --surface: var(--day-surface);
+  --ink: #756859;
   --active: var(--leaf);
-  --halo: #dfebd8;
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  width: 100%;
-  height: calc(var(--bar) + var(--inset));
-  padding: 0 max(6px, (100% - 580px) / 2) var(--inset);
-  bottom: 0;
-  background: #fffdf6f7;
+  --halo: #dfedda;
+  --accent: #ae4222;
+  --rim: var(--paper);
+  --marker: #578463;
+  --dock-ease: cubic-bezier(.22, .78, .18, 1);
+  display: block;
+  translate: none;
+  padding: 0;
   border: 0;
-  border-top: 1px solid #e8dfcd;
   border-radius: 0;
-  box-shadow: 0 -5px 24px #4933200c;
-  color: #796b5a;
+  background: none;
+  backdrop-filter: none;
+  box-shadow: none;
+  pointer-events: none;
 }
-nav.dock.isleNav[data-floating='true'] {
-  --inset: 0px;
-  width: min(422px, calc(100% - 24px));
-  bottom: var(--safe);
-  padding-inline: clamp(6px, 2vw, 12px);
-  border: 1px solid #fffdf8;
+nav.dock.isleNav, .dockSurface {
+  position: fixed;
+  inset: auto 0 0;
+  margin-inline: auto;
+  width: 100%;
+  height: var(--edge-height);
+}
+nav.dock.isleNav[data-floating='true'], .isleNav[data-floating='true'] .dockSurface {
+  width: var(--float-width);
+  height: var(--bar);
+  bottom: var(--float-gap);
   border-radius: 42px;
-  box-shadow: 0 10px 26px #24442f40, inset 0 -3px #e8dfcc75;
 }
-.afterDark nav.dock.isleNav {
-  background: #102736fa;
-  border-color: #a5ebdf45;
-  --active: #cbffec;
-  --halo: #28615b;
+:is(.afterDark, .world.night) nav.dock.isleNav {
+  --surface: var(--night-surface);
+  --ink: #bed4df;
+  --active: #defff5;
+  --halo: #285850;
+  --marker: #91e2c5;
+  --accent: #ffb99e;
+  --rim: #21394a;
+  --float-shadow: 0 10px 26px #08102450, inset 0 1px #bcece554, inset 0 -2px #789fa01a;
 }
 .mapPage:has(> .isleNav) .leaflet-control-attribution {
   margin-bottom: calc(76px + env(safe-area-inset-bottom));
 }
-nav.isleNav a, nav.isleNav a.shutter {
+.dockSurface {
+  background-color: var(--surface);
+  box-shadow: var(--edge-shadow);
+  backdrop-filter: blur(16px) saturate(1.15);
+  pointer-events: auto;
+}
+.isleNav[data-floating='true'] .dockSurface { box-shadow: var(--float-shadow); }
+.dockTrack {
+  position: relative;
+  width: min(580px, calc(100% - 16px));
+  height: var(--bar);
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.dockMarker {
+  position: absolute;
+  left: calc(10% + 20% * var(--slot));
+  translate: -50% 0;
+  top: 0;
+  width: 20%;
+  height: 100%;
+  pointer-events: none;
+}
+.dockMarker::before, .dockMarker::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  margin-inline: auto;
+}
+.dockMarker::before {
+  top: calc((var(--bar) - 50px) / 2);
+  width: min(48px, 94%);
+  height: 29px;
+  border-radius: 22px;
+  background-color: var(--halo);
+}
+.dockMarker::after {
+  bottom: 4px;
+  width: 18px;
+  height: 3px;
+  border-radius: 4px;
+  background-color: var(--marker);
+}
+.dockTrack:has(.shutter[aria-current]) .dockMarker::after { background-color: var(--accent); }
+nav.dock.isleNav a {
+  position: relative;
+  min-width: 0;
   width: 100%;
   height: var(--bar);
-  border-radius: 25px;
+  border-radius: 24px;
   white-space: nowrap;
-  gap: 2px;
+  color: var(--ink);
+  gap: 3px;
   font-size: clamp(11px, 3vw, 12px);
   font-weight: 550;
+  line-height: 15px;
+  padding-bottom: 3px;
+  outline-offset: -3px;
+  transform: none;
 }
 nav.isleNav a span {
   display: grid;
   place-items: center;
-  width: min(46px, 94%);
+  width: min(48px, 94%);
   height: 29px;
   border-radius: 22px;
-  transition: background 180ms, transform 180ms;
 }
-nav.isleNav a[aria-current] { color: var(--active); font-weight: 700; }
-nav.isleNav a[aria-current] span { background: var(--halo); }
-nav.isleNav a:is(:hover, :focus-visible) span { transform: translateY(-2px); }
+nav.dock.isleNav a[aria-current] { color: var(--active); font-weight: 700; }
+nav.isleNav a[aria-current] svg { stroke-width: 2.1; }
 nav.dock.isleNav a.shutter {
   background: none;
   border: 0;
   box-shadow: none;
-  color: #ad4223;
+  color: var(--accent);
   font-weight: 700;
   justify-content: flex-end;
   padding-bottom: 10px;
 }
-.afterDark nav.dock.isleNav a.shutter { color: #ffb69b; }
 nav.isleNav a.shutter span {
   flex: none;
-  width: min(56px, 92%);
+  width: min(56px, 94%);
   height: auto;
   aspect-ratio: 1;
   border-radius: 50%;
-  background: linear-gradient(150deg, #fc9863, #d65332 82%);
+  background: radial-gradient(circle at 35% 5%, #ffa568, #e8653f 58%, #c6482d);
   color: white;
-  border: 3px solid var(--paper);
-  box-shadow: 0 3px 10px #b8543340, 0 0 0 1px #e8a38266, inset 0 -3px #b9492a55;
+  border: 3px solid var(--rim);
+  box-shadow: 0 4px 10px #9c442c44, 0 0 0 1px #eb996c88, inset 0 -3px #993a2338, inset 0 2px #fff4;
+}
+nav.isleNav a.shutter[aria-current] span {
+  box-shadow: 0 4px 12px #ba49294d, 0 0 0 2px #ed865a, inset 0 -3px #993a2340, inset 0 2px #fff5;
 }
 @media (max-height: 560px) {
-  nav.dock.isleNav { --bar: 57px; }
-  nav.dock.isleNav a.shutter { padding-bottom: 4px; }
-  nav.isleNav a.shutter span { width: 44px; }
+  nav.dock.isleNav { --bar: 57px; --float-gap: max(5px, env(safe-area-inset-bottom)); }
+  nav.dock.isleNav a.shutter { padding-bottom: 6px; }
+  nav.isleNav a.shutter span { width: min(44px, 94%); }
   nav.isleNav a.shutter svg { width: 23px; }
-  nav.dock.isleNav[data-floating='true'] { bottom: max(5px, env(safe-area-inset-bottom)); }
+  .dockMarker::after { bottom: 2px; height: 2px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dockSurface { transition: background-color 260ms ease, box-shadow 260ms ease; }
+  .isleNav[data-from] .dockSurface {
+    --from-surface: var(--day-surface);
+    animation: dockArrive 300ms var(--dock-ease);
+  }
+  .isleNav[data-from-night='true'] .dockSurface { --from-surface: var(--night-surface); }
+  .isleNav[data-from='island'] .dockSurface {
+    --from-width: var(--float-width);
+    --from-height: var(--bar);
+    --from-gap: var(--float-gap);
+    --from-radius: 42px;
+    --from-shadow: var(--float-shadow);
+  }
+  .isleNav[data-from] .dockMarker { animation: dockSlide 300ms var(--dock-ease); }
+  .isleNav[data-from] .dockMarker::after { animation: dockTrail 300ms var(--dock-ease); }
+  .dockMarker::before, .dockMarker::after { transition: background-color 240ms; }
+  nav.isleNav a { transition: color 200ms ease; }
+  nav.isleNav a span {
+    transition: transform 210ms var(--dock-ease), background-color 240ms, border-color 240ms, box-shadow 240ms;
+  }
+  nav.isleNav a[aria-current] svg { animation: dockChoose 300ms var(--dock-ease); }
+  nav.isleNav a.shutter[aria-current] svg { animation-name: dockFocus; }
+  nav.isleNav a:focus-visible span { transform: translateY(-2px); }
+  @media (hover: hover) {
+    nav.isleNav a:hover span { transform: translateY(-2px); }
+    nav.isleNav a:not([aria-current], .shutter):hover span { background-color: var(--halo); }
+  }
+  nav.isleNav a:active span { transform: translateY(1px) scale(.89); transition-duration: 150ms; }
+}
+@keyframes dockArrive {
+  from {
+    width: var(--from-width, 100%);
+    height: var(--from-height, var(--edge-height));
+    bottom: var(--from-gap, 0px);
+    border-radius: var(--from-radius, 0px);
+    box-shadow: var(--from-shadow, var(--edge-shadow));
+    background-color: var(--from-surface);
+  }
+}
+@keyframes dockSlide {
+  from { left: calc(10% + 20% * var(--from-slot)); }
+}
+@keyframes dockTrail {
+  from { scale: .85 1; }
+  46% { scale: 1.7 1; }
+}
+@keyframes dockChoose {
+  from { transform: translateY(3px) scale(.84); }
+  58% { transform: translateY(-2px) scale(1.08); }
+}
+@keyframes dockFocus {
+  from { transform: scale(.8) rotate(-9deg); }
+  60% { transform: scale(1.1) rotate(3deg); }
 }

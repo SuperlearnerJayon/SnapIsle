@@ -42,9 +42,10 @@ export function DiscussionGroup({ entity, offerEditor, refresh }: {
   if (!group && !offerEditor) return null;
   return (
     <section className="storyGroup" aria-label="QQ 讨论群">
+      <h2><Users size={18} /> 一起聊聊</h2>
       {group && (
         <div>
-          <strong><Users size={16} /> QQ 群 <span>{group}</span></strong>
+          <strong>QQ 群 <span>{group}</span></strong>
           <button className="textBtn" onClick={() => copy(group)}><Copy size={15} />复制群号</button>
         </div>
       )}
@@ -109,10 +110,16 @@ export function PrivateSticker({ entity, refreshBalance }: { entity: Entity; ref
   }
   return (
     <>
-      <button className="textBtn storySticker" onClick={() => setOpen(true)}>
-        <Sticker size={16} />{sticker ? '查看我的贴纸' : attempt ? '查看制作进度' : '私有贴纸 · 10 币'}
-      </button>
-      {!open && issue && <small role="status">{issue}</small>}
+      <section className="stickerDesk" aria-label="私人纪念">
+        <div>
+          <strong>我的贴纸簿</strong>
+          <small>仅自己可见 · 收在「我的」</small>
+        </div>
+        <button className="textBtn storySticker" onClick={() => setOpen(true)}>
+          <Sticker size={16} />{sticker ? '查看我的贴纸' : attempt ? '查看制作进度' : '私有贴纸 · 10 币'}
+        </button>
+        {!open && issue && <small role="status">{issue}</small>}
+      </section>
       {open && (
         <Sheet title="私有贴纸" close={() => setOpen(false)}>
           <div className="cardText stickerSheet">

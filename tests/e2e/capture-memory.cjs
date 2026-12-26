@@ -46,6 +46,7 @@ const renamed = '窗边的银杏';
     const [chooser] = await Promise.all([page.waitForEvent('filechooser'), button('从相册选择').click()]);
     await chooser.setFiles(photo);
     await button('只记住这次').waitFor();
+    if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/preview.png', animations: 'disabled' });
     const category = /分类|类别|岛上外观|实体类型|^(猫|狗|树|小店|建筑)$/;
     assert.equal(await page.getByLabel(category).count(), 0, '不应出现类别选择控件');
     assert.equal(await page.getByText(category).filter({ visible: true }).count(), 0, '不应提示选择类别');

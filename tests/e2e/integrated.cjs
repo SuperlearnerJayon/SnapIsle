@@ -206,8 +206,11 @@ const screenshot = async (p, id) => {
       await tag.waitFor({ state: 'hidden' });
     }
     await screenshot(a, 'island');
-    await button(a, '切换夜晚').click();
-    await button(a, '切换白天').click();
+    for (const [label, mode] of [['星夜', 'night'], ['晴日', 'day']]) {
+      await button(a, '切换光照').click();
+      await button(a, label).click();
+      assert.equal(await button(a, '切换光照').getAttribute('data-light'), mode);
+    }
     console.log('PASS individual island photos, access checks and day/night scene');
     assert.deepEqual(errors, []);
   } catch (e) {

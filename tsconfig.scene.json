@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "incremental": false,
+    "noImplicitAny": false
+  },
+  "include": [
+    "src/features/island/scene/three.js",
+    "src/features/island/scene/atmosphere.js"
+  ]
+}

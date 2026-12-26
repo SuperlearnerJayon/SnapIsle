@@ -1,0 +1,272 @@
+.capture {
+  --shot-line: #ddd6c4;
+  --shot-wash: #eff3e8;
+  min-height: 100dvh;
+  padding-bottom: calc(48px + var(--safe));
+  overflow-wrap: anywhere;
+}
+.capture .start {
+  animation: shotUnfold 360ms ease-out;
+}
+.capture .start h1 {
+  color: var(--leaf);
+  font-family: 'Songti SC', 'Noto Serif CJK SC', serif;
+  letter-spacing: 0.04em;
+}
+.capture .polaroids {
+  position: relative;
+  margin: 3dvh auto 1dvh;
+  background: radial-gradient(ellipse, #f4deac91, transparent 70%);
+}
+.capture .polaroids span:nth-child(2)::before {
+  content: '';
+  position: absolute;
+  width: 46%;
+  height: 22px;
+  top: -15px;
+  left: 26%;
+  rotate: -6deg;
+  background: repeating-linear-gradient(70deg, #f8dc9ed9 0 4px, #eed091db 4px 7px);
+}
+.capture .start .primary {
+  background: #b44b2e;
+  box-shadow: 0 4px 0 #923d26;
+  margin-bottom: 16px;
+}
+.capture .start .primary:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #923d26;
+}
+.shotFinder {
+  height: clamp(220px, 48dvh, 460px);
+  color: #fffdf5;
+  background: #272b24;
+  border-radius: 24px;
+  overflow: hidden;
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.shotFinder video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  position: absolute;
+}
+.shotFinder > svg {
+  opacity: 0.76;
+  position: absolute;
+  stroke-width: 0.4;
+}
+.shotFinder span {
+  position: absolute;
+  bottom: 14px;
+  background: #1b261e9e;
+  border-radius: 20px;
+  padding: 7px 14px;
+  font-size: 13px;
+}
+.capture .shotFinder button {
+  position: absolute;
+  top: 2px;
+  right: 12px;
+  width: 40px;
+  color: var(--leaf);
+}
+.shotDraft {
+  animation: shotUnfold 300ms ease-out;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.shotPrint {
+  padding: 7px 7px 0;
+  background: #fff;
+  border-radius: 24px;
+  box-shadow: 0 6px 20px #644a2314, 0 1px 2px #644a2321;
+}
+.shotPrint .cropArea {
+  border-radius: 18px;
+  background: #272b24;
+}
+.shotPrint .crop {
+  max-width: 100%;
+  align-self: center;
+}
+.shotPrint .crop img {
+  max-height: clamp(172px, 33dvh, 370px);
+  image-orientation: from-image;
+}
+.shotPrint .crop span {
+  transition: left 140ms, top 140ms, width 140ms, height 140ms;
+  box-shadow: 0 0 0 900px #181b184f, inset 0 0 6px #161a1638;
+}
+.shotPrint .slider {
+  padding: 3px 9px;
+}
+.shotPrint input {
+  height: 34px;
+}
+.shotSearch, .shotHeading button {
+  color: var(--leaf);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  gap: 6px;
+  font-weight: 650;
+}
+.shotSearch {
+  min-height: 45px;
+  background: var(--shot-wash);
+  border-radius: 16px;
+}
+.shotSearch small { font-weight: 400; }
+.shotHeading, .shotDay, .shotPair figcaption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.shotHeading button {
+  min-height: 36px;
+  font-size: 13px;
+}
+.searchLocation, .shotNotes, .shotMatches, .compareShot, .shotPublish {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+}
+.searchLocation {
+  padding: 10px 14px 14px;
+  background: var(--shot-wash);
+  border-radius: 20px;
+  animation: shotUnfold 240ms ease-out;
+}
+.searchLocation .basic, .shotMatches .basic {
+  background: #fffdf6;
+  color: var(--leaf);
+  font-size: 13px;
+  min-height: 42px;
+}
+.shotMap {
+  height: min(48dvh, 360px);
+  border-radius: 16px;
+  isolation: isolate;
+  background: var(--bg-soft);
+}
+.capture .shotMap img {
+  object-fit: initial;
+}
+.shotMatches article {
+  padding: 10px;
+  border-radius: 17px;
+  box-shadow: var(--lift);
+  background: white;
+  animation: shotUnfold 300ms ease-out;
+}
+.shotMatches .basic {
+  background: var(--shot-wash);
+  font-size: 15px;
+}
+.shotMatches article p, .shotHint {
+  font-size: 14px;
+  color: #695f54;
+  margin: 6px 0 10px;
+}
+.shotPair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  margin-bottom: 10px;
+}
+.shotPair figure {
+  margin: 0;
+}
+.shotPair img, .shotPublish > img {
+  width: 100%;
+  border-radius: 11px;
+  aspect-ratio: 1;
+  background: #f4f2eb;
+  object-fit: contain;
+}
+.shotPair figcaption {
+  font-size: 12px;
+  color: var(--leaf);
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+.shotPair time {
+  font-size: 11px;
+  color: var(--quiet);
+}
+.compareShot > div:empty, .compareShot:empty {
+  display: none;
+}
+.capture .compareShot .textBtn, .shotIdeas .textBtn {
+  margin: auto;
+  min-height: 36px;
+  padding: 6px 10px;
+}
+.shotIdeas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.shotIdeas .textBtn {
+  margin: 0;
+  background: var(--bg-soft);
+  font-size: 13px;
+}
+.shotNotes {
+  padding: 3px 0;
+  border-block: 1px dashed var(--shot-line);
+  gap: 0;
+}
+.shotNotes input:not([type='range']), .shotNotes textarea {
+  background: transparent;
+  border: 0;
+  padding: 10px 4px;
+  min-height: 40px;
+}
+.shotNotes textarea {
+  line-height: 1.45;
+}
+.shotDay {
+  color: var(--quiet);
+  font-size: 13px;
+  padding-inline: 4px;
+}
+.shotNotes .shotDay input:not([type='range']) {
+  width: auto;
+  font-size: 14px;
+  color: var(--leaf);
+}
+.shotActions {
+  position: sticky;
+  bottom: 0;
+  padding: 12px 0 var(--safe);
+  background: linear-gradient(transparent, var(--bg-paper) 12px);
+}
+.shotActions button {
+  white-space: nowrap;
+}
+.shotPublish h2 {
+  padding-right: 28px;
+  font-size: 20px;
+}
+.shotPublish > img {
+  height: min(25dvh, 225px);
+}
+.capture .shotPublish :is(small, p, .primary) {
+  margin: 0;
+}
+@keyframes shotUnfold {
+  from { opacity: 0; transform: translateY(7px) scale(0.987); }
+  to { opacity: 1; transform: none; }
+}
+@media (pointer: coarse) {
+  .capture .start .dropTip { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .capture *, .capture *::before { transition: none; animation: none; }
+}

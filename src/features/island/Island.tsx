@@ -1,16 +1,79 @@
 'use client';
 import Link from 'next/link';
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { Compass, Moon, Sun, TreePalm, ChevronRight, Minus, Plus, ArrowDown, Heart } from 'lucide-react';
+import {
+  Compass,
+  Moon,
+  Sun,
+  TreePalm,
+  ChevronRight,
+  Minus,
+  Plus,
+  ArrowDown,
+  ChevronDown,
+  Move,
+  Check,
+  X,
+  Map as Atlas,
+} from 'lucide-react';
 import { api, preview } from '@/client/api';
 import { useResource } from '@/client/useResource';
 import { Photo, Nav, Loading } from '@/ui/common';
 import { EntityCard } from '../entity/EntityCard';
 import type { Scene } from './scene/three.js';
+import { Archipelago, ThemeIcon, islandOf, readLayout, persist } from './Archipelago';
+import { originalWorld, type World, type Place } from '@/contracts/world';
+import { message } from '@/client/api';
 import { readySlots } from './scene/model';
-const load = async () => (await api()).island();
+const load = async () => {
+  const data = await (await api()).island();
+  const world = await readLayout();
+  const focus = new URLSearchParams(location.search).get('open');
+  const target = focus ? islandOf(world, focus) : localStorage.getItem('snap:active');
+  return { ...data, world, target };
+};
 export default function Island() {
   const { data, error, reload } = useResource(load);
+  const [saved, save] = useState<World>(),
+    [current, change] = useState<string>(),
+    [panel, menu] = useState<'move' | 'list'>(),
+    [editing, edit] = useState(false),
+    [saving, wait] = useState(false),
+    [errorMsg, report] = useState(''),
+    [overview, overviewMode] = useState(false);
+  const world = saved ?? data?.world ?? originalWorld;
+  const active = world.islands.find((t) => t.id === (current ?? data?.target)) ?? world.islands[0];
+  const visit = useCallback((id: string) => {
+    localStorage.setItem('snap:active', id);
+    change(id);
+    menu(undefined);
+    overviewMode(false);
+    set(undefined);
+    scene.current?.overview(false);
+  }, []);
+  async function commit(next: World, id: string) {
+    const fresh = await persist(next);
+    save(fresh);
+    visit(id);
+  }
+  async function finish() {
+    if (!scene.current || saving) return;
+    wait(true);
+    report('');
+    try {
+      const changes: Place[] = scene.current.positions().map((p) => ({ ...p, island: active.id }));
+      const next = {
+        ...world,
+        places: [...world.places.filter((p) => !changes.some((c) => c.id === p.id)), ...changes],
+      };
+      await commit(next, active.id);
+      edit(false);
+    } catch (e) {
+      report(message(e));
+    } finally {
+      wait(false);
+    }
+  }
   const scene = useRef<Scene | null>(null),
     host = useRef<HTMLDivElement>(null);
   const [night, dark] = useState(false),
@@ -36,6 +99,14 @@ export default function Island() {
   useEffect(() => {
     if (!data || !host.current) return;
     const el = host.current;
+    localStorage.setItem('snap:active', active.id);
+    if (sessionStorage.getItem('snap:arrived-home')) {
+      sessionStorage.removeItem('snap:arrived-home');
+      report('照片已存到主岛，可在「我的群岛」中移动。');
+    }
+    draw(false);
+    fallback(false);
+    sceneError('');
     let disposed = false;
     const life = new AbortController();
     const params = new URLSearchParams(location.search);
@@ -63,7 +134,13 @@ export default function Island() {
       }
     };
     canvas.addEventListener('webglcontextlost', fail);
-    Promise.all([import('./scene/three.js'), readySlots(data.items, life.signal)])
+    Promise.all([
+      import('./scene/three.js'),
+      readySlots(
+        data.items.filter((p) => islandOf(world, p.personalEntityId) === active.id),
+        life.signal,
+      ),
+    ])
       .then(([{ createWalk }, slots]) => {
         if (disposed) return;
         el.appendChild(canvas);
@@ -73,6 +150,7 @@ export default function Island() {
           choose,
           () => set(undefined),
           localStorage.getItem('snap:night') === '1',
+          { world, active, visit },
         );
         if (focus) scene.current.focusItem(focus);
         draw(true);
@@ -86,8 +164,8 @@ export default function Island() {
       scene.current = null;
       canvas.remove();
     };
-  }, [choose, data]);
-  const items = data?.items ?? [],
+  }, [choose, data, active, world, visit]);
+  const items = (data?.items ?? []).filter((p) => islandOf(world, p.personalEntityId) === active.id),
     item = items.find((p) => p.personalEntityId === choice?.id);
   const news = items.find((p) => p.pendingHints.length && !seen.includes(p.personalEntityId));
   function toggle() {
@@ -134,10 +212,21 @@ export default function Island() {
             <span className={empty ? 'on' : ''}>我的岛</span>
           </button>
         ) : (
-          <Link className="pill count" href="/me">
-            <Heart size={16} />
-            {items.length} 个偏爱
-          </Link>
+          <button
+            className="pill islandSelect"
+            aria-label="我的群岛"
+            disabled={!ready || editing}
+            onClick={() => menu('list')}
+          >
+            <ThemeIcon theme={active.theme} />
+            <span>
+              {active.name}
+              <small>
+                {items.length} 个偏爱 · {world.islands.length} 座岛
+              </small>
+            </span>
+            <ChevronDown size={16} />
+          </button>
         )}
         <button className="circle" aria-label={night ? '切换白天' : '切换夜晚'} onClick={toggle}>
           {night ? <Sun /> : <Moon />}
@@ -150,7 +239,49 @@ export default function Island() {
       )}
       {ready && !flat && (
         <div className="toolbox">
-          <button className="circle" onClick={() => scene.current?.reset()} aria-label="回到岛中央">
+          {!editing && (
+            <>
+              {preview && (
+                <button className="circle" aria-label="我的群岛" onClick={() => menu('list')}>
+                  <TreePalm />
+                </button>
+              )}
+              {items.length > 0 && (
+                <button
+                  className="circle layoutTool"
+                  aria-label="布置岛屿"
+                  onClick={() => {
+                    edit(true);
+                    overviewMode(false);
+                    scene.current?.edit(true);
+                  }}
+                >
+                  <Move />
+                  <span>布置</span>
+                </button>
+              )}
+              <button
+                className="circle"
+                aria-label="群岛全景"
+                aria-pressed={overview}
+                onClick={() => {
+                  scene.current?.overview(!overview);
+                  overviewMode(!overview);
+                }}
+              >
+                <Atlas />
+                <span>全景</span>
+              </button>
+            </>
+          )}
+          <button
+            className="circle"
+            onClick={() => {
+              overviewMode(false);
+              scene.current?.reset();
+            }}
+            aria-label="回到岛中央"
+          >
             <Compass />
           </button>
           <div>
@@ -163,9 +294,31 @@ export default function Island() {
           </div>
         </div>
       )}
-      {ready && (
+      {ready && !editing && (
         <div className="islandHint">
-          {news ? (
+          {errorMsg ? (
+            <button className="guide" onClick={() => report('')}>
+              {errorMsg}
+            </button>
+          ) : overview ? (
+            world.islands.length === 1 ? (
+              <button className="guide" onClick={() => menu('list')}>
+                新建主题岛，架起第一座桥
+              </button>
+            ) : (
+              <div className="bridges">
+                {world.islands
+                  .filter((_, i) => Math.abs(i - world.islands.indexOf(active)) === 1)
+                  .map((t) => (
+                    <button key={t.id} onClick={() => visit(t.id)}>
+                      <ThemeIcon theme={t.theme} />
+                      <span>过桥去{t.name}</span>
+                      <ChevronRight size={15} />
+                    </button>
+                  ))}
+              </div>
+            )
+          ) : news ? (
             <button
               className="hint"
               onClick={() => {
@@ -182,8 +335,12 @@ export default function Island() {
             </button>
           ) : items.length ? (
             <span className="guide">
-              {renderError || (flat ? '点照片，回到那一天' : '点地面走走 · 拖动转一转 · 点它看照片')}
+              {renderError || (flat ? '点照片，回到那一天' : '点地面走走 · 点偏爱看照片')}
             </span>
+          ) : data?.items.length ? (
+            <button className="guide" onClick={() => menu('move')}>
+              从其他岛搬来收藏 <ChevronRight size={15} />
+            </button>
           ) : data?.guestVisitor ? (
             <Link className="hint" href={'/e/' + encodeURIComponent(data.guestVisitor.entityId)}>
               <Photo src={data.guestVisitor.coverMedia.thumbUrl} />
@@ -197,7 +354,42 @@ export default function Island() {
           )}
         </div>
       )}
-      <Nav />
+      {panel && (
+        <Archipelago
+          world={world}
+          active={active}
+          items={data?.items ?? []}
+          visit={visit}
+          commit={commit}
+          initial={panel}
+          close={() => menu(undefined)}
+        />
+      )}
+      {editing ? (
+        <div className="editBar">
+          <button
+            aria-label="取消布置"
+            disabled={saving}
+            onClick={() => {
+              scene.current?.edit(false);
+              edit(false);
+              report('');
+            }}
+          >
+            <X />
+          </button>
+          <span>
+            {errorMsg || '拖动实体，自由摆放'}
+            <small>双指缩放 · 空处拖动旋转</small>
+          </span>
+          <button disabled={saving} aria-label="保存布局" onClick={finish}>
+            <Check />
+            保存
+          </button>
+        </div>
+      ) : (
+        <Nav />
+      )}
       {item && (
         <EntityCard
           item={item}

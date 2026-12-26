@@ -1707,3 +1707,407 @@ textarea {
 .mapPage .mapPeek {
   bottom: calc(94px + var(--safe));
 }
+.mapCanvas.leaflet-container {
+  z-index: 0;
+  background: #d4e3d4;
+}
+.afterDark .mapCanvas {
+  background: #10253b;
+}
+.afterDark .leaflet-tile-pane {
+  filter: invert(1) grayscale(0.85) sepia(0.7) hue-rotate(161deg) saturate(1.9) brightness(1.26)
+    contrast(0.86);
+}
+.afterDark .mapCanvas:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 250;
+  background: radial-gradient(ellipse at 50% 45%, #104b732a, #04122fc7);
+}
+.afterDark .photoPin {
+  background: #20374b;
+  border-color: #98ffef;
+  box-shadow:
+    0 0 0 4px #67e9ff28,
+    0 0 20px #55ffe7cc,
+    0 0 48px #45dfe9a3;
+}
+.afterDark .photoPin:is(.activeMeet, .overlapping) {
+  border-color: #ffd780;
+  box-shadow:
+    0 0 0 5px #ffb05247,
+    0 0 24px #ffaf41de,
+    0 0 64px #ffba64b0;
+}
+.afterDark :is(.mapModes, .mapNote, .mapLocate, .mapPeek, .mapFlash, .dock),
+.afterDark .top > :is(.circle, strong) {
+  background: #102736f2;
+  color: #f4f7f4;
+  border: 1px solid #a5ebdf45;
+  box-shadow: 0 6px 24px #040f2473;
+}
+.afterDark :is(.mapModes button, .mapPeek small, .dock a, .mapPeek > a, .peekFlash) {
+  color: #b7d1df;
+}
+.afterDark .mapModes button[aria-selected='true'] {
+  background: #a5f5df;
+  color: #112c3e;
+}
+.afterDark .dock .shutter {
+  background: #ee714e;
+  color: white;
+}
+.afterDark .leaflet-control-zoom a {
+  background: #132939;
+  color: white;
+  border-color: #436276;
+}
+.mapFlash,
+.peekFlash,
+.flashPanel header,
+.flashPanel header > * {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.mapFlash {
+  position: absolute;
+  top: 146px;
+  left: 17px;
+  z-index: 2;
+  font-size: 13px;
+  padding: 12px 16px;
+  background: var(--paper);
+  box-shadow: var(--lift);
+  border-radius: 22px;
+  font-weight: 650;
+}
+.mapFlash svg,
+.peekFlash svg,
+.flashPanel header svg {
+  color: #ee794a;
+}
+.liveLabel {
+  position: absolute;
+  top: -20px;
+  left: 50%;
+  transform: translateX(-50%) rotate(4deg);
+  background: #ffdc85;
+  color: #4a281b;
+  white-space: nowrap;
+  border-radius: 14px;
+  padding: 4px 9px;
+  font: 700 11px system-ui;
+  box-shadow: var(--lift);
+}
+.peekFlash {
+  font-size: 13px;
+  color: #aa4529;
+  min-height: 32px;
+}
+.flashPanel {
+  background: linear-gradient(130deg, #fff1d6, #fffcf6);
+  border-radius: 22px;
+  padding: 17px;
+  margin: 18px 0;
+  color: var(--ink-cocoa);
+  border: 1px solid #efdfc6;
+  overflow-wrap: anywhere;
+}
+.flashPanel header,
+.flashPanel article .line {
+  justify-content: space-between;
+  font-size: 14px;
+}
+.flashPanel header button {
+  font-weight: 650;
+  color: #994323;
+  min-height: 36px;
+}
+.flashPanel :is(article, form) {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+  border-top: 1px solid #eedbbd;
+  padding-top: 14px;
+}
+.flashPanel article button {
+  width: auto;
+  min-height: 40px;
+  padding: 8px 16px;
+  font-size: 14px;
+}
+.flashPanel .ended {
+  opacity: 0.65;
+}
+.flashPanel .meter {
+  height: 5px;
+  background: #e8e1cf;
+  border-radius: 5px;
+}
+.meter i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #399072;
+}
+.flashPanel label {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  font-size: 12px;
+}
+.flashPanel :is(input, select) {
+  border: 1px solid #efdfc6;
+  border-radius: 12px;
+  padding: 11px;
+  font-size: 16px;
+  background: white;
+  min-width: 0;
+  width: 100%;
+}
+.flashChoice {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 12px;
+  text-align: left;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border-warm);
+}
+.flashChoice img {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+}
+.flashChoice span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.flashChoice b {
+  font-size: 13px;
+  color: var(--leaf);
+}
+.islandSelect {
+  padding: 5px 12px 5px 6px;
+  gap: 7px;
+  color: var(--leaf);
+}
+.islandSelect span:not(.crest) {
+  padding: 0;
+  text-align: left;
+  max-width: min(28vw, 180px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-radius: 0;
+}
+.islandSelect small {
+  font-size: 10px;
+  line-height: 1.4;
+  font-weight: 500;
+}
+.crest,
+.islandSelect .crest {
+  background: #d1e7bb;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 50%;
+  color: #385e45;
+  flex-shrink: 0;
+}
+.crest.pets {
+  background: #ffe1a5;
+  color: #974121;
+}
+.crest.music {
+  background: #ebddff;
+  color: #66419a;
+}
+.crest.city {
+  background: #cce4ed;
+  color: #225979;
+}
+.crest.garden {
+  background: #ffd5d2;
+  color: #974746;
+}
+.arch {
+  display: grid;
+  gap: 13px;
+}
+.arch h2 {
+  margin: 0;
+}
+.arch > input {
+  border: 1px solid #e9dece;
+  border-radius: 15px;
+  padding: 14px;
+  width: 100%;
+  min-width: 0;
+  font-size: 16px;
+}
+.isleRow,
+.isleRow > button:first-child,
+.themeOptions,
+.editBar,
+.editBar button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.isleRow {
+  padding: 5px 0;
+}
+.isleRow > button:first-child {
+  text-align: left;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.isleRow > button > span:nth-child(2) {
+  flex: 1;
+}
+.themeOptions {
+  justify-content: space-between;
+  gap: 3px;
+}
+.themeOptions button {
+  flex: 1;
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  padding: 10px 0;
+  border-radius: 15px;
+  font-size: 12px;
+}
+.isleGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  max-height: 45dvh;
+  overflow: auto;
+  padding: 4px;
+}
+.isleGrid button {
+  position: relative;
+  overflow-wrap: anywhere;
+  padding: 4px;
+  font-size: 13px;
+  border-radius: 13px;
+}
+.isleGrid img {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 9px;
+  margin-bottom: 6px;
+}
+.isleGrid small {
+  justify-content: center;
+}
+.isleGrid svg {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  color: white;
+  background: var(--leaf);
+  border-radius: 100%;
+}
+.isleGrid button[aria-pressed='true'],
+.themeOptions button[aria-pressed='true'],
+.toolbox button[aria-pressed='true'] {
+  background: #eaf3de;
+  box-shadow: 0 0 0 2px var(--leaf);
+}
+.editBar {
+  position: absolute;
+  bottom: calc(var(--safe) + 12px);
+  left: 50%;
+  translate: -50% 0;
+  background: var(--paper);
+  border-radius: 28px;
+  box-shadow: var(--lift);
+  width: min(420px, 94%);
+  padding: 12px;
+  font-size: 14px;
+  justify-content: space-between;
+}
+.editBar button {
+  border-radius: 22px;
+  background: var(--bg-soft);
+  padding: 10px;
+}
+.editBar button:last-child {
+  background: var(--leaf);
+  color: white;
+}
+.editBar svg {
+  width: 17px;
+}
+.backWorld {
+  text-align: left;
+  font-size: 14px;
+  color: var(--leaf);
+}
+.modelInfo {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+.areaHint {
+  font-size: 16px;
+  width: 100%;
+  border-radius: 14px;
+  border: 1px solid #e2dace;
+  padding: 12px;
+  margin: 0 0 10px;
+}
+.toolbox .layoutTool,
+.toolbox button[aria-label='群岛全景'] {
+  width: 46px;
+  height: 53px;
+  gap: 2px;
+  padding: 7px 0;
+  border-radius: 18px;
+  color: var(--leaf);
+  font-size: 10px;
+  font-weight: 650;
+}
+.bridges,
+.bridges button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.bridges button {
+  font-size: 13px;
+  color: var(--leaf);
+  background: var(--paper);
+  padding: 6px 10px 6px 6px;
+  border-radius: 24px;
+  font-weight: 650;
+  box-shadow: var(--lift);
+  white-space: nowrap;
+}
+.bridges button > span:nth-child(2) {
+  max-width: 25vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-height: 650px) {
+  .toolbox {
+    bottom: 110px;
+    gap: 5px;
+  }
+  .toolbox .circle,
+  .toolbox > div button {
+    width: 38px;
+    height: 38px;
+  }
+  .toolbox button span {
+    display: none;
+  }
+}

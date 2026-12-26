@@ -1,5 +1,7 @@
 import type {
   ApiError,
+  EntityModelResponse,
+  LinkCollectionResponse,
   IdentifyRequest,
   IdentifyResult,
   ListMyCollectionsResponse,
@@ -70,9 +72,12 @@ async function request<T>(
     const result = await r.json().catch(() => null);
     if (!r.ok || !result) {
       const error: ApiError | undefined = result?.error ?? result;
-      throw new Error(
-        error?.message ||
-          (r.status === 404 ? '未找到这条记录，或服务还未接入。' : '暂时无法读取，请重试。'),
+      throw Object.assign(
+        new Error(
+          error?.message ||
+            (r.status === 404 ? '未找到这条记录，或服务还未接入。' : '暂时无法读取，请重试。'),
+        ),
+        { details: error?.details },
       );
     }
     return result;
@@ -83,12 +88,13 @@ async function request<T>(
     clearTimeout(timer);
   }
 }
+import type { World } from '@/contracts/world';
+import type { FlashCommand, FlashMeet } from '@/contracts/flash';
 const remote = {
   island: () => request<ListMyCollectionsResponse>('/me/collections'),
   identify: (body: IdentifyRequest) => request<IdentifyResult>('/ai/identify', 'POST', body),
   save: (body: SaveToIslandRequest) => request<SaveToIslandResponse>('/me/collections', 'POST', body),
-  create: (body: CreatePublicEntityRequest) =>
-    request<CreatePublicEntityResponse>('/entities', 'POST', body),
+  create: (body: CreatePublicEntityRequest) => request<CreatePublicEntityResponse>('/entities', 'POST', body),
   memory: (id: string) => request<GetMemoryResponse>('/me/memories/' + encodeURIComponent(id)),
   detail: (id: string) => request<EntityDetailResponse>('/entities/' + encodeURIComponent(id)),
   publish: (id: string, body: PublishContributionRequest) =>
@@ -129,6 +135,18 @@ export function newId() {
 }
 
 export const server = {
+  model: (id: string, start = false) =>
+    request<EntityModelResponse>('/entities/' + encodeURIComponent(id) + '/model', start ? 'POST' : 'GET'),
+  link: (id: string, entityId: string) =>
+    request<LinkCollectionResponse>('/me/collections/' + encodeURIComponent(id) + '/link', 'POST', {
+      entityId,
+      idempotencyKey: newId(),
+    }),
+  world: () => request<World>('/me/world'),
+  saveWorld: (layout: World) => request<World>('/me/world', 'PUT', layout),
+  flash: (entity?: string) =>
+    request<FlashMeet[]>('/flash-meets' + (entity ? '?entityId=' + encodeURIComponent(entity) : '')),
+  act: (cmd: FlashCommand) => request<FlashMeet>('/flash-meets', 'POST', cmd),
   share: (entityIds: string[]) => request<MapShareResponse>('/map/shares', 'POST', { entityIds }),
   unshare: () => request<void>('/map/shares/current', 'DELETE'),
   suggest: (body: AiSuggestRequest) => request<AiSuggestResponse>('/ai/suggest', 'POST', body),

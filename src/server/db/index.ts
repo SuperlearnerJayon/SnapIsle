@@ -1,3 +1,4 @@
+import { playSchema } from '@/server/play/schema';
 import Database from 'better-sqlite3';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -52,6 +53,7 @@ function openStore(): Store {
     db.exec(commentSchema);
     db.exec(actionSchema);
     db.exec(mapSchema);
+    db.exec(playSchema);
     migrateLedger(db);
   }).immediate();
   return { db, uploadDir };
@@ -60,5 +62,5 @@ function openStore(): Store {
 // 按需打开，Next 构建和导入类型时不初始化演示库。
 let store: Store | undefined;
 export function getStore(): Store {
-  return store ??= openStore();
+  return (store ??= openStore());
 }

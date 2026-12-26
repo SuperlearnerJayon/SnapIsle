@@ -1,12 +1,13 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Layers2, LocateFixed, Map as MapIcon, Users } from 'lucide-react';
+import { Layers2, LocateFixed, Map as MapIcon, Users, Sun, Moon, Zap } from 'lucide-react';
 import type { MapMarker, MapMode } from '@/contracts/types';
+import { useFlash, live, progress, FlashSheet } from '../actions/Flash';
 import { Overlap } from './Overlap';
 import { api, preview } from '@/client/api';
 import { useResource } from '@/client/useResource';
-import { Nav, Photo, Top, Loading } from '@/ui/common';
+import { Nav, Photo, Top, Loading, Sheet } from '@/ui/common';
 declare global {
   interface Window {
     L?: any;
@@ -36,6 +37,11 @@ export default function MapView() {
     [dialog, open] = useState(false),
     [share, update] = useState<{ ids: string[]; code: string }>(),
     [mapReady, ready] = useState(false);
+  const [listing, list] = useState(false);
+  const [night, dark] = useState(false),
+    [flash, show] = useState<MapMarker>();
+  const { rows, refresh } = useFlash();
+  const active = (id: string | null) => rows.find((m) => m.entityId === id && live(m));
   const target = useRef<HTMLDivElement>(null),
     mapRef = useRef<any>(null),
     markersRef = useRef<any[]>([]);
@@ -46,6 +52,7 @@ export default function MapView() {
   const { data, error, reload } = useResource(load);
   const focus = useRef<string | null>(null);
   useEffect(() => {
+    dark(localStorage.getItem('snap:night') === '1');
     focus.current = new URLSearchParams(location.search).get('entity');
     if (focus.current) setMode('PUBLIC');
   }, []);
@@ -73,10 +80,11 @@ export default function MapView() {
     script()
       .then((L) => {
         if (gone || !target.current) return;
-        const map = L.map(target.current, { zoomControl: false, scrollWheelZoom: true }).setView(
-          [30.54418, 114.36246],
-          15,
-        );
+        const map = L.map(target.current, {
+          zoomControl: false,
+          scrollWheelZoom: true,
+          zoomSnap: 0.25,
+        }).setView([30.54418, 114.36246], 15);
         L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
           maxZoom: 19,
           attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
@@ -121,15 +129,17 @@ export default function MapView() {
       });
       const marker = L.marker([pin.lat, pin.lng], { icon, keyboard: true, title: pin.title }).addTo(map);
       marker.on('click', () => choose(pin));
+      marker.snapId = pin.entityId;
+      marker.snapEl = el;
       markersRef.current.push(marker);
     }
     if (data.markers.length) {
       const group = L.featureGroup(markersRef.current);
-      map.fitBounds(group.getBounds().pad(0.34), {
-        maxZoom: 16,
+      map.fitBounds(group.getBounds().pad(0.13), {
+        maxZoom: 17.5,
         animate: false,
-        paddingTopLeft: [20, 113],
-        paddingBottomRight: [20, 165],
+        paddingTopLeft: [42, 190],
+        paddingBottomRight: [42, 155],
       });
       const wanted = focus.current;
       const pin = wanted && data.markers.find((p) => p.entityId === wanted);
@@ -140,6 +150,20 @@ export default function MapView() {
       }
     }
   }, [data, mapReady, mode]);
+  useEffect(() => {
+    for (const marker of markersRef.current) {
+      const el = marker.snapEl as HTMLElement;
+      const meet = rows.find((m) => m.entityId === marker.snapId && live(m));
+      el.querySelector('.liveLabel')?.remove();
+      el.classList.toggle('activeMeet', !!meet);
+      if (meet) {
+        const badge = document.createElement('span');
+        badge.className = 'liveLabel';
+        badge.textContent = '闪聚 · ' + progress(meet);
+        el.append(badge);
+      }
+    }
+  }, [rows, data, mapReady, mode]);
   function current(p: MapMode) {
     choose(undefined);
     focus.current = null;
@@ -162,9 +186,77 @@ export default function MapView() {
     );
   }
   return (
-    <main className="mapPage">
+    <main className={'mapPage' + (night ? ' afterDark' : '')}>
       <div className="mapCanvas" ref={target} />
-      <Top title="遇见地图" />
+      <Top title="遇见地图">
+        <button
+          className="circle"
+          aria-label={night ? '地图切换白天' : '地图切换夜晚'}
+          onClick={() => {
+            dark(!night);
+            localStorage.setItem('snap:night', night ? '0' : '1');
+          }}
+        >
+          {night ? <Sun /> : <Moon />}
+        </button>
+      </Top>
+      {!preview && !picked && (
+        <button
+          className="mapFlash"
+          onClick={() => {
+            if (mode !== 'PUBLIC') current('PUBLIC');
+            list(true);
+          }}
+        >
+          <Zap size={14} fill="currentColor" />
+          {rows.filter(live).length || ''} {mode === 'PUBLIC' && !rows.some(live) ? '发起闪聚' : '此刻闪聚'}
+        </button>
+      )}
+      {listing && (
+        <Sheet title="地图上的闪聚" close={() => list(false)}>
+          <section className="cardText">
+            <h2>此刻闪聚</h2>
+            <small>选一个地点参加，或约大家现在碰面。</small>
+            {error ? (
+              <Loading error={error} retry={reload} />
+            ) : data?.mode !== 'PUBLIC' ? (
+              <Loading />
+            ) : data.markers.length ? (
+              [...data.markers]
+                .sort((a, b) => Number(!!active(b.entityId)) - Number(!!active(a.entityId)))
+                .map((p) => {
+                  const m = active(p.entityId);
+                  return (
+                    <button
+                      className="flashChoice"
+                      key={p.markerId}
+                      onClick={() => {
+                        list(false);
+                        choose(p);
+                        const map = mapRef.current;
+                        if (map && !map.getBounds().pad(-0.12).contains([p.lat, p.lng]))
+                          map.panTo([p.lat, p.lng]);
+                        show(p);
+                      }}
+                    >
+                      <Photo src={p.photoMedia.thumbUrl} />
+                      <span>
+                        {p.title}
+                        <small>{m?.title || p.zoneLabel}</small>
+                      </span>
+                      <b>{m ? progress(m) : '发起'}</b>
+                    </button>
+                  );
+                })
+            ) : (
+              <p>还没有带照片的公共档案。</p>
+            )}
+          </section>
+        </Sheet>
+      )}
+      {flash?.entityId && (
+        <FlashSheet id={flash.entityId} name={flash.title} close={() => show(undefined)} changed={refresh} />
+      )}
       <div className="mapModes" role="tablist" aria-label="地图范围">
         {(
           [
@@ -228,7 +320,14 @@ export default function MapView() {
           <div>
             <small>{picked.zoneLabel}</small>
             <b>{picked.title}</b>
-            <small>{picked.isOverlapShared ? '你们都把它留在了地图上' : '一张照片，一次遇见'}</small>
+            {!preview && picked.entityId ? (
+              <button className="peekFlash" onClick={() => show(picked)}>
+                <Zap size={13} fill="currentColor" />
+                {active(picked.entityId) ? '闪聚 · ' + progress(active(picked.entityId)!) : '发起闪聚'}
+              </button>
+            ) : (
+              <small>{picked.isOverlapShared ? '你们都把它留在了地图上' : '一张照片，一次遇见'}</small>
+            )}
           </div>
           {picked.entityId ? (
             <Link href={'/e/' + encodeURIComponent(picked.entityId)}>打开档案 →</Link>

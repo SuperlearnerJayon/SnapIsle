@@ -2,6 +2,8 @@ import { buildModel, type IslandModel } from '@/shared/island-model';
 import type { PersonalEntity, IslandModelHint } from '@/contracts/types';
 export type Slot = {
   id: string;
+  entityId: string | null;
+  status?: PersonalEntity['modelStatus'];
   slot: number;
   photo: string;
   memory: string;
@@ -16,11 +18,13 @@ export function slotsFor(items: PersonalEntity[]): Slot[] {
   for (const p of [...items].sort((a, b) => a.placement.slotIndex - b.placement.slotIndex)) {
     const preset = presets.indexOf(p.modelHint);
     const slot = preset < 0 || used.has(preset) ? extra++ : preset;
-    if (slot > 10) continue; // More memories remain reachable via the collection.
+    if (slot > 23) continue; // More memories remain reachable via the collection.
     used.add(slot);
     slots.push({
       slot,
       kind: p.modelHint,
+      entityId: p.entityId,
+      status: p.modelStatus,
       id: p.personalEntityId,
       memory: p.primaryMemoryId,
       photo: p.coverMedia.thumbUrl,

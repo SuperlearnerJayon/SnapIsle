@@ -16,6 +16,7 @@ import { useState, useRef } from 'react';
 import type { MapMarker, GeoPoint, IdentifyResult, IslandModelHint } from '@/contracts/types';
 import { api, server, message, newId, preview } from '@/client/api';
 import { Photo, Top, Sheet } from '@/ui/common';
+import { compareLocal } from './local';
 import { bounds, cropForIdentification, original, type Crop } from './image';
 
 const kinds: Record<IslandModelHint, string> = {
@@ -51,6 +52,25 @@ export default function Capture({ enabled }: { enabled: boolean }) {
     [reject, deny] = useState(false),
     [ideas, give] = useState<string[]>([]),
     [custom, style] = useState(false);
+  const [area, areaHint] = useState(''),
+    [comparing, local] = useState(false);
+  async function matchLocal() {
+    if (busy || !photo.current) return;
+    work('在本机比对');
+    choose(null);
+    warn('');
+    show(undefined);
+    deny(false);
+    try {
+      const rows = (await (await api()).map('PUBLIC')).markers;
+      list(await compareLocal(photo.current, crop, rows));
+      local(true);
+    } catch (e) {
+      warn(message(e));
+    } finally {
+      work('');
+    }
+  }
   const reason =
     result?.status === 'NO_MATCH' && result.canCreatePublicEntity
       ? 'NO_MATCH'
@@ -61,6 +81,7 @@ export default function Capture({ enabled }: { enabled: boolean }) {
     try {
       const all = (await (await api()).map('PUBLIC')).markers;
       const focus = new URLSearchParams(location.search).get('entity');
+      local(false);
       list(all.sort((a, b) => Number(b.entityId === focus) - Number(a.entityId === focus)));
     } catch (e) {
       warn(message(e));
@@ -76,7 +97,9 @@ export default function Capture({ enabled }: { enabled: boolean }) {
     try {
       const url = await original(file);
       setSrc(url);
+      areaHint('');
       list(undefined);
+      local(false);
       style(false);
       give([]);
       if (new URLSearchParams(location.search).has('entity')) await browse();
@@ -106,6 +129,7 @@ export default function Capture({ enabled }: { enabled: boolean }) {
     warn('');
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
+        if (result && !selected) changeCrop(crop);
         locate({ lat: coords.latitude, lng: coords.longitude, source: 'GPS', zoneLabel: '拍摄地点' });
         wait(false);
       },
@@ -119,6 +143,9 @@ export default function Capture({ enabled }: { enabled: boolean }) {
   async function identify() {
     if (busy || !photo.current) return;
     work('正在辨认');
+    list(undefined);
+    local(false);
+    give([]);
     warn('');
     choose(null);
     show(undefined);
@@ -126,9 +153,13 @@ export default function Capture({ enabled }: { enabled: boolean }) {
     try {
       const res = await (
         await api()
-      ).identify({ cropImageDataUrl: cropForIdentification(photo.current, crop), location: loc });
+      ).identify({
+        areaHint: area.trim() || undefined,
+        cropImageDataUrl: cropForIdentification(photo.current, crop),
+        location: loc,
+      });
       show(res);
-      model(res.suggestedModelHint);
+      if (!custom) model(res.suggestedModelHint);
     } catch (e) {
       warn(message(e) + ' 你仍可以只带回我的岛。');
     } finally {
@@ -160,6 +191,23 @@ export default function Capture({ enabled }: { enabled: boolean }) {
             summary: result!.visualSummary || title.trim(),
           })
         : await client.save({ ...payload, entityId: selected, note: note.trim() });
+      // A repeat visit keeps the existing island. A failed layout update never repeats the photo upload.
+      const island = localStorage.getItem('snap:active');
+      if (
+        !preview &&
+        island &&
+        island !== 'home' &&
+        (!('reusedPersonalEntity' in res) || !res.reusedPersonalEntity)
+      ) {
+        try {
+          const w = await server.world(),
+            id = res.personalEntity.personalEntityId;
+          if (w.islands.some((t) => t.id === island) && !w.places.some((p) => p.id === id))
+            await server.saveWorld({ ...w, places: [...w.places, { id, island }] });
+        } catch {
+          sessionStorage.setItem('snap:arrived-home', '1');
+        }
+      }
       router.replace(
         '/?' +
           new URLSearchParams({ open: res.personalEntity.personalEntityId, memory: res.memory.memoryId }),
@@ -173,6 +221,8 @@ export default function Capture({ enabled }: { enabled: boolean }) {
   }
   function changeCrop(c: Crop) {
     select(c);
+    if (comparing) list(undefined);
+    give([]);
     choose(null);
     show(undefined);
     deny(false);
@@ -283,7 +333,7 @@ export default function Capture({ enabled }: { enabled: boolean }) {
                     resize({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })
                   }
                 />
-                {(preview || enabled) && (
+                {
                   <span
                     style={{
                       left: (x / size.w) * 100 + '%',
@@ -292,10 +342,10 @@ export default function Capture({ enabled }: { enabled: boolean }) {
                       height: (side / size.h) * 100 + '%',
                     }}
                   />
-                )}
+                }
               </button>
             </div>
-            {(preview || enabled) && (
+            {
               <label className="slider">
                 轻点选主体
                 <input
@@ -309,12 +359,30 @@ export default function Capture({ enabled }: { enabled: boolean }) {
                 />
                 裁片大小
               </label>
+            }
+            {enabled && !preview && (
+              <input
+                className="areaHint"
+                aria-label="片区提示"
+                maxLength={120}
+                placeholder="校名、街区或公园（可选，无需定位）"
+                value={area}
+                onChange={(e) => {
+                  areaHint(e.target.value);
+                  changeCrop(crop);
+                }}
+              />
             )}
             <div className="line">
-              {(preview || enabled) && (
+              {preview || enabled ? (
                 <button className="basic" onClick={identify} disabled={gps}>
                   <ScanLine size={18} />
-                  {preview ? '试识别样例' : '识别它'}
+                  {busy === '正在辨认' ? '正在辨认…' : preview ? '试识别样例' : '识别它'}
+                </button>
+              ) : (
+                <button className="basic" onClick={matchLocal}>
+                  <ScanLine size={16} />
+                  {busy === '在本机比对' ? '比对中…' : '本机找相似'}
                 </button>
               )}
               <button
@@ -322,9 +390,7 @@ export default function Capture({ enabled }: { enabled: boolean }) {
                 onClick={() => {
                   if (loc) {
                     locate(null);
-                    show(undefined);
-                    deny(false);
-                    choose(null);
+                    if (result && !selected) changeCrop(crop);
                   } else getLocation();
                 }}
                 disabled={gps}
@@ -337,8 +403,8 @@ export default function Capture({ enabled }: { enabled: boolean }) {
               {preview
                 ? '样例识别固定返回两只相似的猫，不会上传照片。'
                 : !enabled
-                  ? '暂未配置云端识别，可从公共档案手选，或直接带回。'
-                  : '识别只发送框内压缩图和所选位置到云端。也可以跳过，直接私存原片。'}
+                  ? '云端识别暂未配置。本机只比对前 32 张公开缩略图的画面相似度，照片不上传。'
+                  : '只提交框内裁片及所填地点用于 AI 比对。结果由你确认，也可跳过私存。'}
             </small>
             {result && (
               <div className="results">
@@ -363,7 +429,15 @@ export default function Capture({ enabled }: { enabled: boolean }) {
                     >
                       <Photo src={c.coverMedia.thumbUrl} />
                       <span>
-                        <strong>{c.zoneLabel}</strong>
+                        <strong>
+                          {c.zoneLabel}
+                          {c.distanceMeters != null
+                            ? ' · ' +
+                              (c.distanceMeters >= 1000
+                                ? (c.distanceMeters / 1000).toFixed(1) + ' km'
+                                : Math.round(c.distanceMeters) + ' m')
+                            : ''}
+                        </strong>
                         <small>{c.reason}</small>
                       </span>
                       {selected === c.entityId && <Check size={18} />}
@@ -399,13 +473,21 @@ export default function Capture({ enabled }: { enabled: boolean }) {
                   <>
                     <button
                       className="basic"
-                      onClick={() => (manual ? (list(undefined), choose(null)) : browse())}
+                      onClick={() => (manual && !comparing ? (list(undefined), choose(null)) : browse())}
                     >
-                      {manual ? '收起公共档案' : '从公共档案手选'}
+                      {manual && !comparing ? '收起公共档案' : '从公共档案手选'}
                     </button>
                     {manual && (
                       <div className="results picker">
-                        {!manual.length && <small>暂无可关联的公开照片</small>}
+                        {comparing ? (
+                          <small>
+                            {manual.length
+                              ? '本机找到画面相似的照片，请确认是否为同一实体。'
+                              : '没找到相似画面，可以从公共档案手选。'}
+                          </small>
+                        ) : (
+                          !manual.length && <small>暂无可关联的公开照片</small>
+                        )}
                         {manual.map((m) => (
                           <button
                             key={m.markerId}
@@ -429,6 +511,7 @@ export default function Capture({ enabled }: { enabled: boolean }) {
                       <button
                         className="textBtn"
                         onClick={() => {
+                          if (result && !selected) changeCrop(crop);
                           locate({
                             lat: 30.5371,
                             lng: 114.3652,

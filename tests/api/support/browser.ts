@@ -7,8 +7,8 @@ export class Browser {
 
   constructor(private readonly origin: () => string) {}
 
-  private async send(path: string, method: string, body?: unknown) {
-    const headers = new Headers();
+  async send(path: string, method: string, body?: unknown, extraHeaders?: Record<string, string>) {
+    const headers = new Headers(extraHeaders);
     if (this.cookie) headers.set('Cookie', this.cookie);
     if (body !== undefined) headers.set('Content-Type', 'application/json');
     const url = new URL(path, this.origin());

@@ -16,3 +16,9 @@
 - 撤回封面时重选有效公开图。最后一张撤回后 `publicPhotoCount: 0`、`entity.coverMedia: null`，详情和名称历史保留，跳过公开照片对照。无图档案不进入依赖照片的识图候选、访客和公共地图，不借用私人原片。
 
 示例：[甲私存、乙公开和撤回](../../src/contracts/examples/shared-entity.ts)。
+
+## 文字评论
+
+建立会话后向 `POST /api/entities/[entityId]/comments` 提交 `{"body":"今天又在纸箱里睡着了。"}`，读取 `CreateCommentResponse.comment`。作者身份由服务端填写，正文去掉两端空白后不能为空。缺会话返回 401，空白正文返回 400，实体不存在返回 404。
+
+刷新 `GET /api/entities/[entityId]`，按 `comments` 读取公开评论。只想给发起人看照片或留言时，用[心愿回信](../actions/backend.md)。

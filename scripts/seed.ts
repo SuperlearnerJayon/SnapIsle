@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { IslandModelHint } from '../src/contracts/types';
+import { createAction } from '../src/server/actions';
 import { createEntity } from '../src/server/archive';
+import { createComment } from '../src/server/archive/comments';
 import { getStore } from '../src/server/db';
 import { vote } from '../src/server/naming';
 
@@ -37,6 +39,12 @@ export async function seed() {
     }, id);
     if (id === 'E17') vote(store, author, id, { newName: '烤肠税征收员', nameSource: 'INDEPENDENT' });
   }
+  createComment(store, author, 'E17', { body: '它今天又把纸箱当枕头了' }, 'demo-comment-E17');
+  createAction(store, author, {
+    entityId: 'E17', kind: 'WISH', title: '【示例心愿】南门的纸箱还干吗？',
+    description: '路过南门时，帮我看看门卫的纸箱有没有被雨淋湿吧。',
+    coinAmount: 0, idempotencyKey: 'demo-wish-E17',
+  });
   console.log('演示档案已就绪：E17 南门橘白猫、E18 图书馆橘白猫、E19 老银杏、E20 花窗咖啡馆、E21 草坪小队长。');
 }
 

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { closeSync, openSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import NodeModule from 'node:module';
 import type { MediaUrls } from '@/contracts/types';
@@ -42,18 +42,78 @@ export async function publicCopy(photo: PreparedImage): Promise<PreparedImage> {
   return { ...photo, original: await image.rotate().toBuffer() };
 }
 
+/** 回图总是重新编码，移除图片处理器未报告的元数据，例如 JPEG 注释。 */
+export async function prepareReplyImage(dataUrl: string): Promise<PreparedImage> {
+  const photo = await prepareImage(dataUrl);
+  const original = await getSharp(1)(photo.original).rotate().toBuffer();
+  return { ...photo, original };
+}
+
 export function mediaUrls(mediaId: string): MediaUrls {
   const url = `/api/media/${mediaId}`;
   return { mediaId, originalUrl: `${url}?variant=original`, thumbUrl: `${url}?variant=thumb` };
 }
 
-export function saveMedia(store: Store, photo: PreparedImage): MediaUrls {
+function writeMediaFile(path: string, bytes: Buffer, createdPaths: string[]) {
+  const fd = openSync(path, 'wx', 0o600);
+  createdPaths.push(path);
+  try {
+    writeFileSync(fd, bytes);
+  } finally {
+    closeSync(fd);
+  }
+}
+
+function persistMedia(store: Store, photo: PreparedImage, createdPaths: string[]): string {
   const mediaId = randomUUID();
-  const options = { flag: 'wx', mode: 0o600 };
-  writeFileSync(join(store.uploadDir, `${mediaId}.original`), photo.original, options);
-  writeFileSync(join(store.uploadDir, `${mediaId}.thumb.webp`), photo.thumbnail, options);
+  writeMediaFile(join(store.uploadDir, `${mediaId}.original`), photo.original, createdPaths);
+  writeMediaFile(join(store.uploadDir, `${mediaId}.thumb.webp`), photo.thumbnail, createdPaths);
   store.db.prepare('INSERT INTO media(mediaId, mime) VALUES (?, ?)').run(mediaId, photo.mime);
-  return mediaUrls(mediaId);
+  return mediaId;
+}
+
+function withMediaFileRollback<T>(write: (createdPaths: string[]) => T): T {
+  const createdPaths: string[] = [];
+  try {
+    return write(createdPaths);
+  } catch (error) {
+    const cleanupErrors: unknown[] = [];
+    for (const path of createdPaths) {
+      try {
+        unlinkSync(path);
+      } catch (cleanupError) {
+        cleanupErrors.push(cleanupError);
+      }
+    }
+    if (cleanupErrors.length) {
+      throw new AggregateError([error, ...cleanupErrors], '保存照片失败，且未能清理所有照片文件');
+    }
+    throw error;
+  }
+}
+
+export function saveMedia(store: Store, photo: PreparedImage): MediaUrls {
+  return withMediaFileRollback(paths => mediaUrls(persistMedia(store, photo, paths)));
+}
+
+/** 持有完整的同步写事务。调用方完成幂等和状态检查后，再在回调内保存照片。 */
+export function withSavedMedia<T>(
+  store: Store, photo: PreparedImage | undefined, write: (save: () => string | null) => T,
+): T {
+  if (store.db.inTransaction) throw new Error('withSavedMedia 需要独立事务');
+  return withMediaFileRollback(paths => store.db.transaction(() => {
+    let active = true;
+    let mediaId: string | null = null;
+    try {
+      return write(() => {
+        if (!active) throw new Error('只能在事务回调内保存照片');
+        if (!photo) return null;
+        return mediaId ??= persistMedia(store, photo, paths);
+      });
+    } finally {
+      active = false;
+    }
+  }).immediate());
 }
 
 export function readThumbnail(store: Store, mediaId: string): Buffer {
@@ -61,11 +121,15 @@ export function readThumbnail(store: Store, mediaId: string): Buffer {
 }
 
 export function readMedia(store: Store, userId: string, mediaId: string, variant: 'original' | 'thumb') {
-  const row = store.db.prepare<[string, string], { mime: string }>(`
-    SELECT mime FROM media m WHERE m.mediaId = ? AND (
-      EXISTS (SELECT 1 FROM memories WHERE mediaId = m.mediaId AND ownerUserId = ?)
+  const row = store.db.prepare<{ mediaId: string; userId: string }, { mime: string }>(`
+    SELECT mime FROM media m WHERE m.mediaId = @mediaId AND (
+      EXISTS (SELECT 1 FROM memories WHERE mediaId = m.mediaId AND ownerUserId = @userId)
       OR EXISTS (SELECT 1 FROM contributions WHERE mediaId = m.mediaId AND status = 'ACTIVE')
-    )`).get(mediaId, userId);
+      OR EXISTS (
+        SELECT 1 FROM action_replies r JOIN entity_actions a ON a.actionId = r.actionId
+        WHERE r.mediaId = m.mediaId AND (r.responderUserId = @userId OR a.creatorUserId = @userId)
+      )
+    )`).get({ mediaId, userId });
   if (!row) throw new DomainError('NOT_FOUND', '找不到这张照片');
   if (variant === 'thumb') return { mime: 'image/webp', bytes: readThumbnail(store, mediaId) };
   return { mime: row.mime, bytes: readFileSync(join(store.uploadDir, `${mediaId}.original`)) };

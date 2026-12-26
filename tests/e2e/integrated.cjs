@@ -96,6 +96,7 @@ const screenshot = async (p, id) => {
     await a.goto('/');
     await a.locator('.hint').waitFor();
     await a.locator('.hint').click();
+    await button(a, '查看原片').click();
     await a.getByText('看看它的后来').click();
     await a.getByText('新窝还在').waitFor();
     assert.equal(await a.getByText('私人备注小橘').count(), 0);

@@ -1,0 +1,25 @@
+:root {
+  --bg-paper: #fbf9f5;
+  --bg-card: #ffffff;
+  --bg-soft: #f3ede2;
+  --accent-terracotta: #d67a5d;
+  --accent-sage: #64876a;
+  --ink-cocoa: #342b24;
+  --ink-muted: #7a6d62;
+  --border-warm: #e6ddd0;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-paper);
+  color: var(--ink-cocoa);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}

@@ -4,6 +4,7 @@ export const archiveSchema = `
   CREATE TABLE IF NOT EXISTS entities (
     entityId TEXT PRIMARY KEY, currentName TEXT NOT NULL, summary TEXT NOT NULL,
     modelHint TEXT NOT NULL, lat REAL NOT NULL, lng REAL NOT NULL, zoneLabel TEXT NOT NULL,
+    qqGroupNumber TEXT,
     createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL,
     creatorUserId TEXT NOT NULL REFERENCES users(userId), creationKey TEXT NOT NULL,
     UNIQUE (creatorUserId, creationKey)

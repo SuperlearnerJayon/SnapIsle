@@ -22,7 +22,7 @@ function getEntity({ db }: Store, entityId: string): Entity {
     SELECT ec.*, e.createdAt, e.updatedAt, e.qqGroupNumber,
       COALESCE((SELECT status FROM entityModels WHERE entityId = e.entityId), 'IDLE') AS modelStatus,
       (SELECT count(*) FROM contributions WHERE entityId = e.entityId AND status = 'ACTIVE') AS publicPhotoCount,
-      (SELECT count(*) FROM personalEntities WHERE entityId = e.entityId) AS keeperCount
+      (SELECT count(*) FROM personalEntities WHERE entityId = e.entityId AND collected = 1) AS keeperCount
     FROM entityCovers ec JOIN entities e ON e.entityId = ec.entityId WHERE ec.entityId = ?`).get(entityId);
   if (!row) throw new DomainError('NOT_FOUND', '找不到这个公共档案');
   const { mediaId, lat, lng, zoneLabel, ...fields } = row;
@@ -94,7 +94,7 @@ export async function createEntity(
     db.prepare('INSERT INTO entitySearch(entityId, keywords) VALUES (?, ?)').run(entityId, searchKeywords(input));
     initializeName(store, entityId, name, now);
     const { personalEntity, memory } = savePrepared(store, userId, {
-      ...input, entityId, idempotencyKey: `create:${entityId}`,
+      ...input, entityId, intent: 'BRING_HOME', idempotencyKey: `create:${entityId}`,
     }, photo, now);
     const contribution = contribute(store, memory, copy, '', now);
     return {

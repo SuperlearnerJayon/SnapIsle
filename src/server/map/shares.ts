@@ -13,7 +13,7 @@ export function createMapShare(
     const unowned = db.prepare(`
       SELECT 1 FROM json_each(?) selected
       WHERE NOT EXISTS (
-        SELECT 1 FROM personalEntities p WHERE p.ownerUserId = ? AND p.entityId = selected.value
+        SELECT 1 FROM personalEntities p WHERE p.ownerUserId = ? AND p.entityId = selected.value AND p.collected = 1
       ) LIMIT 1
     `).get(entityIds, userId);
     if (unowned) throw new DomainError('VALIDATION_ERROR', 'entityIds 只能包含本人已收藏的公共实体');

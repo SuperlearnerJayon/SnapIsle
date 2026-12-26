@@ -18,7 +18,7 @@ export function requestModel(store: Store, userId: string, entityId: string): En
   return db.transaction(() => {
     const current = getModel(store, entityId);
     const allowed = db.prepare(`SELECT 1 FROM entities WHERE entityId = ? AND creatorUserId = ?
-      UNION ALL SELECT 1 FROM personalEntities WHERE entityId = ? AND ownerUserId = ?`)
+      UNION ALL SELECT 1 FROM personalEntities WHERE entityId = ? AND ownerUserId = ? AND collected = 1`)
       .get(entityId, userId, entityId, userId);
     if (!allowed) throw new DomainError('FORBIDDEN', '仅建档人或收藏者可以申请生成模型');
     if (current.status !== 'IDLE' && current.status !== 'FAILED') return current;

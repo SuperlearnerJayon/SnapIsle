@@ -6,7 +6,11 @@ import type {
 import { imageDataUrl } from '@/server/media';
 
 const text = z.string().trim().min(1);
-export const collectionPatch: z.ZodType<UpdateCollectionRequest> = z.object({ privateName: text }).strict();
+export const collectionPatch: z.ZodType<UpdateCollectionRequest> = z.object({
+  privateName: text.optional(), collected: z.boolean().optional(), onIsland: z.boolean().optional(),
+}).strict()
+  .refine(input => Object.keys(input).length > 0, '至少提供一个修改字段')
+  .refine(input => !(input.collected === false && input.onIsland === true), { path: ['onIsland'] });
 export const collectionLink: z.ZodType<LinkCollectionRequest> = z.object({
   entityId: text, idempotencyKey: text,
 }).strict();
@@ -29,10 +33,13 @@ const photo = {
 };
 
 export const saveRequest: z.ZodType<SaveToIslandRequest> = z.object({
-  ...photo, entityId: text.nullable(), note: z.string().optional(), location: point.nullish(),
+  ...photo, entityId: text.nullable(), intent: z.enum(['RECORD', 'BRING_HOME']),
+  note: z.string().optional(), location: point.nullish(),
 });
 export const identifyRequest: z.ZodType<IdentifyRequest> = z.object({
   cropImageDataUrl: image, location: point.nullish(), areaHint: text.max(120).optional(),
+}).refine(input => Boolean(input.areaHint || (input.location && input.location.source !== 'NONE')), {
+  path: ['location'], message: '请提供有效位置或片区',
 });
 export const createRequest: z.ZodType<CreatePublicEntityRequest> = z.object({
   ...photo, initialPublicName: text, summary: text,
@@ -43,5 +50,5 @@ export const publishRequest: z.ZodType<PublishContributionRequest> = z.object({
   memoryId: text, caption: z.string().optional(),
 });
 export const voteRequest: z.ZodType<VoteEntityNameRequest> = z.object({
-  nameId: text.nullish(), newName: text.nullish(), nameSource: z.enum(['INDEPENDENT', 'ASSISTED']).optional(),
-}).strict().refine(v => !(v.nameId && v.newName) && (!v.nameSource || v.newName), { path: ['newName'] });
+  nameId: text.nullish(), newName: text.nullish(),
+}).strict().refine(v => !(v.nameId && v.newName), { path: ['newName'] });

@@ -9,7 +9,7 @@ import { namingSchema } from '@/server/naming';
 import { archiveSchema, contributionSchema } from '@/server/archive/schema';
 import { actionSchema } from '@/server/actions/schema';
 import { commentSchema } from '@/server/archive/comments';
-import { migrateLedger } from '@/server/ledger';
+import { ledgerSchema } from '@/server/ledger';
 import { mapSchema } from '@/server/map/schema';
 
 export interface Store {
@@ -43,9 +43,6 @@ function openStore(): Store {
     `);
     db.exec(archiveSchema);
     db.exec(islandSchema);
-    if (!db.prepare("SELECT 1 FROM pragma_table_info('entities') WHERE name = 'qqGroupNumber'").get()) {
-      db.exec('ALTER TABLE entities ADD COLUMN qqGroupNumber TEXT');
-    }
     db.exec(stickerSchema);
     db.exec(contributionSchema);
     db.exec(entityModelSchema);
@@ -54,7 +51,7 @@ function openStore(): Store {
     db.exec(actionSchema);
     db.exec(mapSchema);
     db.exec(playSchema);
-    migrateLedger(db);
+    db.exec(ledgerSchema);
   }).immediate();
   return { db, uploadDir };
 }

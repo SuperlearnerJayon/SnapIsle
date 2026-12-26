@@ -3,40 +3,22 @@ import type { CoinLedgerEntry } from '@/contracts/types';
 import type { Store } from '@/server/db';
 import { DomainError } from '@/server/errors';
 
-const ledgerColumns = `
-  entryId TEXT PRIMARY KEY,
-  userId TEXT NOT NULL REFERENCES users(userId),
-  businessRefId TEXT NOT NULL,
-  idempotencyKey TEXT NOT NULL,
-  reason TEXT NOT NULL,
-  deltaAvailable INTEGER NOT NULL,
-  deltaFrozen INTEGER NOT NULL,
-  platformFee INTEGER NOT NULL DEFAULT 0,
-  balanceAvailableAfter INTEGER NOT NULL,
-  balanceFrozenAfter INTEGER NOT NULL,
-  createdAt TEXT NOT NULL,
-  UNIQUE(businessRefId, reason, userId)
+export const ledgerSchema = `
+  CREATE TABLE IF NOT EXISTS coinLedger (
+    entryId TEXT PRIMARY KEY,
+    userId TEXT NOT NULL REFERENCES users(userId),
+    businessRefId TEXT NOT NULL,
+    idempotencyKey TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    deltaAvailable INTEGER NOT NULL,
+    deltaFrozen INTEGER NOT NULL,
+    platformFee INTEGER NOT NULL DEFAULT 0,
+    balanceAvailableAfter INTEGER NOT NULL,
+    balanceFrozenAfter INTEGER NOT NULL,
+    createdAt TEXT NOT NULL,
+    UNIQUE(businessRefId, reason, userId)
+  );
 `;
-
-/** 与其余建表一起迁移，任何失败都会保留原表与余额。 */
-export function migrateLedger(db: Store['db']): void {
-  const columns = db.prepare<[], { name: string }>('PRAGMA table_info(coinLedger)').all();
-  if (columns.length === 0) {
-    db.exec(`CREATE TABLE coinLedger (${ledgerColumns})`);
-  } else if (!columns.some(column => column.name === 'entryId')) {
-    // 第一轮仅有注册送币，从原分录还原历史快照，不改 users 的当前余额。
-    db.exec(`
-      CREATE TABLE coinLedger_next (${ledgerColumns});
-      INSERT INTO coinLedger_next (entryId, userId, businessRefId, idempotencyKey, reason,
-        deltaAvailable, deltaFrozen, balanceAvailableAfter, balanceFrozenAfter, createdAt)
-      SELECT 'legacy:' || idempotencyKey, userId, userId, idempotencyKey, reason, deltaAvailable, 0,
-        sum(deltaAvailable) OVER (PARTITION BY userId ORDER BY createdAt, rowid), 0, createdAt
-      FROM coinLedger;
-      DROP TABLE coinLedger;
-      ALTER TABLE coinLedger_next RENAME TO coinLedger;
-    `);
-  }
-}
 
 type Movement = Omit<CoinLedgerEntry, 'entryId' | 'platformFee' | 'balanceAvailableAfter' | 'balanceFrozenAfter'>;
 

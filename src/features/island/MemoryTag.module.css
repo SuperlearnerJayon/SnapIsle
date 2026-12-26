@@ -35,7 +35,7 @@
 
 .tag {
   --serif: 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
-  --turn: 320ms cubic-bezier(.28, .7, .28, 1.045);
+  --turn: 265ms cubic-bezier(.2,.64,.32,1);
   --radius: 16px;
   width: min(246px, 100vw - 28px);
   height: min(290px, 100dvh - 28px);
@@ -48,7 +48,7 @@
   -webkit-user-select: none;
   -webkit-touch-callout: none;
   cursor: grab;
-  perspective: 920px;
+  perspective: 1600px;
 }
 
 .layer[inert] .tag { pointer-events: none; }
@@ -61,25 +61,17 @@
 }
 
 .lift { transform: rotateZ(-1.5deg) rotateX(4deg) rotateY(-4deg); }
-.card { transform: rotateX(var(--pitch,0deg)) rotateY(var(--drag,0deg)) rotateZ(var(--roll,0deg)); transition: transform var(--turn); }
+.card { transform: rotateY(var(--drag,0deg)); transition: transform var(--turn); }
 .actions .primary {width:100%}
 
-/* Scale from the projection, leaving the card free to turn during its arrival. */
 @media (prefers-reduced-motion: no-preference) {
-  .layer:not([inert]) { animation: rise 320ms cubic-bezier(.18, .78, .26, 1.1); }
-  .layer:not([inert]) .lift { animation: settle 320ms ease-out; }
+  .layer:not([inert]) .lift { animation: settle 240ms ease-out; }
 }
-
-@keyframes rise {
-  from { opacity: 0; transform: scale(.58); }
-  65% { opacity: 1; transform: scale(1.025); }
-  to { opacity: 1; transform: scale(1); }
-}
-
 @keyframes settle {
-  from { transform: rotateZ(5deg) rotateX(-18deg) rotateY(24deg); }
+  from { opacity: 0; transform: translateY(8px) rotateZ(-1deg); }
 }
-
+/* Different transform lists use shortest-path rotation interpolation on release. */
+.tag[data-dragging] .card {transform:translateZ(0) rotateX(var(--pitch,0deg)) rotateY(var(--drag,0deg));}
 .tag[data-dragging] { cursor: grabbing; }
 .tag[data-dragging] .card,
 .tag[data-dragging] .front::before,

@@ -160,7 +160,6 @@ html[data-sky='night'] .coastscape:after {
 .entryTitle,
 .entryPlace,
 .alsoCalled,
-.entryLinks,
 .addAlias,
 .commentTrail,
 .entryPlace > *,
@@ -268,19 +267,6 @@ html[data-sky='night'] .coastscape:after {
 .page.entityPage {
   padding-bottom: calc(120px + var(--safe));
 }
-.entryLinks {
-  margin: 20px auto;
-}
-.entryLinks .basic {
-  background: var(--paper);
-  box-shadow: var(--lift);
-}
-.archiveTools {
-  padding: 16px;
-  background: var(--paper);
-  border-radius: 22px;
-}
-
 @media (max-width: 600px) {
   .almanac .film {
     width: min(84%, 43svh);

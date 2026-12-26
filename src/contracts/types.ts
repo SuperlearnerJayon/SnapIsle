@@ -149,6 +149,7 @@ export interface IslandPlacement {
 }
 
 export interface IslandHint {
+  contributionId?: string;
   kind: 'NEW_PUBLIC_PHOTO' | 'NAME_CHANGED' | 'WISH_REPLY' | 'ACTION_UPDATE';
   label: string;
   createdAt: string;

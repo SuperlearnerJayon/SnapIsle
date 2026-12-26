@@ -50,6 +50,7 @@ type CardRow = Omit<PersonalEntity, 'coverMedia' | 'placement' | 'pendingHints' 
   slotIndex: number;
   newPhotoRowId: number | null;
   newPhotoAt: string | null;
+  newPhotoId: string | null;
 };
 
 // 按发布顺序标记已读，排除收藏前的种子照，同时能区分同一毫秒发布的照片。
@@ -57,7 +58,7 @@ const cards = `
   SELECT p.personalEntityId, p.ownerUserId, p.entityId, p.privateName, p.primaryMemoryId,
          COALESCE((SELECT status FROM entityModels WHERE entityId = p.entityId), 'IDLE') AS modelStatus,
          p.modelHint, p.collected, p.onIsland, p.slotIndex, p.createdAt, p.updatedAt, m.mediaId AS coverMediaId,
-         e.currentName AS publicCurrentName, c.rowid AS newPhotoRowId, c.createdAt AS newPhotoAt
+         e.currentName AS publicCurrentName, c.rowid AS newPhotoRowId, c.createdAt AS newPhotoAt, c.contributionId AS newPhotoId
   FROM personalEntities p
   JOIN memories m ON m.memoryId = p.primaryMemoryId AND m.ownerUserId = p.ownerUserId
   LEFT JOIN entities e ON e.entityId = p.entityId
@@ -76,7 +77,7 @@ function placement(slotIndex: number): IslandPlacement {
 }
 
 function toCard(row: CardRow): PersonalEntity {
-  const { collected, onIsland, coverMediaId, slotIndex, newPhotoRowId, newPhotoAt, ...card } = row;
+  const { collected, onIsland, coverMediaId, slotIndex, newPhotoRowId, newPhotoAt, newPhotoId, ...card } = row;
   return {
     ...card,
     collected: collected === 1,
@@ -84,7 +85,7 @@ function toCard(row: CardRow): PersonalEntity {
     coverMedia: mediaUrls(coverMediaId),
     placement: placement(slotIndex),
     pendingHints: newPhotoRowId === null || newPhotoAt === null ? [] : [
-      { kind: 'NEW_PUBLIC_PHOTO', label: '有人分享了它的新照片', createdAt: newPhotoAt },
+      { kind: 'NEW_PUBLIC_PHOTO', label: '有人分享了它的新照片', createdAt: newPhotoAt, contributionId: newPhotoId ?? undefined },
     ],
   };
 }

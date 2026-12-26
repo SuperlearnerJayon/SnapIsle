@@ -12,10 +12,10 @@ import styles from './MemoryTag.module.css';
 type Point = { x: number; y: number };
 type Props = {
   item: PersonalEntity;
+  contribution?: string;
   /** Scene projection in client CSS pixels; null for the photo directory. */
   anchor: () => Point | null;
   close: () => void;
-  open: () => void;
   zoom: (factor: number) => void;
 };
 
@@ -145,7 +145,7 @@ export default function MemoryTag(props: Props) {
   return <Tag key={props.item.primaryMemoryId} {...props} />;
 }
 
-function Tag({ item, anchor, close, open, zoom }: Props) {
+function Tag({ item, anchor, close, zoom, contribution }: Props) {
   const { primaryMemoryId, personalEntityId, ownerUserId } = item;
   const { data, error, reload } = useResource(
     useCallback(async () => {
@@ -166,7 +166,7 @@ function Tag({ item, anchor, close, open, zoom }: Props) {
   const { layer, tag, thread } = useProjection(anchor);
   const [back, face] = useState(false);
   const angles = useRef({ x: 0, y: 0 });
-  const drag = useRef<(Point & { id: number; time: number; vx: number; vy: number }) | null>(null);
+  const drag = useRef<(Point & { id: number }) | null>(null);
   const scale = useRef(zoom);
   scale.current = zoom;
   const draw = useCallback(() => {
@@ -185,15 +185,11 @@ function Tag({ item, anchor, close, open, zoom }: Props) {
     if (!el) return;
     delete el.dataset.dragging;
     if (!d) return;
-    // Carry the last flick into the nearest readable face without limiting full turns.
+    // Settle on the face that was actually visible at release. No flick prediction.
     const a = angles.current;
-    const coast = matchMedia('(prefers-reduced-motion: reduce)').matches
-      ? 0
-      : Math.max(0, 44 - (performance.now() - d.time));
-    const pitch = Math.round((a.x + d.vx * coast) / 180);
-    a.x = pitch * 180;
-    a.y = Math.round((a.y + d.vy * coast) / 180) * 180;
-    el.style.setProperty('--roll', (pitch % 2) * 180 + 'deg');
+    const back = Math.cos((a.x * Math.PI) / 180) * Math.cos((a.y * Math.PI) / 180) < 0;
+    a.x = 0;
+    a.y = back ? 180 : 0;
     draw();
   }, [draw, tag]);
 
@@ -210,6 +206,13 @@ function Tag({ item, anchor, close, open, zoom }: Props) {
   }, [layer, tag]);
 
   useEffect(() => {
+    const el = tag.current!;
+    function wheel(event: WheelEvent) {
+      // React's passive wheel listener also lets a trackpad pinch zoom the page.
+      event.preventDefault();
+      scale.current(Math.exp(-event.deltaY * 0.0017));
+    }
+    el.addEventListener('wheel', wheel, { passive: false });
     const points = new Map<number, Point>();
     let gap = 0;
     function distance() {
@@ -252,40 +255,35 @@ function Tag({ item, anchor, close, open, zoom }: Props) {
     window.addEventListener('keydown', escape, true);
     document.addEventListener('visibilitychange', clear);
     return () => {
+      el.removeEventListener('wheel', wheel);
       events.forEach((type) => window.removeEventListener(type, touch, true));
       window.removeEventListener('blur', clear);
       window.removeEventListener('keydown', escape, true);
       document.removeEventListener('visibilitychange', clear);
     };
-  }, [close, reset]);
+  }, [close, reset, tag]);
 
   function down(e: PointerEvent<HTMLDivElement>) {
     if (e.button || !e.isPrimary || (e.target as Element).closest('button, a')) return;
     e.preventDefault();
     e.currentTarget.focus({ preventScroll: true });
     e.currentTarget.setPointerCapture(e.pointerId);
-    drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, time: performance.now(), vx: 0, vy: 0 };
+    drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
   }
   function move(e: PointerEvent<HTMLDivElement>) {
     const d = drag.current;
     if (!d || d.id !== e.pointerId) return;
     const dx = e.clientX - d.x,
       dy = e.clientY - d.y;
-    if (!e.currentTarget.dataset.dragging && Math.hypot(dx, dy) < 3) return;
+    if (!e.currentTarget.dataset.dragging && Math.hypot(dx, dy) < 5) return;
     e.currentTarget.dataset.dragging = 'true';
-    const now = performance.now(),
-      dt = Math.max(10, now - d.time);
-    const ax = -dy * 0.97,
-      ay = dx * 1.15;
-    angles.current.x += ax;
-    angles.current.y += ay;
-    Object.assign(d, {
-      x: e.clientX,
-      y: e.clientY,
-      time: now,
-      vx: clamp(ax / dt, -2, 2),
-      vy: clamp(ay / dt, -2, 2),
-    });
+    // A little over half a card turns the face. Filter unintended diagonal tilt.
+    const gain = 168 / e.currentTarget.offsetWidth;
+    const distance = Math.hypot(dx, dy) || 1;
+    angles.current.x -= (dy * gain * 0.85 * Math.abs(dy)) / distance;
+    angles.current.y += (dx * gain * Math.abs(dx)) / distance;
+    d.x = e.clientX;
+    d.y = e.clientY;
     draw();
   }
   function end(e: PointerEvent<HTMLDivElement>) {
@@ -303,17 +301,19 @@ function Tag({ item, anchor, close, open, zoom }: Props) {
   );
   const action = (
     <div className={styles.actions}>
-      {current.entityId ? (
-        <Link className={styles.primary} href={'/e/' + encodeURIComponent(current.entityId) + '?from=island'}>
-          查看档案
-          <ArrowUpRight size={16} />
-        </Link>
-      ) : (
-        <button className={styles.primary} onClick={open}>
-          查看档案
-          <ArrowUpRight size={16} />
-        </button>
-      )}
+      <Link
+        className={styles.primary}
+        href={
+          current.entityId
+            ? '/e/' +
+              encodeURIComponent(current.entityId) +
+              '?from=island' +
+              (contribution ? '&contribution=' + encodeURIComponent(contribution) : '')
+            : '/archive?' + new URLSearchParams({ personal: personalEntityId, from: 'island' })
+        }
+      >
+        查看档案 <ArrowUpRight size={16} />
+      </Link>
     </div>
   );
   const note = memory ? memory.note.trim() || '那天，只留下一张照片。' : error ? '暂时读不到这页手记' : '';
@@ -336,7 +336,6 @@ function Tag({ item, anchor, close, open, zoom }: Props) {
         onBlur={(e) => {
           if (!e.currentTarget.contains(e.relatedTarget)) reset();
         }}
-        onWheel={(e) => zoom(Math.exp(-e.deltaY * 0.0017))}
         onContextMenu={(e) => {
           e.preventDefault();
           e.stopPropagation();
@@ -348,7 +347,7 @@ function Tag({ item, anchor, close, open, zoom }: Props) {
           e.stopPropagation();
           if (!e.repeat && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
             e.preventDefault();
-            angles.current.y += e.key === 'ArrowLeft' ? -180 : 180;
+            angles.current.y = back ? 0 : 180;
             draw();
           }
         }}

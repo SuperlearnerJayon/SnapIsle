@@ -12,10 +12,10 @@ import {
   Plus,
   LockKeyhole,
 } from 'lucide-react';
-import { Photo, Sheet, Loading, dateText } from '@/ui/common';
+import { Photo, Sheet, dateText } from '@/ui/common';
 import type { Memory, EntityDetailResponse, MediaUrls, EntityName } from '@/contracts/types';
 import { api, message, preview } from '@/client/api';
-import { useDetail } from '../entity/useDetail';
+
 import { Subscription, Comparison } from '../entity/PhotoTimeline';
 import './calendar.css';
 import Squeeze from '../entity/Squeeze';
@@ -118,6 +118,7 @@ function Album({
           open={() => zoom(true)}
           heart={heart}
           liked={liked}
+          play={preview ? undefined : () => squeeze(true)}
         />
         {ordered.length > 1 && (
           <>
@@ -137,16 +138,19 @@ function Album({
       </div>
       <div className="filmCaption" aria-live="polite">
         <span>{shot.label}</span>
-        {shot.publicId && !preview && <button onClick={() => squeeze(true)}>捏捏乐</button>}
+
         <span>
           {i + 1} / {ordered.length}
         </span>
       </div>
       {shot.caption && <p className="filmNote">{shot.caption}</p>}
-      {toy && shot.publicId && (
+      {toy && (
         <Sheet title="捏捏乐" close={() => squeeze(false)}>
-          <Squeeze key={shot.id} contributionId={shot.publicId} />
-          <button className="basic" onClick={() => squeeze(false)}>
+          <Squeeze
+            key={shot.id}
+            {...(shot.publicId ? { contributionId: shot.publicId } : { memoryId: shot.id })}
+          />
+          <button className="closeToy" onClick={() => squeeze(false)}>
             返回照片
           </button>
         </Sheet>
@@ -182,29 +186,20 @@ export function PrivateStory({ memories, name }: { memories: Memory[]; name: str
     </article>
   );
 }
-export function BoundStory({ id }: { id: string }) {
-  const { data, error, reload } = useDetail(id, null);
-  return data ? (
-    <PublicStory detail={data} reload={reload} embedded />
-  ) : (
-    <Loading error={error} retry={reload} />
-  );
-}
-
 export function PublicStory({
   detail,
   reload,
-  initial,
-  embedded,
+  selected,
+  select,
 }: {
   detail: EntityDetailResponse;
   reload: () => Promise<void>;
-  initial?: string | null;
-  embedded?: boolean;
+  selected: string | null;
+  select: (id: string) => void;
 }) {
   const { entity: e, names, comments, viewerPersonal } = detail;
   const id = e.entityId;
-  const [selected, select] = useState(initial);
+
   const [drawer, set] = useState(false),
     [draft, write] = useState(''),
     [adding, add] = useState(false),
@@ -222,7 +217,7 @@ export function PublicStory({
       label: c.authorNickname + ' · 公开照片',
       caption: c.caption,
     }));
-  if (embedded && viewerPersonal)
+  if (viewerPersonal)
     frames.push(...privateFrames(viewerPersonal.memories.filter((m) => !m.activeContributionId)));
   const [loaded, markLoaded] = useState(''),
     [compare, toggle] = useState(false);
@@ -258,7 +253,7 @@ export function PublicStory({
     .sort((a, b) => Date.parse(a.takenAt) - Date.parse(b.takenAt));
   const photo = publicPhotos.find((c) => c.contributionId === current?.publicId);
   return (
-    <article role="region" className="almanac" aria-label={embedded ? '实体故事' : '公开照片时间线'}>
+    <article role="region" className="almanac" aria-label="公开照片时间线">
       <Album
         frames={frames}
         chosen={selected}
@@ -268,7 +263,23 @@ export function PublicStory({
         liked={top?.viewerVoted}
       />
       <div className="entryTitle">
-        <h2>{top?.name || e.currentName}</h2>
+        <div className="journalName">
+          <h2>{top?.name || e.currentName}</h2>
+          {!preview && (
+            <Subscription
+              id={id}
+              displayed={
+                photo &&
+                photo.contributionId === loaded &&
+                photo.authorUserId !== viewerPersonal?.personalEntity.ownerUserId
+                  ? loaded
+                  : undefined
+              }
+              show={select}
+              revision={e.updatedAt}
+            />
+          )}
+        </div>
         <Link href={'/map?entity=' + encodeURIComponent(id)}>
           <MapPin size={16} />
           {e.publicLocation.zoneLabel}
@@ -334,20 +345,7 @@ export function PublicStory({
         <em>{recent.length}</em>
         <ChevronRight size={19} />
       </button>
-      {!embedded && !preview && (
-        <Subscription
-          id={id}
-          displayed={
-            photo?.contributionId === loaded &&
-            photo.authorUserId !== viewerPersonal?.personalEntity.ownerUserId
-              ? loaded
-              : undefined
-          }
-          show={select}
-          revision={e.updatedAt}
-        />
-      )}
-      {!embedded && publicPhotos.length > 1 && photo && (
+      {publicPhotos.length > 1 && photo && (
         <>
           <button className="textBtn" aria-pressed={compare} onClick={() => toggle(!compare)}>
             {compare ? '收起对照' : '今昔对照'}

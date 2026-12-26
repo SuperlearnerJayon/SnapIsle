@@ -82,7 +82,7 @@ function stickerFailure(error: unknown) {
   }
 }
 
-export function PrivateSticker({ entity, refreshBalance }: { entity: Entity; refreshBalance: () => void }) {
+export function PrivateSticker({ entity, refreshBalance }: { entity: Pick<Entity, "entityId" | "currentName">; refreshBalance?: () => void }) {
   const [open, setOpen] = useState(false);
   const [caption, write] = useState('');
   const [pending, wait] = useState(false);
@@ -105,7 +105,7 @@ export function PrivateSticker({ entity, refreshBalance }: { entity: Entity; ref
       warn(terminal ?? '还不能确认这次的结果。稍后用原请求重试，同一张只结算一次。');
     } finally {
       wait(false);
-      refreshBalance();
+      refreshBalance?.();
     }
   }
   return (

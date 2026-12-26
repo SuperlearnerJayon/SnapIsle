@@ -94,12 +94,12 @@ export default function Island() {
     [ready, draw] = useState(false),
     [renderError, sceneError] = useState('');
   const [omitted, leaveInBook] = useState<string[]>([]);
-  const [choice, set] = useState<{ id: string; memory?: string; detail?: boolean }>(),
+  const [choice, set] = useState<{ id: string; memory?: string; contribution?: string }>(),
     [seen, mark] = useState<string[]>([]);
   const [empty, personal] = useState(false);
   const choose = useCallback(
-    (id: string, memory?: string) => {
-      set({ id, memory });
+    (id: string, memory?: string, contribution?:string) => {
+      set({ id, memory, contribution });
       menu(undefined);
       mark((s) => [...s, id]);
       const hint = data?.items.find((p) => p.personalEntityId === id)?.pendingHints[0];
@@ -214,16 +214,16 @@ export default function Island() {
     localStorage.setItem('snap:empty', empty ? '0' : '1');
     location.assign('/');
   }
-  function openChoice(id: string, memory?: string) {
+  function openChoice(id: string, memory?: string, contribution?:string) {
     if (!flat && !omitted.includes(id)) scene.current?.focusItem(id);
-    choose(id, memory);
+    choose(id, memory, contribution);
   }
   const closeChoice = useCallback(() => {
     set(undefined);
     scene.current?.release();
   }, []);
   const anchor = useCallback(() => choice ? scene.current?.anchor(choice.id) ?? null : null, [choice]);
-  const detail = flat || choice?.detail || (choice && omitted.includes(choice.id));
+  const detail = flat || (choice && omitted.includes(choice.id));
   return (
     <main className={'world ' + (night ? 'night' : '')}>
       <div ref={host} className="stage" hidden={flat} />
@@ -370,7 +370,7 @@ export default function Island() {
             <button
               className="hint"
               onClick={() => {
-                openChoice(news.personalEntityId);
+                openChoice(news.personalEntityId, undefined, news.pendingHints[0].contributionId);
               }}
             >
               <Photo src={news.coverMedia.thumbUrl} />
@@ -440,8 +440,7 @@ export default function Island() {
         <Nav />
       )}
       {item && ready && !detail && (
-        <MemoryTag key={item.personalEntityId} item={item} zoom={factor=>scene.current?.zoom(factor)} anchor={anchor} close={closeChoice}
-          open={() => set({ id: item.personalEntityId, memory: choice?.memory, detail: true })} />
+        <MemoryTag key={item.personalEntityId} item={item} contribution={choice?.contribution} zoom={factor=>scene.current?.zoom(factor)} anchor={anchor} close={closeChoice} />
       )}
       {item && ready && detail && (
         <EntityCard

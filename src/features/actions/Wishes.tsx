@@ -111,27 +111,23 @@ export function Wishes({ entityId, name }: { entityId?: string; name?: string })
   return (
     <section className="entityCommunity wishes">
       <div className="actionsHeading">
-        <h2>{entityId ? '替我看一眼' : '我的心愿与回信'}</h2>
+        <h2>{entityId ? '心愿委托' : '我的心愿与回信'}</h2>
+        {entityId && data && <button className="journalAction" disabled={busy} onClick={() => start({kind:'new'})}><Heart size={14}/>许个心愿</button>}
+        {!entityId && <>
         <button className="circle" disabled={busy} aria-label="刷新心愿" onClick={reload}>
           <RefreshCw size={16} />
-        </button>
+        </button></>}
       </div>
       {!data ? (
         <Loading error={error} retry={reload} />
       ) : (
         <>
-          <div className="wallet">
+          {!entityId && <div className="wallet">
             <span className="coinPill">
               <Coins size={16} />
               可用 {data.user.coinsAvailable} · 冻结 {data.user.coinsFrozen}
             </span>
-            {entityId && (
-              <button className="textBtn" disabled={busy} onClick={() => start({ kind: 'new' })}>
-                <Heart size={16} />
-                许个心愿
-              </button>
-            )}
-          </div>
+          </div>}
           {notice && (
             <p className="muted" role="status">
               {notice}

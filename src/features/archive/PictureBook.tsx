@@ -1,21 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import {
-  ChevronLeft,
-  ChevronRight,
-  ChevronDown,
-  LayoutGrid,
-  MapPin,
-  Search,
-  ArrowUpRight,
-  Camera,
-} from 'lucide-react';
+import { ChevronLeft, ChevronRight, ChevronDown, LayoutGrid, MapPin, Search, Camera } from 'lucide-react';
 import type { GetMemoryResponse } from '@/contracts/types';
 import { Sheet, Photo } from '@/ui/common';
 import { InkDate } from './Print';
 import { matches } from './Encounters';
-import { BoundStory, PrivateStory, useSwipe } from './Calendar';
+import { useSwipe } from './Calendar';
+import { Journal, PrivateJournal } from './Journal';
 const Miniature = dynamic(() => import('./Miniature'), { ssr: false });
 
 export function SearchField({ value, change }: { value: string; change: (term: string) => void }) {
@@ -79,7 +71,7 @@ function Spread({
             type="button"
             disabled={!entry}
             className="mountedPhoto"
-            aria-label="查看私人记录"
+            aria-label="查看实体档案"
             onClick={open}
           >
             <Photo src={entry?.memory.media.originalUrl ?? '/demo/autumn.webp'} alt={name ?? '银杏树样片'} />
@@ -130,13 +122,11 @@ export function PictureBook({
   all,
   page,
   turn,
-  open,
 }: {
   entries: GetMemoryResponse[];
   all: GetMemoryResponse[];
   page: string | null;
   turn: (id: string) => void;
-  open: (entry: GetMemoryResponse) => void;
 }) {
   const [indexOpen, show] = useState(false),
     [term, search] = useState('');
@@ -149,6 +139,12 @@ export function PictureBook({
   const root = useRef<HTMLElement>(null),
     story = useRef<HTMLDivElement>(null);
   const [direction, setDirection] = useState(0);
+  function readStory() {
+    window.scrollTo({
+      top: (story.current?.offsetTop ?? 20) - 20,
+      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    });
+  }
   function jump(next: number) {
     show(false);
     search('');
@@ -221,7 +217,7 @@ export function PictureBook({
       <div className="volumeIntro">
         <h1 className="volumeTitle">相遇绘本</h1>
         <div className="binding" {...swipe}>
-          <Spread entry={entry} direction={direction} open={() => open(entry)} />
+          <Spread entry={entry} direction={direction} open={readStory} />
           {entries.length > 1 && (
             <>
               {' '}
@@ -253,41 +249,15 @@ export function PictureBook({
             </span>
           </button>
         </div>
-        <button
-          className="readBelow"
-          onClick={() =>
-            window.scrollTo({
-              top: (story.current?.offsetTop ?? 20) - 20,
-              behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
-            })
-          }
-        >
+        <button className="readBelow" onClick={readStory}>
           上滑查看档案 <ChevronDown size={16} />
         </button>
       </div>
       <div ref={story} className="unfold">
-        <div className="storyRibbon">
-          <button
-            onClick={() =>
-              window.scrollTo({
-                top: 0,
-                behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'instant' : 'smooth',
-              })
-            }
-          >
-            <ChevronLeft size={16} />
-            绘本
-          </button>
-          {p.entityId && (
-            <Link href={'/e/' + encodeURIComponent(p.entityId) + '?from=archive'}>
-              公共档案 <ArrowUpRight size={16} />
-            </Link>
-          )}
-        </div>
         {p.entityId ? (
-          <BoundStory key={p.entityId} id={p.entityId} />
+          <Journal key={p.entityId} id={p.entityId} />
         ) : (
-          <PrivateStory
+          <PrivateJournal
             key={p.personalEntityId}
             name={p.privateName}
             memories={all

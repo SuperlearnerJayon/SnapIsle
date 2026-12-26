@@ -139,13 +139,22 @@ function save(client, entityId, privateName, year, fixture = entityId) {
     await page.getByRole('dialog',{name:'全部评论'}).waitFor();
     await button('关闭').click();
     await touch.detach();
-    await link('公共档案').click();
+    assert.equal(await link('公共档案').count(),0);
+    assert.equal(await button('拍下它').count(),0);
+    assert.equal(await button('照片与工具').count(),0);
+    await book.getByRole('heading',{name:'心愿委托'}).waitFor();
+    await book.getByRole('region',{name:'我的原片'}).waitFor();
+    const privateMesh=page.waitForResponse(r=>r.url().endsWith('/api/me/memories/'+mine.memory.memoryId+'/keepsake'));
+    await button('捏捏乐').click();
+    assert.equal((await privateMesh).status(),200);
+    await button('按住揉捏纪念章').waitFor();
+    await button('返回照片').click();
     await button('订阅后来').waitFor();
     assert.deepEqual((await json(a, subscriptions)).items, []);
     await button('订阅后来').click();
     await button('取消订阅').waitFor();
     assert.equal((await json(a, subscriptions)).items[0].unreadCount, 0);
-    await link('返回').click();
+    await page.evaluate(()=>scrollTo(0,0));
     await page.waitForURL(bookURL);
     await book.getByRole('img', { name: '南门小橘' }).waitFor();
 

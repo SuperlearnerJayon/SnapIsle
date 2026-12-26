@@ -69,7 +69,8 @@ if (!base || new URL(base).hostname !== '127.0.0.1') throw Error('Use disposable
     await tag.press('ArrowRight');
     await tag.getByText('相遇手记').waitFor();
     await tag.getByRole('link',{name:'查看档案'}).click();
-    await btn(a,'照片与工具').click();
+    assert.equal(await btn(a,'照片与工具').count(),0);
+    await btn(a,'捏捏乐').waitFor();
     await a.getByText('管理私人档案').click();
     await a.locator('dialog .personalActions h2').waitFor();
     if (process.env.TEST_VISION) {

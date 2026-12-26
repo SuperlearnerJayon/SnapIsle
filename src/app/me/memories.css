@@ -1,66 +1,85 @@
-.encounters { margin-bottom: 30px; }
-.encounters h1 { color: var(--leaf); letter-spacing: 0.04em; }
-.encounterFilters {
+.islandProfile.page {
+  padding-top: calc(var(--head) + 6px);
+  padding-bottom: calc(110px + var(--safe));
+  overflow-wrap: anywhere;
+}
+.myPostcard {
+  padding: clamp(15px, 4.5vw, 25px);
+  margin-bottom: 22px;
+  color: var(--leaf);
+  background:
+    radial-gradient(circle at 86% 20%, #ffca7c 0 17px, #ffe3b480 18px 25px, transparent 26px),
+    radial-gradient(ellipse 54% 45% at 101% 46%, #cfdabdec 58%, transparent 59%),
+    radial-gradient(ellipse 69% 42% at 70% 64%, #e2e7c8 62%, transparent 63%),
+    linear-gradient(145deg, #f6e7d0, #fff4dc 66%, #fae2c5);
+  border: 1px solid #ecdec7;
+  border-radius: 24px 24px 12px;
+  box-shadow: 0 7px 20px #5639120c;
+}
+.myPostcard header, .myRecordTitle, .myStickers h2, .myRecordTitle a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.myPostcard header > span {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: clamp(50px, 15vw, 70px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  color: var(--paper);
+  border: 3px solid var(--paper);
+  box-shadow: var(--lift);
+}
+.myPostcard h1 { font-size: clamp(22px, 6vw, 26px); }
+.myPostcard small { margin-top: 5px; color: #605538; }
+.myShortcuts {
+  display: flex;
+  margin-top: 22px;
+  padding: 10px 2px;
+  border-radius: 16px;
+  background: #fffcf4ee;
+}
+.myShortcuts a {
+  flex: 1;
+  min-width: 0;
+  font-size: clamp(12px, 3.4vw, 14px);
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding-block: 4px;
+}
+.myShortcuts a:nth-child(n+3) svg { color: #ae4c30; }
+.islandProfile h2 { font-size: 19px; color: var(--leaf); }
+.islandProfile #letters, .islandProfile #stickers { scroll-margin-top: 10px; }
+.islandProfile .wishes { margin-top: 0; padding-top: 0; border-top: 0; }
+.islandProfile .wallet { flex-wrap: wrap; }
+.islandProfile .letter img { max-width: 100%; }
+.islandProfile .letter button { max-width: 100%; }
+.myStickers, .islandProfile .encounters { border-top: 1px solid var(--border-warm); margin-top: 24px; padding-top: 12px; }
+.myStickers h2, .myRecordTitle { justify-content: space-between; flex-wrap: wrap; }
+.myStickers small { font-weight: 400; }
+.stickerStrip { display: flex; gap: 12px; overflow-x: auto; padding: 8px; }
+.stickerStrip button { flex: none; width: 116px; }
+.stickerStrip button > :first-child { width: 100%; aspect-ratio: 1; object-fit: contain; }
+.stickerStrip small { justify-content: center; margin-top: 6px; }
+.myRecordTitle a { gap: 4px; color: var(--leaf); font-size: 13px; min-height: 42px; }
+.islandProfile .encounterFilters {
   display: flex;
   gap: 6px;
-  margin: 20px 0 8px;
+  margin: 0 0 8px;
   border-bottom: 1px solid var(--border-warm);
 }
-.encounterFilters button {
-  padding: 12px 10px;
+.islandProfile .encounterFilters button {
+  padding: 12px 8px;
   border-bottom: 2px solid transparent;
   color: var(--quiet);
   font-size: 14px;
 }
-.encounterFilters button[aria-pressed='true'] {
+.islandProfile .encounterFilters button[aria-pressed='true'] {
   color: var(--leaf);
   font-weight: 650;
   border-color: var(--accent-terracotta);
 }
-.encounterFilters em { margin-left: 3px; font-size: 17px; }
-.encounterRow {
-  width: 100%;
-  display: grid;
-  grid-template-columns: clamp(78px, 24vw, 112px) minmax(0, 1fr) auto;
-  gap: 15px;
-  align-items: center;
-  padding: 15px 4px;
-  border-bottom: 1px dashed var(--border-warm);
-  text-align: left;
-  color: var(--quiet);
-}
-.encounterRow > :first-child {
-  width: 100%;
-  aspect-ratio: 1;
-  background: white;
-  border: 4px solid white;
-  border-radius: 8px;
-  box-shadow: var(--lift);
-  rotate: -2deg;
-}
-.encounterRow:nth-of-type(even) > :first-child { rotate: 1.5deg; }
-.encounterRow > span:nth-child(2) {
-  display: grid;
-  gap: 4px;
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-.encounterRow strong { color: var(--ink-cocoa); font-size: 17px; }
-.encounterRow span > span, .encounterRow strong {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.encounterRow small:last-child { color: var(--leaf); }
-.encounterStart {
-  padding: 34px 16px 24px;
-  margin-top: 20px;
-  border-radius: 10px 26px;
-  background: linear-gradient(145deg, #f5ead2, #f9f2e7);
-  text-align: center;
-}
-.encounterStart a { margin: 18px auto 0; max-width: 230px; }
-@media (prefers-reduced-motion: no-preference) {
-  .encounterRow > :first-child { transition: rotate 180ms ease-out; }
-  .encounterRow:is(:hover, :focus-visible) > :first-child { rotate: 0deg; }
-}
+.islandProfile .encounterFilters em { margin-left: 3px; font-size: 17px; }

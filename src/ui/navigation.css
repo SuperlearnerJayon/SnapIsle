@@ -1,0 +1,84 @@
+nav.dock.isleNav {
+  --inset: env(safe-area-inset-bottom, 0px);
+  --bar: 70px;
+  --active: var(--leaf);
+  --halo: #dfebd8;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  width: 100%;
+  height: calc(var(--bar) + var(--inset));
+  padding: 0 max(6px, (100% - 580px) / 2) var(--inset);
+  bottom: 0;
+  background: #fffdf6f7;
+  border: 0;
+  border-top: 1px solid #e8dfcd;
+  border-radius: 0;
+  box-shadow: 0 -5px 24px #4933200c;
+  color: #796b5a;
+}
+nav.dock.isleNav[data-floating='true'] {
+  --inset: 0px;
+  width: min(422px, calc(100% - 24px));
+  bottom: var(--safe);
+  padding-inline: clamp(6px, 2vw, 12px);
+  border: 1px solid #fffdf8;
+  border-radius: 42px;
+  box-shadow: 0 10px 26px #24442f40, inset 0 -3px #e8dfcc75;
+}
+.afterDark nav.dock.isleNav {
+  background: #102736fa;
+  border-color: #a5ebdf45;
+  --active: #cbffec;
+  --halo: #28615b;
+}
+.mapPage:has(> .isleNav) .leaflet-control-attribution {
+  margin-bottom: calc(76px + env(safe-area-inset-bottom));
+}
+nav.isleNav a, nav.isleNav a.shutter {
+  width: 100%;
+  height: var(--bar);
+  border-radius: 25px;
+  white-space: nowrap;
+  gap: 2px;
+  font-size: clamp(11px, 3vw, 12px);
+  font-weight: 550;
+}
+nav.isleNav a span {
+  display: grid;
+  place-items: center;
+  width: min(46px, 94%);
+  height: 29px;
+  border-radius: 22px;
+  transition: background 180ms, transform 180ms;
+}
+nav.isleNav a[aria-current] { color: var(--active); font-weight: 700; }
+nav.isleNav a[aria-current] span { background: var(--halo); }
+nav.isleNav a:is(:hover, :focus-visible) span { transform: translateY(-2px); }
+nav.dock.isleNav a.shutter {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  color: #ad4223;
+  font-weight: 700;
+  justify-content: flex-end;
+  padding-bottom: 10px;
+}
+.afterDark nav.dock.isleNav a.shutter { color: #ffb69b; }
+nav.isleNav a.shutter span {
+  flex: none;
+  width: min(56px, 92%);
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: linear-gradient(150deg, #fc9863, #d65332 82%);
+  color: white;
+  border: 3px solid var(--paper);
+  box-shadow: 0 3px 10px #b8543340, 0 0 0 1px #e8a38266, inset 0 -3px #b9492a55;
+}
+@media (max-height: 560px) {
+  nav.dock.isleNav { --bar: 57px; }
+  nav.dock.isleNav a.shutter { padding-bottom: 4px; }
+  nav.isleNav a.shutter span { width: 44px; }
+  nav.isleNav a.shutter svg { width: 23px; }
+  nav.dock.isleNav[data-floating='true'] { bottom: max(5px, env(safe-area-inset-bottom)); }
+}

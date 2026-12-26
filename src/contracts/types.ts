@@ -89,6 +89,8 @@ export interface EntityName {
   name: string;
   /** 历史累计获得爱心数（不随时间减少） */
   totalLikes: number;
+  /** 当前有效票，换票和撤票会减少。 */
+  activeLikes?: number;
   /** 按 AUR 半衰期 180 天衰减计算出的当前热度（仅服务端计算） */
   popularityScore: number;
   /** 是否为当前「当代大名」 */

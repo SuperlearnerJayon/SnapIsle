@@ -2,6 +2,9 @@ import type { Metadata } from 'next';
 import { NavigationMotion } from '@/ui/common';
 import '@/styles/globals.css';
 import '@/styles/motion.css';
+import '@/styles/sky.css';
+import { DaylightProvider } from '@/features/island/Lighting';
+import { Coastline } from '@/ui/Coastline';
 
 export const metadata: Metadata = {
   title: '拍拍岛 SnapIsle',
@@ -17,7 +20,10 @@ export default function RootLayout({
   return (
     <html lang="zh-CN">
       <body>
-        <NavigationMotion>{children}</NavigationMotion>
+        <DaylightProvider>
+          <Coastline />
+          <NavigationMotion>{children}</NavigationMotion>
+        </DaylightProvider>
       </body>
     </html>
   );

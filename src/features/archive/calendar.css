@@ -1,0 +1,292 @@
+/* Keep the edge hit areas generous without creating a horizontal scroll range. */
+body:has(.islandArchive, .entityPage) {
+  overflow-x: clip;
+}
+@media (max-width: 660px) {
+  body:has(.pictureBook) .bank {
+    top: 58%;
+    opacity: 0.65;
+  }
+}
+body:has(.entityPage) .coastscape:after,
+body:has(.islandArchive) .coastscape:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 54% 47%, #fffdf7f5, #faf6ecef 75%, #efe7d9dc);
+  backdrop-filter: blur(32px);
+}
+body:has(.pictureBook, .blankBook) .coastscape:after {
+  opacity: var(--pale, 0);
+}
+html[data-sky='night'] .coastscape:after {
+  background: radial-gradient(ellipse at 50% 31%, #324e65de, #13273ee6);
+}
+.almanac {
+  --line: color-mix(in srgb, var(--quiet) 28%, transparent);
+  color: var(--ink-cocoa);
+  overflow-wrap: anywhere;
+  display: flex;
+  flex-direction: column;
+  max-width: 540px;
+  margin: auto;
+}
+.almanac .calendar {
+  display: contents;
+}
+.almanac .film {
+  position: relative;
+  width: min(76%, 46svh);
+  margin: clamp(25px, 4.6svh, 45px) auto clamp(26px, 5svh, 52px);
+  touch-action: pan-y;
+  user-select: none;
+}
+.almanac .entryTitle {
+  justify-content: space-between;
+  gap: 18px;
+  align-items: baseline;
+}
+.almanac .entryTitle h2,
+.almanac > h2 {
+  position: relative;
+  font:
+    bold clamp(25px, 5vw, 35px)/1.28 'Songti SC',
+    'STSong',
+    serif;
+  letter-spacing: 0.04em;
+  margin: 0;
+  color: var(--ink-cocoa);
+}
+.almanac h2:after {
+  content: '';
+  position: absolute;
+  right: -19px;
+  top: -4px;
+  width: 16px;
+  height: 16px;
+  background:
+    linear-gradient(108deg, transparent 36%, #fc6242 36% 54%, transparent 54%) 0 0/9px 10px no-repeat,
+    linear-gradient(145deg, transparent 41%, #fc6242 41% 57%, transparent 57%) 6px 4px/10px 10px no-repeat,
+    linear-gradient(#fc6242, #fc6242) 9px 14px/7px 2px no-repeat;
+}
+.entryTitle a {
+  display: flex;
+  align-items: center;
+  color: var(--quiet);
+  font-size: 14px;
+  gap: 3px;
+  min-height: 34px;
+}
+.almanac .entryPlace button {
+  color: var(--spice);
+  min-height: 32px;
+}
+.almanac .entryPlace {
+  padding: 7px 0 0;
+  justify-content: space-between;
+}
+.almanac .alsoCalled {
+  border-bottom: 1px dashed var(--line);
+  padding-bottom: 9px;
+}
+.almanac .filmCaption {
+  order: 2;
+  font-size: 12px;
+  gap: 10px;
+  justify-content: flex-start;
+  padding-top: 17px;
+}
+.filmCaption span:last-child {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.filmCaption button {
+  color: var(--leaf);
+  font-weight: 600;
+}
+.almanac .filmNote {
+  order: 3;
+}
+.almanac :is(.commentTrail, .storyUpdates, .storyPair, .textBtn) {
+  order: 4;
+}
+.almanac .commentTrail {
+  background: color-mix(in srgb, var(--paper) 79%, transparent);
+  border: 1px solid #91784525;
+}
+.filmArrow {
+  position: absolute;
+  top: 50%;
+  right: calc(100% + var(--arrow-gap, 12px));
+  translate: 0 -50%;
+  color: var(--leaf);
+  display: grid;
+  place-items: center;
+  width: clamp(44px, 8.8vw, 70px);
+  height: clamp(74px, 14vw, 114px);
+  opacity: 0.53;
+  transition:
+    opacity 0.18s,
+    transform 0.18s;
+}
+.filmArrow svg {
+  width: 100%;
+  height: auto;
+  stroke-width: 1.25;
+  transform: scaleY(1.23);
+}
+.filmArrow.later {
+  left: calc(100% + var(--arrow-gap, 12px));
+  right: auto;
+}
+.filmArrow:disabled {
+  opacity: 0.15;
+  cursor: default;
+}
+@media (hover: hover) {
+  .filmArrow:enabled:hover {
+    opacity: 0.96;
+    transform: scale(1.08);
+  }
+}
+@media (max-width: 600px) {
+  .film {
+    --arrow-gap: calc(6vw - 24px);
+  }
+}
+.filmCaption,
+.entryTitle,
+.entryPlace,
+.alsoCalled,
+.entryLinks,
+.addAlias,
+.commentTrail,
+.entryPlace > *,
+.entryTitle button,
+.alsoCalled button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.filmCaption,
+.entryTitle,
+.entryPlace {
+  justify-content: space-between;
+}
+.filmCaption,
+.entryPlace,
+.alsoCalled {
+  font-size: 13px;
+  color: var(--quiet);
+  padding: 12px 0;
+  flex-wrap: wrap;
+}
+.filmNote {
+  margin: 0 0 20px;
+  font:
+    16px/1.7 'Songti SC',
+    serif;
+}
+.entryTitle {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.alsoCalled {
+  padding: 2px 0 10px;
+  gap: 0 18px;
+}
+.alsoCalled [aria-pressed='true'] {
+  color: var(--spice);
+}
+.addAlias input {
+  min-width: 0;
+  flex: 1;
+}
+.addAlias .basic {
+  width: auto;
+}
+.commentTrail {
+  width: 100%;
+  text-align: left;
+  padding: 14px;
+  border-radius: 15px;
+  background: var(--bg-soft);
+  touch-action: pan-y;
+  color: var(--leaf);
+}
+.commentTrail span {
+  flex: 1;
+  min-width: 0;
+}
+.commentTrail b {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 1.6;
+  font-weight: 500;
+}
+.commentTrail em {
+  font-style: normal;
+  font-size: 12px;
+}
+.voices {
+  padding: 24px 20px 0;
+}
+.voices article {
+  border-bottom: 1px dashed var(--border-warm);
+  padding: 14px 0;
+}
+.voices p {
+  margin: 5px 0;
+}
+.voices form {
+  position: sticky;
+  bottom: 0;
+  background: var(--paper);
+  padding: 12px 0;
+}
+.voices form textarea {
+  min-height: 60px;
+  padding-right: 46px;
+}
+.voices form button {
+  position: absolute;
+  right: 8px;
+  bottom: 26px;
+  border-radius: 40px;
+  background: #29624e;
+  color: #fff;
+  width: 35px;
+  height: 35px;
+  display: grid;
+  place-items: center;
+}
+.page.entityPage {
+  padding-bottom: calc(120px + var(--safe));
+}
+.entryLinks {
+  margin: 20px auto;
+}
+.entryLinks .basic {
+  background: var(--paper);
+  box-shadow: var(--lift);
+}
+.archiveTools {
+  padding: 16px;
+  background: var(--paper);
+  border-radius: 22px;
+}
+
+@media (max-width: 600px) {
+  .almanac .film {
+    width: min(84%, 43svh);
+  }
+  .almanac .entryTitle {
+    gap: 0 20px;
+  }
+  .entryTitle a {
+    font-size: 13px;
+  }
+}

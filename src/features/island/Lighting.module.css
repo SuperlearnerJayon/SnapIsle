@@ -41,7 +41,7 @@
 
 .options button:focus-visible { outline-offset: -3px; }
 .options button:hover { background: var(--bg-soft); }
-.options button[aria-pressed='true'] { background: #f9e8c9; }
+.options button[aria-pressed='true'] { background: #f9e8c9;color:#3e392d; }
 
 @media (prefers-reduced-motion: no-preference) {
   .options { animation: unfold 160ms ease-out; }

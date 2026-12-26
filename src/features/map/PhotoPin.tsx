@@ -16,7 +16,7 @@ export function PhotoPin({ map, pin, selected, meet, count, select }: {
     const marker = place(map, [lat, lng], container, priority);
     return () => marker.remove();
   }, [map, lat, lng, container, priority]);
-  const activity = meet && '闪聚 · ' + progress(meet);
+  const activity = meet && '邀约 · ' + progress(meet);
   return createPortal(
     <button
       className={['photoPin', pin.isOverlapShared && 'overlapping', meet && 'activeMeet'].filter(Boolean).join(' ')}

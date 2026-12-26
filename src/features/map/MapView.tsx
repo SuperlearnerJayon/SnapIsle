@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { Camera, CheckCircle2, Compass, Footprints, List, LocateFixed, Maximize, Moon, Sun, Users, X, Zap } from 'lucide-react';
 import type { MapMarker, MapMode } from '@/contracts/types';
 import { preview } from '@/client/api';
+import { useDaylight } from '../island/Lighting';
 import { Nav, Photo, Top, Loading, Sheet } from '@/ui/common';
 import { useFlash, live, progress, FlashSheet } from '../actions/Flash';
 import { Overlap } from './Overlap';
@@ -36,9 +37,8 @@ function Explore({ start }: { start: Start }) {
   const [enlarged, enlarge] = useState<string>();
   const [listing, list] = useState<Listing>();
   const [flashId, show] = useState<string>();
-  const [night, dark] = useState(() => {
-    try { return localStorage.getItem('snap:night') === '1'; } catch { return false; }
-  });
+  const {light,select: chooseSky} = useDaylight();
+  const night = light === 'night';
   const [mapError, warn] = useState('');
   const [geo, setGeo] = useState('');
   const [map, ready] = useState<CanvasMap>();
@@ -151,8 +151,7 @@ function Explore({ start }: { start: Start }) {
       })}
       <Top title="遇见地图">
         <button className="circle" aria-label={night ? '地图切换白天' : '地图切换夜晚'} onClick={() => {
-          dark(!night);
-          try { localStorage.setItem('snap:night', night ? '0' : '1'); } catch { /* In-memory only. */ }
+          chooseSky(night ? 'day' : 'night');
         }}>{night ? <Sun /> : <Moon />}</button>
       </Top>
       <div className="mapModes" role="tablist" aria-label="地图范围">
@@ -167,7 +166,7 @@ function Explore({ start }: { start: Start }) {
             if (mode !== 'PUBLIC') current('PUBLIC');
             list('flash');
           }}>
-            <Zap size={15} fill="currentColor" />{liveCount ? `${liveCount} 场闪聚` : '此刻闪聚'}
+            <Zap size={15} fill="currentColor" />{liveCount ? `${liveCount} 场邀约` : '约一约'}
           </button>
         )}
         {!!pins?.length && <button onClick={() => list('photos')}><List size={15} />照片列表</button>}
@@ -178,7 +177,7 @@ function Explore({ start }: { start: Start }) {
       <div className="mapFooter">
         {geo && <button className="atlasNotice" onClick={() => { ++located.current; setGeo(''); }}>{geo}<X size={14} /></button>}
         {mapError && !picked && <span className="atlasNotice" role="status">{mapError}</span>}
-        {!picked && flashError && <button className="atlasNotice" onClick={refresh}>闪聚更新失败 · 点此重试</button>}
+        {!picked && flashError && <button className="atlasNotice" onClick={refresh}>邀约更新失败 · 点此重试</button>}
         {needsShare || expired ? (
           <div className="mapNote" role="status">
             {expired ? error : '请重新输入对方的分享码。'}
@@ -200,7 +199,7 @@ function Explore({ start }: { start: Start }) {
               {!preview && picked.entityId && (
                 <button className="peekFlash" data-state={meet?.state} aria-live="polite" onClick={() => show(picked.markerId)}>
                   {meet?.state === 'READY' ? <CheckCircle2 size={16} /> : <Zap size={14} fill="currentColor" />}
-                  {meet ? '闪聚 · ' + progress(meet) : '发起闪聚'}
+                  {meet ? '邀约 · ' + progress(meet) : '发起邀约'}
                 </button>
               )}
               {picked.entityId ? (
@@ -226,9 +225,9 @@ function Explore({ start }: { start: Start }) {
         </Sheet>
       )}
       {listing && (
-        <Sheet title={listing === 'flash' ? '地图上的闪聚' : '地图照片'} close={() => list(undefined)}>
+        <Sheet title={listing === 'flash' ? '地图上的邀约' : '地图照片'} close={() => list(undefined)}>
           <section className="cardText atlasList">
-            <h2>{listing === 'flash' ? '此刻闪聚' : Array.isArray(listing) ? '在这一带' : '照片列表'}</h2>
+            <h2>{listing === 'flash' ? '约一约' : Array.isArray(listing) ? '在这一带' : '照片列表'}</h2>
             <small>{listing === 'flash' ? '免费参加或发起，集合点以活动说明为准。' : hints[mode]}</small>
             {error ? <Loading error={error} retry={reload} /> : !choices ? <Loading /> : !choices.length ? (
               emptyMessage

@@ -15,7 +15,7 @@ export function useDetail(id: string, initial: string | null) {
       if (token !== serial.current) return;
       set(result);
       warn('');
-      select((before) => before ?? result.contributions.find((c) => c.status === 'ACTIVE')?.contributionId ?? null);
+      select(before => before && result.contributions.some(c=>c.status==='ACTIVE'&&c.contributionId===before) ? before : null);
     } catch (e) {
       if (token === serial.current) warn(message(e));
     }

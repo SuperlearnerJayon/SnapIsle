@@ -209,7 +209,7 @@
 }
 .shotActions {
   position: sticky;
-  bottom: 0;
+  bottom: calc(85px + var(--safe));
   padding: 12px 0 var(--safe);
   background: linear-gradient(transparent, var(--bg-paper) 12px);
 }

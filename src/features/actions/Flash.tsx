@@ -105,7 +105,7 @@ export function FlashPanel({ id, name, changed }: { id: string; name: string; ch
     <section className="flashPanel">
       <header>
         <b>
-          <Zap size={17} fill="currentColor" /> 此刻闪聚
+          <Zap size={17} fill="currentColor" /> 约一约
         </b>
         {!draft && loaded && !error && !rows.some((m) => m.mine && live(m)) && (
           <button
@@ -117,7 +117,7 @@ export function FlashPanel({ id, name, changed }: { id: string; name: string; ch
             }}
           >
             <Plus size={14} />
-            发起闪聚
+            发起邀约
           </button>
         )}
       </header>
@@ -227,7 +227,7 @@ export function FlashPanel({ id, name, changed }: { id: string; name: string; ch
                     disabled={busy || !!error}
                     onClick={() => act({ op: m.mine ? 'cancel' : m.joined ? 'leave' : 'join', id: m.id })}
                   >
-                    {m.mine ? '取消闪聚' : m.joined ? '退出闪聚' : '我也想'}
+                    {m.mine ? '取消邀约' : m.joined ? '退出邀约' : '我也想'}
                   </button>
                 )}
               </div>
@@ -259,7 +259,7 @@ export function FlashSheet({
   changed: () => void;
 }) {
   return (
-    <Sheet title="此刻闪聚" close={close}>
+    <Sheet title="约一约" close={close}>
       <div className="cardText meetSheet">
         <h2>{name}</h2>
         <FlashPanel id={id} name={name} changed={changed} />

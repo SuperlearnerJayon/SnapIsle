@@ -23,10 +23,11 @@ if (!base || new URL(base).hostname !== '127.0.0.1') throw Error('Use disposable
   };
   const pause = async (p = a) => p.waitForTimeout(1350);
   try {
+    await a.addInitScript(()=>{if(!localStorage.getItem('snap:island-lighting')) localStorage.setItem('snap:island-lighting','day')});
     await a.goto('/map');
     await a.locator('.mapFlash').click();
     await a.locator('.flashChoice').filter({ hasText: '南门' }).first().click();
-    await btn(a.locator('dialog'), '发起闪聚').click();
+    await btn(a.locator('dialog'), '发起邀约').click();
     await a.getByPlaceholder('一起拍一张日落合影').fill('一起等橘猫下课');
     await a.locator('form input').nth(1).fill('南门路灯下');
     await a.getByRole('spinbutton').fill('2');
@@ -38,12 +39,13 @@ if (!base || new URL(base).hostname !== '127.0.0.1') throw Error('Use disposable
     await a.locator('.liveLabel').first().waitFor();
     await pause();
     await shot(a, 'night');
-    await b.goto('/e/E17');
+    await b.goto('/map?entity=E17');
+    await b.locator('.peekFlash').click();
     await btn(b, '我也想').click();
     await b.getByText('2/2 人 · 已成局').waitFor();
     await shot(b, 'meet');
     await a.locator('.liveLabel').filter({ hasText: '已成局' }).waitFor();
-    await btn(b, '退出闪聚').click();
+    await btn(b, '退出邀约').click();
     await b.getByText('1/2 人 · 差 1 人').waitFor();
     console.log('PASS create via map, join, live update, leave');
     await a.goto('/capture');
@@ -64,10 +66,11 @@ if (!base || new URL(base).hostname !== '127.0.0.1') throw Error('Use disposable
     await btn(a, '带你回家').click();
     const tag = a.getByRole('dialog', { name: '花卷的相遇名牌' });
     await tag.waitFor();
-    await btn(tag, '翻面').click();
+    await tag.press('ArrowRight');
     await tag.getByText('相遇手记').waitFor();
-    await btn(tag, '翻回正面').click();
-    await btn(tag, '查看原片').click();
+    await tag.getByRole('link',{name:'查看档案'}).click();
+    await btn(a,'照片与工具').click();
+    await a.getByText('管理私人档案').click();
     await a.locator('dialog .personalActions h2').waitFor();
     if (process.env.TEST_VISION) {
       await btn(a, '生成专属 3D 外观').click();
@@ -75,6 +78,7 @@ if (!base || new URL(base).hostname !== '127.0.0.1') throw Error('Use disposable
       console.log('PASS vision and asynchronous 3D worker (local upstream)');
     }
     await btn(a, '关闭').click();
+    await a.goto('/');
     await a.locator('.stage canvas').waitFor();
     await btn(a, '切换光照').click();
     await btn(a, '晴日').click();

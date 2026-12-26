@@ -61,7 +61,8 @@
 }
 
 .lift { transform: rotateZ(-1.5deg) rotateX(4deg) rotateY(-4deg); }
-.card { transition: transform var(--turn); }
+.card { transform: rotateX(var(--pitch,0deg)) rotateY(var(--drag,0deg)) rotateZ(var(--roll,0deg)); transition: transform var(--turn); }
+.actions .primary {width:100%}
 
 /* Scale from the projection, leaving the card free to turn during its arrival. */
 @media (prefers-reduced-motion: no-preference) {

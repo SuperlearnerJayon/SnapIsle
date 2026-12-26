@@ -87,6 +87,7 @@ function rankNames(
   return rows.map(row => ({
     ...row,
     entityId,
+    activeLikes: byId.get(row.nameId)!.votes.length,
     popularityScore: scores[row.nameId],
     isCurrentTitle: row.nameId === currentNameId,
     viewerVoted: row.nameId === viewerChoice,

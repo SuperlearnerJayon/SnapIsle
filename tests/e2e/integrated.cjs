@@ -174,7 +174,7 @@ const screenshot = async (p, id) => {
           .readFileSync('scripts/fixtures/' + (id || 'E19') + '.webp')
           .toString('base64');
       const saved = await a.request.post('/api/me/collections', {
-        data: { originalImageDataUrl: url, entityId: id, modelHint: kind, idempotencyKey: 'extra-' + kind },
+        data: { intent: 'BRING_HOME', originalImageDataUrl: url, entityId: id, modelHint: kind, idempotencyKey: 'extra-' + kind },
       });
       assert.equal(saved.status(), 200);
     }

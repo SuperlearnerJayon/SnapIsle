@@ -16,7 +16,7 @@ export async function verifyCollectionUpdate(server: DemoServer) {
   await me.session();
   await other.session();
   const save = (key: string) => me.json<SaveToIslandResponse>(collections, 'POST', {
-    entityId: null, privateName: '初见', originalImageDataUrl: orange, idempotencyKey: key,
+    intent: 'BRING_HOME', entityId: null, privateName: '初见', originalImageDataUrl: orange, idempotencyKey: key,
   });
   const { personalEntity: card, memory } = await save('first');
   const path = `${collections}/${card.personalEntityId}`;
@@ -94,7 +94,7 @@ export async function verifyQqGroup(server: DemoServer) {
   const detail = `/api/entities/${entity.entityId}`;
   const path = `${detail}/qq-group`;
   await keeper.json(collections, 'POST', {
-    entityId: entity.entityId, originalImageDataUrl: orange, idempotencyKey: 'keeper',
+    intent: 'BRING_HOME', entityId: entity.entityId, originalImageDataUrl: orange, idempotencyKey: 'keeper',
   });
   async function update(body: UpdateQqGroupRequest) {
     assert.deepEqual(await creator.json<UpdateQqGroupResponse>(path, 'PATCH', body), body);

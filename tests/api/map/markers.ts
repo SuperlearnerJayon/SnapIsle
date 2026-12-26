@@ -16,7 +16,7 @@ function save(
   who: Browser, entityId: string | null, idempotencyKey: string, extra: Partial<SaveToIslandRequest> = {},
 ) {
   return who.json<SaveToIslandResponse>('/api/me/collections', 'POST', {
-    entityId, idempotencyKey, originalImageDataUrl: orange, ...extra,
+    intent: 'BRING_HOME', entityId, idempotencyKey, originalImageDataUrl: orange, ...extra,
   });
 }
 

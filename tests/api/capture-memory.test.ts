@@ -50,7 +50,7 @@ test('相遇、收藏和摆放分别管理', async t => {
   });
 
   await t.test('再遇保留私名和收起状态，取消收藏使旧码失去该交集', async () => {
-    const first = { entityId: 'E17', originalImageDataUrl: orange, idempotencyKey: 'cat', privateName: '屋檐' };
+    const first = { intent: 'BRING_HOME', entityId: 'E17', originalImageDataUrl: orange, idempotencyKey: 'cat', privateName: '屋檐' };
     const { personalEntity: p, memory } = await a.json<SaveToIslandResponse>(collections, 'POST', first);
     await b.json(collections, 'POST', first);
     const path = collections + '/' + p.personalEntityId;
@@ -80,6 +80,9 @@ test('相遇、收藏和摆放分别管理', async t => {
   });
 
   await t.test('无效保存意图被拒绝', async () => {
+    await a.error(collections, 400, 'VALIDATION_ERROR', 'POST', {
+      entityId: null, originalImageDataUrl: orange, idempotencyKey: 'missing',
+    });
     await a.error(collections, 400, 'VALIDATION_ERROR', 'POST', { ...photo, intent: 'PUBLIC', idempotencyKey: 'bad' });
   });
 

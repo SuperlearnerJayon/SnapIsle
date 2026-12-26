@@ -45,7 +45,7 @@ test('空库：两人从初见钟楼到分享、履约、生成模型与贴纸�
   const path = '/api/entities/' + entityId;
   const detail = () => owner.json<EntityDetailResponse>(path);
   const { personalEntity, memory } = await visitor.json<SaveToIslandResponse>(collections, 'POST', {
-    entityId: null, privateName: '初见', originalImageDataUrl: orange, location, idempotencyKey: 'sunset',
+    intent: 'BRING_HOME', entityId: null, privateName: '初见', originalImageDataUrl: orange, location, idempotencyKey: 'sunset',
   });
   assert.equal(memory.entityId, null);
   // 钟楼走建筑模板；未选类别的私人照片展示本人纪念章。
@@ -72,7 +72,7 @@ test('空库：两人从初见钟楼到分享、履约、生成模型与贴纸�
   await owner.error(contribution.media.thumbUrl, 404, 'NOT_FOUND');
 
   const newName = '夕照钟楼';
-  const vote = await visitor.json<VoteEntityNameResponse>(path + '/vote', 'PUT', { newName, nameSource: 'INDEPENDENT' });
+  const vote = await visitor.json<VoteEntityNameResponse>(path + '/vote', 'PUT', { newName });
   const proposed = vote.names.find(n => n.name === newName);
   assert.ok(proposed);
   await owner.json(path + '/vote', 'PUT', { nameId: proposed.nameId });

@@ -1,6 +1,6 @@
 # 拍一下：识图与确认
 
-先[建立会话](../session/backend.md)。`POST /api/ai/identify` 接收 `IdentifyRequest`：`cropImageDataUrl` 是用户选定的压缩裁片，`location` 可省略或传 `null`，`areaHint?: string` 可传已知的校名或片区名（去掉首尾空白后 1–120 字符）。只知道校名时，传 `areaHint` 即可，不必补一个坐标。裁片不落盘，识图不自动收藏、关联、建档或公开。云端识图仅接收所选裁片和当前有效的公开参照图；不会读取私人收藏中的原片。
+先[建立会话](../session/backend.md)。`POST /api/ai/identify` 接收 `IdentifyRequest`：`cropImageDataUrl` 是用户选定的压缩裁片，须由用户同意查找并提供有效位置或片区。用片区时 `location` 可省略或传 `null`，`areaHint?: string` 可传已知的校名或片区名（去掉首尾空白后 1–120 字符）。只知道校名时，传 `areaHint` 即可，不必补一个坐标。裁片不落盘，识图不自动收藏、关联、建档或公开。云端识图仅接收所选裁片和当前有效的公开参照图；不会读取私人收藏中的原片。
 
 | 返回 | 前端行为 |
 | --- | --- |
@@ -18,7 +18,7 @@
 ```ts
 import type { ApiError, IdentifyRequest, IdentifyResult } from '@/contracts/types';
 
-export async function identify(cropImageDataUrl: string, areaHint?: string) {
+export async function identify(cropImageDataUrl: string, areaHint: string) {
   const body: IdentifyRequest = { cropImageDataUrl, areaHint };
   const response = await fetch('/api/ai/identify', {
     method: 'POST',

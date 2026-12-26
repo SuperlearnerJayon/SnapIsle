@@ -150,8 +150,11 @@ export interface IslandHint {
   createdAt: string;
 }
 
-/** 个人小岛上的主收藏（同一人对同一公共实体仅保留一份主收藏） */
+/** 个人条目；同一用户对同一公共实体只有一份，可仅记录相遇。 */
 export interface PersonalEntity {
+  collected: boolean;
+  /** 上岛必已收藏；收起仍保留坐标。 */
+  onIsland: boolean;
   modelStatus?: EntityModelStatus;
   personalEntityId: string;
   ownerUserId: string;
@@ -256,7 +259,12 @@ export interface IdentifyResult {
  * 6. 第一轮核心 HTTP DTO
  * ========================= */
 
-/** GET /api/me/collections */
+/** GET /api/me/memories：本人的全部相遇，按入库从新到旧，读取不清提示。 */
+export interface ListMyMemoriesResponse {
+  items: GetMemoryResponse[];
+}
+
+/** GET /api/me/collections：仅含已收藏的条目，包括收起的条目。 */
 export interface ListMyCollectionsResponse {
   items: PersonalEntity[];
   /** 空岛时的路过彩蛋访客（无附近数据时标为示例访客，不自动加入收藏） */
@@ -272,11 +280,13 @@ export interface ListMyCollectionsResponse {
 
 /** POST /api/me/collections（先带回家 / 再拍同物新增遇见） */
 export interface SaveToIslandRequest {
+  /** 仅记录不改变已有摆放，也不自动加入收藏。 */
+  intent: 'RECORD' | 'BRING_HOME';
   /** 原图 data URL（首版直接上传，服务端落盘并生成缩略图与受控 URL） */
   originalImageDataUrl: string;
   /** 可选关联公共实体；纯私人带回时传 null */
   entityId: string | null;
-  /** 私人爱称（若已存在该实体的主收藏且未传，则沿用旧私名） */
+  /** 新条目的私人爱称；再遇沿用已有私名 */
   privateName?: string;
   note?: string;
   takenAt?: string;
@@ -371,8 +381,6 @@ export interface VoteEntityNameRequest {
   /** 投票给已有 nameId，或传 newName 提名新外号并投票；两者皆空则撤回当前投票 */
   nameId?: string | null;
   newName?: string | null;
-  /** 仅用于 newName。独立输入前未见公共名称且未使用 AI 建议；省略时不触发撞心。 */
-  nameSource?: 'INDEPENDENT' | 'ASSISTED';
 }
 
 export interface VoteEntityNameResponse {
@@ -380,8 +388,6 @@ export interface VoteEntityNameResponse {
   currentName: string;
   names: EntityName[];
   crownHistory: NameCrownHistoryEntry[];
-  /** 是否触发「独立撞心」（仅在用户未看过公共答案、独立输入同名时为 true） */
-  matchedHeart: boolean;
 }
 
 /* =========================
@@ -615,9 +621,11 @@ export interface EntityModelResponse {
  * 收藏补认、群号及私有表情包
  * ========================= */
 
-/** PATCH /api/me/collections/[personalEntityId]：仅修改本人的私人爱称。 */
+/** PATCH /api/me/collections/[personalEntityId]：至少修改一项；取消收藏同时收起。 */
 export interface UpdateCollectionRequest {
-  privateName: string;
+  privateName?: string;
+  collected?: boolean;
+  onIsland?: boolean;
 }
 
 export interface UpdateCollectionResponse {

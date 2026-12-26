@@ -74,6 +74,7 @@ export const SIMILAR_CATS_FIXTURE = {
 
   /** 4) 用户暂不确定，选择「先带回我的岛」（POST /api/me/collections，entityId = null） */
   savePrivateUnlinkedRequest: {
+    intent: 'BRING_HOME',
     originalImageDataUrl: 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/...',
     entityId: null,
     privateName: '草坪上的害羞橘猫',
@@ -96,6 +97,8 @@ export const SIMILAR_CATS_FIXTURE = {
       ownerUserId: 'U_ALPHA',
       entityId: null,
       privateName: '草坪上的害羞橘猫',
+      collected: true,
+      onIsland: true,
       primaryMemoryId: 'M9',
       coverMedia: {
         mediaId: 'med_m9_private',

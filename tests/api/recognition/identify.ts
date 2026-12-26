@@ -58,7 +58,7 @@ export async function identify(server: DemoServer, model: Awaited<ReturnType<typ
   const collections = '/api/me/collections';
   assert.deepEqual((await user.json<ListMyCollectionsResponse>(collections)).items, []);
   const { memory } = await user.json<SaveToIslandResponse>(collections, 'POST', {
-    originalImageDataUrl: blue, entityId: null, idempotencyKey: 'after-timeout',
+    intent: 'BRING_HOME', originalImageDataUrl: blue, entityId: null, idempotencyKey: 'after-timeout',
   });
   assert.equal(memory.entityId, null);
   assert.ok(!model.requests.some(r => r.includes(blue)), '私人原图不能发给模型');
@@ -69,7 +69,7 @@ export async function identifyStream(server: DemoServer, model: Awaited<ReturnTy
   await user.session();
   await registerCats(user, model);
   const path = '/api/ai/identify';
-  const request: IdentifyRequest = { cropImageDataUrl: orange };
+  const request: IdentifyRequest = { cropImageDataUrl: orange, areaHint: '中心草坪' };
   const recognize = () => user.json<IdentifyResult>(path, 'POST', request);
   model.use('MATCHED');
   const result = await recognize();

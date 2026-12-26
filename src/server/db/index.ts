@@ -1,6 +1,7 @@
 import Database from 'better-sqlite3';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import { entityModelSchema } from '@/server/entity-models/schema';
 import { islandSchema } from '@/server/island';
 import { namingSchema } from '@/server/naming';
 import { archiveSchema, contributionSchema } from '@/server/archive/schema';
@@ -41,6 +42,7 @@ function openStore(): Store {
     db.exec(archiveSchema);
     db.exec(islandSchema);
     db.exec(contributionSchema);
+    db.exec(entityModelSchema);
     db.exec(namingSchema);
     db.exec(commentSchema);
     db.exec(actionSchema);

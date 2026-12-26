@@ -19,6 +19,7 @@ type ArchiveRow = Omit<Entity, 'coverMedia' | 'publicLocation' | 'qqGroupNumber'
 function getEntity({ db }: Store, entityId: string): Entity {
   const row = db.prepare<[string], ArchiveRow>(`
     SELECT ec.*, e.createdAt, e.updatedAt,
+      COALESCE((SELECT status FROM entityModels WHERE entityId = e.entityId), 'IDLE') AS modelStatus,
       (SELECT count(*) FROM contributions WHERE entityId = e.entityId AND status = 'ACTIVE') AS publicPhotoCount,
       (SELECT count(*) FROM personalEntities WHERE entityId = e.entityId) AS keeperCount
     FROM entityCovers ec JOIN entities e ON e.entityId = ec.entityId WHERE ec.entityId = ?`).get(entityId);

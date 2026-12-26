@@ -50,6 +50,7 @@ type CardRow = Omit<PersonalEntity, 'coverMedia' | 'placement' | 'pendingHints'>
 // 按发布顺序标记已读，排除收藏前的种子照，同时能区分同一毫秒发布的照片。
 const cards = `
   SELECT p.personalEntityId, p.ownerUserId, p.entityId, p.privateName, p.primaryMemoryId,
+         COALESCE((SELECT status FROM entityModels WHERE entityId = p.entityId), 'IDLE') AS modelStatus,
          p.modelHint, p.slotIndex, p.createdAt, p.updatedAt, m.mediaId AS coverMediaId,
          e.currentName AS publicCurrentName, c.rowid AS newPhotoRowId, c.createdAt AS newPhotoAt
   FROM personalEntities p

@@ -7,6 +7,7 @@ import { stickerSchema } from '@/server/stickers/schema';
 import { islandSchema } from '@/server/island';
 import { namingSchema } from '@/server/naming';
 import { archiveSchema, contributionSchema } from '@/server/archive/schema';
+import { subscriptionSchema } from '@/server/archive/subscriptions';
 import { actionSchema } from '@/server/actions/schema';
 import { commentSchema } from '@/server/archive/comments';
 import { ledgerSchema } from '@/server/ledger';
@@ -46,6 +47,7 @@ function openStore(): Store {
     db.exec(stickerSchema);
     db.exec(contributionSchema);
     db.exec(entityModelSchema);
+    db.exec(subscriptionSchema);
     db.exec(namingSchema);
     db.exec(commentSchema);
     db.exec(actionSchema);

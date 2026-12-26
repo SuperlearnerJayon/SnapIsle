@@ -19,6 +19,7 @@ export async function identify(server: DemoServer, model: Awaited<ReturnType<typ
   assert.equal(ambiguous.canCreatePublicEntity, false);
   assert.deepEqual(ambiguous.candidates.map(c => c.entityId).sort(), ['E17', 'E18']);
   assert.ok(ambiguous.candidates.every(c => c.reason.length > 0));
+  assert.ok(ambiguous.candidates.every(c => c.distanceMeters === null), '手选片区不能冒充实测距离');
   assert.ok(model.requests.some(r => r.includes(orange)), '选定裁片应送到模型');
   model.use('MATCHED');
   const matched = await recognize();

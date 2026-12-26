@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import test from 'node:test';
 import { publicArchive, sharedEntity } from './archive/contributions';
 import { anotherEncounter, recoverOriginal } from './island/collections';
@@ -21,5 +22,6 @@ test('拍拍岛首轮 API 联调', { timeout: 60_000 }, async t => {
   await t.test('甲私存、乙公开与撤回，旧公开链接失效，双方私照完好', () => sharedEntity(server));
   await t.test('拒绝纯软件建档，真实钟楼撤回末图后保留无图档案', () => publicArchive(server));
   await t.test('独立撞心、换票和撤票不覆盖私人爱称', () => voteAndRename(server));
+  assert.equal(model.requests.length, 0, '私存、公开和建档都不应自动向模型发送照片');
   await t.test('相似猫交给人选，超时和解析失败均不等于未命中', () => identify(server, model));
 });

@@ -38,6 +38,9 @@ export async function sharedEntity(server: DemoServer) {
   assert.ok(items.find(card => card.entityId === 'E17')?.pendingHints.some(h => h.kind === 'NEW_PUBLIC_PHOTO'));
   const alpha = await a.json<EntityDetailResponse>(detailPath);
   assert.equal(alpha.viewerPersonal?.personalEntity.privateName, '石墩上的小阿橘');
+  const refreshed = await a.json<ListMyCollectionsResponse>('/api/me/collections');
+  assert.equal(refreshed.items.find(card => card.entityId === 'E17')?.pendingHints
+    .some(h => h.kind === 'NEW_PUBLIC_PHOTO'), false, '看过新照片后应消除提示');
   assert.ok(alpha.contributions.some(c => c.contributionId === id && c.status === 'ACTIVE'));
   assert.ok(!JSON.stringify(alpha).includes('私人雪天笔记'));
   const beta = await b.json<EntityDetailResponse>(detailPath);
@@ -77,6 +80,8 @@ export async function publicArchive(server: DemoServer) {
   await user.error('/api/entities', 422, 'NON_PHYSICAL_ENTITY', 'POST', {
     ...request, initialPublicName: 'ChatGPT', summary: '网页上的 AI 聊天软件', idempotencyKey: 'software',
   });
+  await user.error('/api/entities', 400, 'VALIDATION_ERROR', 'POST', { ...request, location: null });
+  await user.error('/api/entities', 400, 'VALIDATION_ERROR', 'POST', { ...request, creationReason: 'TIMEOUT' });
   const created = await user.json<CreatePublicEntityResponse>('/api/entities', 'POST', request);
   const again = await user.json<CreatePublicEntityResponse>('/api/entities', 'POST', request);
   assert.equal(again.entity.entityId, created.entity.entityId);
@@ -96,5 +101,9 @@ export async function publicArchive(server: DemoServer) {
   assert.equal(after.entity.publicPhotoCount, 0);
   assert.deepEqual(after.contributions, []);
   assert.deepEqual(after.crownHistory, before.crownHistory);
+  const retry = await user.json<CreatePublicEntityResponse>('/api/entities', 'POST', request);
+  assert.equal(retry.contribution.contributionId, created.contribution.contributionId);
+  assert.equal(retry.contribution.status, 'REVOKED', '迟到的建档重试不能重新公开已撤回的照片');
+  await inaccessible(other, created.contribution.media);
   await user.image(created.memory.media.originalUrl);
 }

@@ -10,7 +10,9 @@ const collections = '/api/me/collections';
 export async function recoverOriginal(server: DemoServer) {
   const me = server.browser();
   await me.error(collections, 401, 'UNAUTHORIZED');
-  const { userId } = await me.session();
+  const { userId, coinsAvailable, coinsFrozen } = await me.session();
+  assert.equal(coinsAvailable, 100);
+  assert.equal(coinsFrozen, 0);
   const empty = await me.json<ListMyCollectionsResponse>(collections);
   assert.deepEqual(empty.items, []);
   if (empty.guestVisitor) assert.equal(empty.guestVisitor.isNearby, false);
@@ -32,7 +34,9 @@ export async function recoverOriginal(server: DemoServer) {
 
   await server.stop();
   await server.start();
-  assert.equal((await me.session()).userId, userId);
+  const returned = await me.session();
+  assert.equal(returned.userId, userId);
+  assert.equal(returned.coinsAvailable, 100, '重新进岛不能重复领币');
   const { items } = await me.json<ListMyCollectionsResponse>(collections);
   assert.equal(items.length, 2);
   const card = items.find(item => item.personalEntityId === saved.personalEntity.personalEntityId);

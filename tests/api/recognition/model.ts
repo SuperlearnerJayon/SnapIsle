@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 
 /** 只替换外部的模型服务；候选召回、解析、授权和写入都走真实后端。 */
 export async function startVisionStub() {
-  let scenario: 'AMBIGUOUS' | 'MATCHED' | 'NO_MATCH' | 'BROKEN' | 'TIMEOUT' = 'AMBIGUOUS';
+  let scenario: 'AMBIGUOUS' | 'MATCHED' | 'NO_MATCH' | 'REJECTED_NON_PHYSICAL' | 'BROKEN' | 'TIMEOUT' = 'AMBIGUOUS';
   const requests: string[] = [];
   const server = createServer(async (req, res) => {
     if (req.url !== '/v1/chat/completions' || req.method !== 'POST') {
@@ -25,6 +25,8 @@ export async function startVisionStub() {
       content = '这不是结构化识别结果';
     } else if (task.startsWith('SNAPISLE_FINGERPRINT')) {
       content = JSON.stringify({ visualSummary: '橘白猫', suggestedModelHint: 'cat', keywords: ['橘白猫', '白袜', '左耳'] });
+    } else if (task.startsWith('SNAPISLE_RANK') && scenario === 'REJECTED_NON_PHYSICAL') {
+      content = JSON.stringify({ status: scenario, candidates: [], rejectionReason: '这是一个聊天软件界面' });
     } else if (task.startsWith('SNAPISLE_RANK')) {
       const candidates = scenario === 'MATCHED' ? [{ ...cats[1], confidence: 0.98 }] : cats;
       content = JSON.stringify({ status: scenario, candidates: scenario === 'NO_MATCH' ? [] : candidates });

@@ -1,10 +1,13 @@
 import test from 'node:test';
 import { publicArchive, sharedEntity } from './archive/contributions';
 import { anotherEncounter, recoverOriginal } from './island/collections';
+import { verifyDecay } from './naming/popularity';
 import { voteAndRename } from './naming/vote';
 import { identify } from './recognition/identify';
 import { startVisionStub } from './recognition/model';
 import { DemoServer } from './support/server';
+
+test('AUR 半衰期、跨年换名和同分保留现名', verifyDecay);
 
 test('拍拍岛首轮 API 联调', { timeout: 60_000 }, async t => {
   const model = await startVisionStub();

@@ -29,6 +29,11 @@ export async function identify(server: DemoServer, model: Awaited<ReturnType<typ
   const none = await recognize();
   assert.equal(none.status, 'NO_MATCH');
   assert.equal(none.canCreatePublicEntity, true);
+  model.use('REJECTED_NON_PHYSICAL');
+  const rejected = await recognize();
+  assert.equal(rejected.status, 'REJECTED_NON_PHYSICAL');
+  assert.equal(rejected.canCreatePublicEntity, false);
+  assert.ok(rejected.rejectionReason);
   model.use('BROKEN');
   await user.error(path, 502, 'IDENTIFY_PARSE_FAILED', 'POST', request);
   model.use('TIMEOUT');

@@ -14,6 +14,11 @@ next-env.d.ts
 *.sqlite-shm
 *.sqlite-wal
 
+# Local agent tooling (local-only, never commit to shared repo)
+.codegraph/
+openspec/
+.openspec/
+
 # Environment & secrets (NEVER commit)
 .env
 .env.local

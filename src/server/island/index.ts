@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type {
+  LinkCollectionRequest, LinkCollectionResponse, UpdateCollectionRequest, UpdateCollectionResponse,
   EntityDetailResponse, GeoPoint, GetMemoryResponse, IslandModelHint, IslandPlacement,
   ListMyCollectionsResponse, Memory, PersonalEntity, SaveToIslandRequest, SaveToIslandResponse,
 } from '@/contracts/types';
@@ -95,6 +96,50 @@ function openCard(store: Store, row: CardRow): PersonalEntity {
 export function listCollections(store: Store, userId: string): ListMyCollectionsResponse {
   const rows = store.db.prepare<[string], CardRow>(`${cards} ORDER BY p.slotIndex`).all(userId);
   return { items: rows.map(toCard), guestVisitor: null };
+}
+
+function ownedCard({ db }: Store, userId: string, personalEntityId: string): CardRow {
+  const row = db.prepare<[string, string], CardRow>(`${cards} AND p.personalEntityId = ?`).get(userId, personalEntityId);
+  if (!row) throw new DomainError('NOT_FOUND', '找不到这份收藏');
+  return row;
+}
+
+export function updateCollection(
+  store: Store, userId: string, personalEntityId: string, { privateName }: UpdateCollectionRequest,
+): UpdateCollectionResponse {
+  const { db } = store;
+  return db.transaction(() => {
+    const card = ownedCard(store, userId, personalEntityId);
+    if (privateName === card.privateName) return { personalEntity: toCard(card) };
+    db.prepare(`UPDATE personalEntities SET privateName = ?, updatedAt = ?
+      WHERE ownerUserId = ? AND personalEntityId = ?`).run(privateName, new Date().toISOString(), userId, personalEntityId);
+    return { personalEntity: toCard(ownedCard(store, userId, personalEntityId)) };
+  }).immediate();
+}
+
+export function linkCollection(
+  store: Store, userId: string, personalEntityId: string, { entityId }: LinkCollectionRequest,
+): LinkCollectionResponse {
+  const { db } = store;
+  return db.transaction(() => {
+    const card = ownedCard(store, userId, personalEntityId);
+    // 关联只能从空值设为一个固定目标，因此同目标的重试不需要另存请求键。
+    if (card.entityId === entityId) return { personalEntity: toCard(card) };
+    if (!db.prepare('SELECT 1 FROM entities WHERE entityId = ?').get(entityId)) {
+      throw new DomainError('NOT_FOUND', '找不到关联的公共档案');
+    }
+    const existing = db.prepare<[string, string], Pick<CardRow, 'personalEntityId'>>(`
+      SELECT personalEntityId FROM personalEntities WHERE ownerUserId = ? AND entityId = ?
+    `).get(userId, entityId);
+    if (existing) {
+      throw new DomainError('CONFLICT', '这个档案已有主收藏', { existingPersonalEntityId: existing.personalEntityId });
+    }
+    if (card.entityId !== null) throw new DomainError('CONFLICT', '已关联的收藏不能换绑');
+    db.prepare(`UPDATE personalEntities SET entityId = ?, updatedAt = ?,
+      seenContributionRowId = (SELECT COALESCE(MAX(rowid), 0) FROM contributions)
+      WHERE ownerUserId = ? AND personalEntityId = ?`).run(entityId, new Date().toISOString(), userId, personalEntityId);
+    return { personalEntity: toCard(ownedCard(store, userId, personalEntityId)) };
+  }).immediate();
 }
 
 type MemoryRow = Omit<Memory, 'media' | 'location'> & { mediaId: string } & (

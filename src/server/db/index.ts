@@ -7,6 +7,7 @@ import { archiveSchema, contributionSchema } from '@/server/archive/schema';
 import { actionSchema } from '@/server/actions/schema';
 import { commentSchema } from '@/server/archive/comments';
 import { migrateLedger } from '@/server/ledger';
+import { mapSchema } from '@/server/map/schema';
 
 export interface Store {
   db: Database.Database;
@@ -43,6 +44,7 @@ function openStore(): Store {
     db.exec(namingSchema);
     db.exec(commentSchema);
     db.exec(actionSchema);
+    db.exec(mapSchema);
     migrateLedger(db);
   }).immediate();
   return { db, uploadDir };

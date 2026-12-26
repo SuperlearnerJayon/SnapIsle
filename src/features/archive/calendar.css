@@ -1,6 +1,8 @@
 /* Keep the edge hit areas generous without creating a horizontal scroll range. */
-body:has(.islandArchive, .entityPage) {
-  overflow-x: clip;
+@media (max-width: 790px) {
+  .page.islandArchive, .page.entityPage {
+    overflow-x: clip;
+  }
 }
 @media (max-width: 660px) {
   body:has(.pictureBook) .bank {

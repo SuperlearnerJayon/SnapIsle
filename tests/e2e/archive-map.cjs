@@ -95,6 +95,7 @@ function save(client, entityId, privateName, year, fixture = entityId) {
       assert.ok(edge === '上一页' ? center < cover.x : center > cover.x + cover.width);
       assert.ok(Math.abs(arrow.y + arrow.height/2 - cover.y - cover.height/2) < 2);
     }
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await shot('book');
     const touch = await page.context().newCDPSession(page);
     async function swipe(locator, direction) {

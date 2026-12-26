@@ -1,6 +1,6 @@
 # 小岛实体外观：异步 Three.js 模型
 
-先[建立会话](../session/backend.md)。按公共 `entityId` 请求 `/api/entities/[entityId]/model`，同一实体可共用外观；纯私存没有公共 `entityId`，直接用 `modelHint`。
+先[建立会话](../session/backend.md)。按公共 `entityId` 请求 `/api/entities/[entityId]/model`，同一实体可共用外观；纯私存没有公共 `entityId`，可用本人 `GET /api/me/memories/[memoryId]/keepsake?part=model` 即时展示（前端 PR #8），也可沿用 `modelHint`。
 
 | 方法 | 行为 |
 | --- | --- |
@@ -24,7 +24,7 @@ export async function fetchModel(entityId: string, method: 'GET' | 'POST' = 'GET
 }
 ```
 
-点击「生成」用 `fetchModel(entityId, 'POST')`；`PENDING` 或 `GENERATING` 每隔几秒调用 `fetchModel(entityId)`，到其他状态或视图卸载时停。只有 `READY` 且 `spec` 有值才替换渲染；其他状态继续展示预制件。替换时沿用 `personalEntityId`、`primaryMemoryId`、`placement`，拾取保持定位本人收藏、找回本人原片。
+点击「生成」用 `fetchModel(entityId, 'POST')`；`PENDING` 或 `GENERATING` 每隔几秒调用 `fetchModel(entityId)`，到其他状态或视图卸载时停。只有 `READY` 且 `spec` 有值才替换渲染；其他状态继续展示本人 `keepsake` 或预制件。替换时沿用 `personalEntityId`、`primaryMemoryId`、`placement`，拾取保持定位本人收藏、找回本人原片。
 
 ## v1 几何
 
@@ -50,6 +50,6 @@ type EntityThreeModelSpec = {
 
 ## 服务端配置与隐私
 
-在服务端项目根目录用 `pnpm exec tsx scripts/model-worker.ts` 启动独立 worker；它与 Web 服务指向同一个 SQLite 数据库。该命令读取进程环境变量；用 `.env.local` 管理配置时可用 `pnpm exec tsx --env-file=.env.local scripts/model-worker.ts` 显式加载。任务持久保存，worker 启动时继续待办并恢复中断任务，慢任务最多并行 2 个。部署时把模型配置给 worker：`SNAPISLE_MODEL3D_PROVIDER=openai` 使用 `OPENAI_BASE_URL` / `OPENAI_API_KEY`，`deepseek` 使用 `DEEPSEEK_BASE_URL` / `DEEPSEEK_API_KEY`；`SNAPISLE_MODEL3D_MODEL` 指定支持看图的慢模型，`SNAPISLE_MODEL3D_TIMEOUT_MS` 设置毫秒超时（默认 `180000`）。基础地址上会追加 `/chat/completions`。模型名与超时独立于实时识图配置，凭据不进浏览器。
+在服务端项目根目录用 `pnpm exec tsx scripts/model-worker.ts` 启动独立 worker；它与 Web 服务指向同一个 SQLite 数据库。该命令读取进程环境变量；用 `.env.local` 管理配置时可用 `pnpm exec tsx --env-file=.env.local scripts/model-worker.ts` 显式加载。任务持久保存，worker 启动时继续待办并恢复中断任务，慢任务最多并行 2 个。部署时把模型配置给 worker：`SNAPISLE_MODEL3D_PROVIDER=openai` 使用 `OPENAI_BASE_URL` / `OPENAI_API_KEY`，`deepseek` 使用 `DEEPSEEK_BASE_URL` / `DEEPSEEK_API_KEY`；`SNAPISLE_MODEL3D_MODEL` 指定支持看图的慢模型，`SNAPISLE_MODEL3D_TIMEOUT_MS` 设置毫秒超时（默认 `180000`；慢模型演示实测接近此时限，建议显式配置 `240000`）。基础地址上会追加 `/chat/completions`。模型名与超时独立于实时识图配置，凭据不进浏览器。
 
-生成仅使用当前有效的公开缩略图；不发送私人收藏原片、回信或贴纸。来源公开图撤回后，对应产物立即停用，迟到的任务结果也作废；刷新 GET 的状态后若无 `spec`，应移除旧的生成外观并回到 `modelHint`。
+生成仅使用当前有效的公开缩略图；不发送私人收藏原片、回信或贴纸。来源公开图撤回后，对应产物立即停用，迟到的任务结果也作废；刷新 GET 的状态后若无 `spec`，应移除旧的生成外观并回到本人 `keepsake` 或 `modelHint`。

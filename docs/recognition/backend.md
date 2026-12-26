@@ -19,4 +19,7 @@
 
 `SNAPISLE_IDENTIFY_PROVIDER` 取 `deepseek`（默认）或 `openai`。按选项配置对应的 `DEEPSEEK_API_KEY` 或 `OPENAI_API_KEY`。兼容服务可用同前缀的 `*_BASE_URL` 和 `*_VISION_MODEL` 覆盖默认值。基础地址应包含服务端需要的版本段，程序会追加 `/chat/completions`。密钥只放在服务端。
 
+- `deepseek`：默认模型 `deepseek-flash`，请求完整 JSON 响应。
+- `openai`：默认模型 `gpt-6.2-sol`。使用兼容服务时，将 `OPENAI_BASE_URL` 指向签发密钥的服务。指纹和精排都请求 `stream: true`，服务端按顺序拼接 SSE 中的 `delta.content`，也接受直接返回的完整 JSON。前端仍只收一次 `IdentifyResult`。流提前结束或内容无法解析时返回 `502 IDENTIFY_PARSE_FAILED`，不能将半截结果用于建档。
+
 当前位置用于筛选 3 公里内的公开档案，无定位时跳过距离筛选。指纹提取和最多 5 张公开缩略图的比对共用 `SNAPISLE_IDENTIFY_TIMEOUT_MS`（默认 20 秒）。没有可用模型配置时识图返回 `500 INTERNAL_ERROR`，仍可走[私人收藏](../island/backend.md)。

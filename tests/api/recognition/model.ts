@@ -1,9 +1,25 @@
 import { once } from 'node:events';
-import { createServer } from 'node:http';
+import { createServer, type ServerResponse } from 'node:http';
+import { setImmediate } from 'node:timers/promises';
+
+async function streamReply(res: ServerResponse, content: string, truncated: boolean) {
+  const event = (delta: object, finish_reason: string | null = null) =>
+    `data: ${JSON.stringify({ choices: [{ index: 0, delta, finish_reason }] })}\r\n\r\n`;
+  res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+  res.write(event({ role: 'assistant' }));
+  const bytes = Buffer.from(event({ content: content.slice(0, 10) }) + event({ content: content.slice(10) }));
+  // 故意把中文字符切在两次写入之间，模型的事件边界与网络分块无关。
+  const cut = bytes.findIndex(byte => byte >= 0x80) + 1;
+  res.write(bytes.subarray(0, cut));
+  await setImmediate();
+  res.write(bytes.subarray(cut));
+  // 即使已收到能解析的 JSON，缺失结束信号也不能当成成功。
+  res.end(truncated ? '' : event({}, 'stop') + 'data: [DONE]\r\n\r\n');
+}
 
 /** 只替换外部的模型服务；候选召回、解析、授权和写入都走真实后端。 */
-export async function startVisionStub() {
-  let scenario: 'AMBIGUOUS' | 'MATCHED' | 'NO_MATCH' | 'REJECTED_NON_PHYSICAL' | 'BROKEN' | 'TIMEOUT' = 'AMBIGUOUS';
+export async function startVisionStub(transport: 'json' | 'stream' = 'json') {
+  let scenario: 'AMBIGUOUS' | 'MATCHED' | 'NO_MATCH' | 'REJECTED_NON_PHYSICAL' | 'BROKEN' | 'TIMEOUT' | 'TRUNCATED' | 'JSON_REPLY' = 'AMBIGUOUS';
   const requests: string[] = [];
   const server = createServer(async (req, res) => {
     if (req.url !== '/v1/chat/completions' || req.method !== 'POST') {
@@ -13,8 +29,15 @@ export async function startVisionStub() {
     let body = '';
     for await (const chunk of req) body += chunk;
     requests.push(body);
-    if (scenario === 'TIMEOUT') return; // 让调用方的超时机制中止请求。
-    const { messages } = JSON.parse(body) as { messages: { content: string }[] };
+    const { messages, stream } = JSON.parse(body) as { messages: { content: string }[]; stream?: boolean };
+    if ((stream === true) !== (transport === 'stream')) {
+      res.writeHead(400).end();
+      return;
+    }
+    if (scenario === 'TIMEOUT') {
+      if (stream) res.writeHead(200, { 'Content-Type': 'text/event-stream' }).write(': waiting\n\n');
+      return;
+    }
     const task = messages[0].content;
     const cats = [
       { entityId: 'E17', confidence: 0.64, reason: '左耳缺口' },
@@ -28,10 +51,15 @@ export async function startVisionStub() {
     } else if (task.startsWith('SNAPISLE_RANK') && scenario === 'REJECTED_NON_PHYSICAL') {
       content = JSON.stringify({ status: scenario, candidates: [], rejectionReason: '这是一个聊天软件界面' });
     } else if (task.startsWith('SNAPISLE_RANK')) {
-      const candidates = scenario === 'MATCHED' ? [{ ...cats[1], confidence: 0.98 }] : cats;
-      content = JSON.stringify({ status: scenario, candidates: scenario === 'NO_MATCH' ? [] : candidates });
+      const status = scenario === 'JSON_REPLY' || scenario === 'TRUNCATED' ? 'MATCHED' : scenario;
+      const candidates = status === 'MATCHED' ? [{ ...cats[1], confidence: 0.98 }] : cats;
+      content = JSON.stringify({ status, candidates: status === 'NO_MATCH' ? [] : candidates });
     } else {
       res.writeHead(400).end();
+      return;
+    }
+    if (stream && scenario !== 'JSON_REPLY') {
+      await streamReply(res, content, scenario === 'TRUNCATED' && task.startsWith('SNAPISLE_RANK'));
       return;
     }
     res.setHeader('Content-Type', 'application/json');

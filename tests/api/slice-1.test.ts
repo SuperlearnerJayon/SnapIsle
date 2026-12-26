@@ -4,7 +4,7 @@ import { publicArchive, sharedEntity } from './archive/contributions';
 import { anotherEncounter, recoverOriginal } from './island/collections';
 import { verifyDecay } from './naming/popularity';
 import { voteAndRename } from './naming/vote';
-import { identify } from './recognition/identify';
+import { identify, identifyStream } from './recognition/identify';
 import { startVisionStub } from './recognition/model';
 import { DemoServer } from './support/server';
 
@@ -24,4 +24,14 @@ test('拍拍岛首轮 API 联调', { timeout: 60_000 }, async t => {
   await t.test('独立撞心、换票和撤票不覆盖私人爱称', () => voteAndRename(server));
   assert.equal(model.requests.length, 0, '私存、公开和建档都不应自动向模型发送照片');
   await t.test('相似猫交给人选，超时和解析失败均不等于未命中', () => identify(server, model));
+});
+
+test('OpenAI 两阶段流式识图：中文分片、精排中断、读取超时和整包 JSON', { timeout: 30_000 }, async t => {
+  const model = await startVisionStub('stream');
+  t.after(() => model.close());
+  const server = new DemoServer(model.url, 'openai');
+  t.after(() => server.stop());
+  server.seed();
+  await server.start();
+  await identifyStream(server, model);
 });

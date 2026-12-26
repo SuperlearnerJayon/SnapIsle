@@ -49,3 +49,25 @@ export async function identify(server: DemoServer, model: Awaited<ReturnType<typ
   assert.equal(memory.entityId, null);
   assert.ok(!model.requests.some(r => r.includes(blue)), '私人原图不能发给模型');
 }
+
+export async function identifyStream(server: DemoServer, model: Awaited<ReturnType<typeof startVisionStub>>) {
+  const user = server.browser();
+  await user.session();
+  const path = '/api/ai/identify';
+  const request: IdentifyRequest = { cropImageDataUrl: orange };
+  const recognize = () => user.json<IdentifyResult>(path, 'POST', request);
+  model.use('MATCHED');
+  const result = await recognize();
+  assert.equal(result.status, 'MATCHED');
+  assert.equal(result.visualSummary, '橘白猫');
+  assert.equal(result.candidates[0].entityId, 'E18');
+  assert.equal(result.candidates[0].reason, '前爪白袜');
+  model.use('TRUNCATED');
+  await user.error(path, 502, 'IDENTIFY_PARSE_FAILED', 'POST', request);
+  model.use('TIMEOUT');
+  const timeout = await recognize();
+  assert.equal(timeout.status, 'TIMEOUT');
+  assert.equal(timeout.canCreatePublicEntity, false);
+  model.use('JSON_REPLY');
+  assert.equal((await recognize()).status, 'MATCHED');
+}

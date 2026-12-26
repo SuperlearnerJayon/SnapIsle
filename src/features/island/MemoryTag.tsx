@@ -225,7 +225,7 @@ function Tag({ item, anchor, close, open }: Props) {
         <div className={styles.lift}>
           <div className={styles.card} style={{ transform: `rotateY(calc(${turn * 180}deg + var(--drag, 0deg)))` }}>
             <div className={styles.edge} aria-hidden="true" />
-            <div className={styles.front} inert={back}>
+            <div className={styles.front} inert={back} aria-hidden={back}>
               <div className={styles.photo}>
                 <Photo src={(memory?.media ?? item.coverMedia).thumbUrl} alt={current.privateName} />
               </div>
@@ -240,7 +240,7 @@ function Tag({ item, anchor, close, open }: Props) {
                 <button type="button" className={styles.primary} onClick={() => flip()}><Rotate3D size={17} />翻面</button>
               </div>
             </div>
-            <div className={styles.back} inert={!back}>
+            <div className={styles.back} inert={!back} aria-hidden={!back}>
               {dismiss}
               {current.entityId && (
                 <button className={styles.original} type="button" aria-label="查看原片" onClick={open}>

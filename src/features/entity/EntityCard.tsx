@@ -10,14 +10,19 @@ import {
   ImagePlus,
   Send,
   ChevronRight,
-  Users,
+  ArrowLeft,
 } from 'lucide-react';
 import Link from 'next/link';
 import type { PersonalEntity, UpdateCollectionRequest } from '@/contracts/types';
+import { usePathname } from 'next/navigation';
+import { PhotoTimeline } from './PhotoTimeline';
+import { DiscussionGroup, PrivateSticker } from './ArchiveTools';
+import { useDetail } from './useDetail';
+import './story.css';
 import Squeeze from './Squeeze';
 import { preview, api, server, message } from '@/client/api';
 import { useResource } from '@/client/useResource';
-import { dateText, Photo, Sheet, Loading, Top } from '@/ui/common';
+import { dateText, Photo, Sheet, Loading } from '@/ui/common';
 import type { EntityComment } from '@/contracts/types';
 import { ModelControl, CollectionTools } from './PersonalTools';
 import { LinkMemory } from './LinkMemory';
@@ -42,6 +47,7 @@ export function EntityCard({
     [busy, wait] = useState(false),
     [failure, warn] = useState(''),
     [notice, notify] = useState('');
+  const pathname = usePathname();
   const id = memoryId || initial.primaryMemoryId;
   const { data, error, reload } = useResource(
     useCallback(async () => {
@@ -97,7 +103,7 @@ export function EntityCard({
       {memory ? (
         <>
           {toy ? (
-            <Squeeze id={id} />
+            <Squeeze memoryId={id} />
           ) : (
             <button
               className={'cover ' + (zoom ? 'zoom' : '')}
@@ -130,7 +136,7 @@ export function EntityCard({
             {item.entityId ? (
               <>
                 <small>大家叫它「{item.publicCurrentName}」</small>
-                <Link className="primary" href={'/e/' + encodeURIComponent(item.entityId)}>
+                <Link className="primary" href={'/e/' + encodeURIComponent(item.entityId) + (pathname === '/archive' ? '?from=archive' : '')}>
                   看看它的后来 <ArrowUpRight size={18} />
                 </Link>
                 {!preview && <ModelControl id={item.entityId} />}
@@ -148,8 +154,38 @@ export function EntityCard({
     </Sheet>
   );
 }
-export function EntityDetail({ id }: { id: string }) {
-  const { data, error, reload } = useResource(useCallback(() => api().then((a) => a.detail(id)), [id]));
+type PageNavigation = {
+  currentEntry: NavigationHistoryEntry | null;
+  entries(): NavigationHistoryEntry[];
+};
+
+function EntityTop({ from, contribution }: { from: string | null; contribution: string | null }) {
+  const pathname = from === 'archive' ? '/archive' : '/map';
+  const fallback = from === 'archive' && contribution ? '/archive?tab=updates' : pathname;
+  return (
+    <header className="top">
+      <Link className="circle" href={fallback} aria-label="返回" onNavigate={(event) => {
+        // When opened from a book page, go back to its exact tab and query, including page ID.
+        const nav = (window as Window & { navigation?: PageNavigation }).navigation;
+        const previous = nav?.currentEntry && nav.entries()[nav.currentEntry.index - 1]?.url;
+        if (previous && new URL(previous).origin === location.origin && new URL(previous).pathname === pathname) {
+          event.preventDefault();
+          window.history.back();
+        }
+      }}><ArrowLeft /></Link>
+      <strong>实体档案</strong>
+      <span className="topTag">{preview ? '本机样例' : '拍拍岛'}</span>
+    </header>
+  );
+}
+
+export function EntityDetail({ id, from, contribution }: {
+  id: string;
+  from: string | null;
+  contribution: string | null;
+}) {
+  const { data, error, reload, selected, select } = useDetail(id, contribution);
+  const [wallet, updateWallet] = useState(0);
   const [name, setName] = useState(''),
     [note, write] = useState(''),
     [shareMemory, setShareMemory] = useState(''),
@@ -159,40 +195,20 @@ export function EntityDetail({ id }: { id: string }) {
     [large, zoom] = useState(''),
     [commentOpen, setCommentOpen] = useState(false),
     [commentDraft, setCommentDraft] = useState('');
+  useEffect(() => {
+    if (!msg || share) return;
+    const timer = setTimeout(() => status(''), 4500);
+    return () => clearTimeout(timer);
+  }, [msg, share]);
   if (!data)
     return (
       <main className="page">
+        <EntityTop from={from} contribution={contribution} />
         <Loading error={error} retry={reload} />
       </main>
     );
-  const e = data.entity,
-    viewer = data.viewerPersonal,
-    photos = [
-      ...(viewer?.memories.map((m) => ({
-        key: m.memoryId,
-        photo: m.media.originalUrl,
-        title: m.note || '我的照片',
-        date: m.takenAt,
-        owner: '我',
-        mine: true,
-        contributionId: m.activeContributionId,
-      })) ?? []),
-      ...data.contributions
-        .filter(
-          (c) =>
-            c.status === 'ACTIVE' &&
-            !viewer?.memories.some((m) => m.activeContributionId === c.contributionId),
-        )
-        .map((c) => ({
-          key: c.contributionId,
-          photo: c.media.originalUrl,
-          title: c.caption || '有人也记下了它',
-          date: c.takenAt,
-          owner: c.authorNickname,
-          mine: false,
-          contributionId: c.contributionId,
-        })),
-    ].sort((a, b) => a.date.localeCompare(b.date));
+  const e = data.entity;
+  const viewer = data.viewerPersonal;
   async function vote(existing?: string, remove = false) {
     if (!existing && !name.trim()) return;
     wait(true);
@@ -217,11 +233,12 @@ export function EntityDetail({ id }: { id: string }) {
     wait(true);
     status('');
     try {
-      await (await api()).publish(id, { memoryId: shareMemory, caption: note.trim() });
+      const { contribution } = await (await api()).publish(id, { memoryId: shareMemory, caption: note.trim() });
+      await reload();
+      select(contribution.contributionId);
       showShare(false);
       write('');
       setShareMemory('');
-      reload();
       status('这张照片已公开到档案');
     } catch (x) {
       status(message(x));
@@ -234,7 +251,8 @@ export function EntityDetail({ id }: { id: string }) {
     wait(true);
     try {
       await (await api()).revoke(contributionId);
-      reload();
+      if (selected === contributionId) select(null);
+      await reload();
       status('照片已从公共档案撤回');
     } catch (x) {
       status(message(x));
@@ -260,37 +278,27 @@ export function EntityDetail({ id }: { id: string }) {
   }
   return (
     <main className="page entityPage">
-      <Top title="实体档案" back="/map" />
-      <section className="entityHero">
-        {e.coverMedia && <Photo src={e.coverMedia.originalUrl} alt={e.currentName} />}
-        <div className="entityOverlay">
-          <span>现实中的一件事 · {e.publicLocation.zoneLabel}</span>
-          <h1>{e.currentName}</h1>
-          <p>{e.summary}</p>
-          <div>
-            <span>
-              <Heart size={15} />
-              {e.keeperCount} 个偏爱
-            </span>
-            <span>
-              <ImagePlus size={15} />
-              {e.publicPhotoCount} 张后来
-            </span>
-          </div>
-        </div>
-      </section>
-      <section className="identity">
-        <span className="eyebrow">它的身份证</span>
+      <EntityTop from={from} contribution={contribution} />
+      {error && <button className="textBtn" onClick={reload}>更新失败，点此重新读取档案</button>}
+      <header className="storyTitle">
         <div>
-          <b>{e.currentName}</b>
-          <small>
-            {e.publicLocation.zoneLabel} · 实体 {e.entityId}
-          </small>
+          <h1>{e.currentName}</h1>
+          <span><Heart size={14} /> {e.keeperCount} 个偏爱</span>
         </div>
-        <Link href={'/map?entity=' + encodeURIComponent(id)} className="basic identityMap">
-          <MapPin size={16} />
-          在地图上看
+        <Link href={'/map?entity=' + encodeURIComponent(id)}>
+          <MapPin size={15} /> {e.publicLocation.zoneLabel} · 在地图上看 <ChevronRight size={14} />
         </Link>
+      </header>
+      <PhotoTimeline detail={data} selected={selected} select={select} />
+      <section className="storyIdentity">
+        <small>公共档案 · {dateText(e.createdAt)} 建档 · {e.publicPhotoCount} 张照片</small>
+        <p>{e.summary}</p>
+        <div>
+          <Link className="textBtn" href={'/capture?entity=' + encodeURIComponent(id)}>
+            <ImagePlus size={16} />拍下它
+          </Link>
+          {!preview && <PrivateSticker entity={e} refreshBalance={() => updateWallet((v) => v + 1)} />}
+        </div>
       </section>
       {viewer && (
         <section className="my-memory">
@@ -313,84 +321,51 @@ export function EntityDetail({ id }: { id: string }) {
           </Link>
         </section>
       )}
-      <section className="timelineHead">
-        <div>
-          <span className="eyebrow">时间在这里经过</span>
-          <h2>
-            它的后来 <em>{photos.length}</em>
-          </h2>
-        </div>
-        {viewer?.memories.some((m) => !m.activeContributionId) ? (
-          <button
-            className="basic"
-            onClick={() => {
-              status('');
-              setShareMemory(viewer.memories.find((m) => !m.activeContributionId)!.memoryId);
-              showShare(true);
-            }}
-          >
-            <ImagePlus size={17} />
-            分享一张
-          </button>
-        ) : (
-          <Link className="basic" href={'/capture?entity=' + encodeURIComponent(id)}>
-            拍下它
-          </Link>
-        )}
-      </section>
-      {photos.length ? (
-        <section className="timeline">
-          {photos.map((p, i) => (
-            <article className="memoryCard" key={p.key}>
-              <div className="memoryRail">
-                <i />
-                <small>{new Date(p.date).getFullYear()}</small>
-              </div>
-              <button className="memoryPhoto" onClick={() => zoom(p.photo)}>
-                <Photo src={p.photo} alt={p.title} />
-                <span>
-                  <Maximize2 size={16} />
-                </span>
+      {viewer && (
+        <>
+          <section className="timelineHead">
+            <h2>我的原片 <em>{viewer.memories.length}</em></h2>
+            {viewer.memories.some((m) => !m.activeContributionId) && (
+              <button className="basic" onClick={() => {
+                status('');
+                write('');
+                setShareMemory(viewer.memories.find((m) => !m.activeContributionId)!.memoryId);
+                showShare(true);
+              }}>
+                <ImagePlus size={17} />分享一张
               </button>
-              <div className="memoryCopy">
-                <span className="meta">
-                  {dateText(p.date)} · {p.owner}
-                  {p.mine ? (p.contributionId ? ' · 已分享照片，备注私密' : ' · 只对你可见') : ''}
-                </span>
-                <p>{p.title}</p>
-                {p.mine && !p.contributionId && (
-                  <button
-                    className="textBtn"
-                    onClick={() => {
-                      write('');
-                      setShareMemory(p.key);
-                      showShare(true);
-                    }}
-                  >
-                    <Share2 size={14} />
-                    选中这张，分享给大家
+            )}
+          </section>
+          <section className="timeline">
+            {viewer.memories.map((memory) => {
+              const published = memory.activeContributionId;
+              return (
+                <article className="memoryCard" key={memory.memoryId}>
+                  <button className="memoryPhoto" aria-label="放大我的原片" onClick={() => zoom(memory.media.originalUrl)}>
+                    <Photo src={memory.media.thumbUrl} />
+                    <span><Maximize2 size={16} /></span>
                   </button>
-                )}
-                {p.mine && p.contributionId && (
-                  <button className="textBtn" disabled={sending} onClick={() => revoke(p.contributionId!)}>
-                    撤回这张公开照片
-                  </button>
-                )}
-              </div>
-            </article>
-          ))}
-        </section>
-      ) : (
-        <div className="emptyStory">
-          <span>
-            <Heart />
-          </span>
-          <p>这里还没有公开的后来。</p>
-          <small>你可以自己先留下一页，之后再决定要不要分享。</small>
-          <Link className="basic" href={'/capture?entity=' + encodeURIComponent(id)}>
-            留一页
-          </Link>
-        </div>
+                  <div className="memoryCopy">
+                    <span className="meta">{dateText(memory.takenAt)} · {published ? '已公开副本，备注私密' : '只对你可见'}</span>
+                    {memory.note && <p>{memory.note}</p>}
+                    {published ? (
+                      <button className="textBtn" disabled={sending} onClick={() => revoke(published)}>
+                        撤回这张公开照片
+                      </button>
+                    ) : (
+                      <button className="textBtn" onClick={() => {
+                        status('');
+                        write('');
+                        setShareMemory(memory.memoryId);
+                        showShare(true);
+                      }}><Share2 size={14} />选中这张，分享给大家</button>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+          </section>
+        </>
       )}
       {!preview && <FlashPanel id={id} name={e.currentName} />}
       <section className="entityLove">
@@ -411,7 +386,7 @@ export function EntityDetail({ id }: { id: string }) {
         </div>
         {data.names.length > 0 && (
           <div className="nameList">
-            {data.names.slice(0, 6).map((n) => (
+            {data.names.map((n) => (
               <button
                 className="nameChoice"
                 aria-pressed={n.viewerVoted}
@@ -429,24 +404,10 @@ export function EntityDetail({ id }: { id: string }) {
       {preview ? (
         <ActionBoard entityId={id} name={e.currentName} />
       ) : (
-        <Wishes entityId={id} name={e.currentName} />
+        <Wishes key={wallet} entityId={id} name={e.currentName} />
       )}
-      {e.qqGroupNumber && (
-        <button
-          className="basic"
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(e.qqGroupNumber!);
-              status('群号已复制');
-            } catch {
-              status('请手动复制群号');
-            }
-          }}
-        >
-          <Users />
-          复制实体讨论群号 {e.qqGroupNumber}
-        </button>
-      )}
+      {/* The detail contract has no creator flag. Only the server can authorize this change. */}
+      <DiscussionGroup entity={e} offerEditor={!preview && !!viewer} refresh={reload} />
       <section className="discussion">
         <span className="eyebrow">留下的几句话</span>
         {data.comments.length ? (
@@ -496,6 +457,7 @@ export function EntityDetail({ id }: { id: string }) {
               <button
                 key={m.memoryId}
                 className={'sharePick ' + (m.memoryId === shareMemory ? 'selected' : '')}
+                disabled={!!m.activeContributionId || sending}
                 onClick={() => setShareMemory(m.memoryId)}
               >
                 <Photo src={m.media.thumbUrl} />

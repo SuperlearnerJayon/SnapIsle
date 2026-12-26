@@ -17,7 +17,10 @@ const screenshot = async (p, id) => {
   try {
     const errors = [];
     async function tab() {
-      const p = await b.newPage({ viewport: { width: 390, height: 844 }, baseURL: base });
+      const p = await b.newPage({
+        viewport: { width: 390, height: 844 }, baseURL: base,
+        permissions: ['geolocation'], geolocation: { latitude: 30.5362, longitude: 114.3641 },
+      });
       p.setDefaultTimeout(9000);
       p.on('pageerror', (e) => errors.push(e.message));
       p.on('response', (r) => {
@@ -35,7 +38,8 @@ const screenshot = async (p, id) => {
       await p.waitForTimeout(450);
       await p.locator('input[aria-label="从相册选一张"]').setInputFiles(file);
       await button(p, '公共查找').click();
-      await p.getByLabel('片区提示').fill('南门');
+      await button(p, '使用当前位置').click();
+      await p.getByText(/当前位置 · 30.53620/).waitFor();
       await button(p, '从公共档案手选').click();
       await p.locator('.picker button').filter({ hasText: '南门' }).first().click();
       await button(p, '就是它').click();
@@ -47,6 +51,7 @@ const screenshot = async (p, id) => {
       await button(p, '带你回家').click();
       const item = await (await saved).json();
       assert.equal(item.personalEntity.entityId, 'E17');
+      assert.equal(item.memory.location.source, 'GPS');
       await p.locator('dialog .personalActions h2').filter({ hasText: label }).waitFor();
       await p.locator('.stage canvas').waitFor();
       await button(p, '捏捏乐').click();

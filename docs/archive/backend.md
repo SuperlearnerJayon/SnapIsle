@@ -6,6 +6,8 @@
 
 成功返回 `CreatePublicEntityResponse`：公共实体、发起人主收藏、私人记忆和首条公开贡献。私人原片与公开副本使用不同 `mediaId`。只想自己保留时请用[私人收藏](../island/backend.md)。
 
+首轮使用名称、简介和位置的本地规则检查。缺位置、位置来源为 `NONE` 或建档理由无效时返回 `400 VALIDATION_ERROR`。原请求重试仍返回同一条记录，撤回后再重试不会重新公开。
+
 ## 看后来、公开和撤回
 
 - `GET /api/entities/[entityId]` → `EntityDetailResponse`。`viewerPersonal` 只含当前用户的主收藏和记忆，未收藏为 `null`。公共区只展示有效贡献，按 `takenAt` 比对今昔。动物只显示粗略位置。公共历史名可以恰好与某人的私名相同。

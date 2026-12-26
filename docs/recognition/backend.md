@@ -14,3 +14,9 @@
 `200` 时读 `IdentifyResult.status`，只有 `NO_MATCH` 的 `canCreatePublicEntity` 为真。另有一种人工操作：对 `MATCHED` 或 `AMBIGUOUS` 明确点「都不是」后可展示[新建入口](../archive/backend.md)，再主动确认才提交 `creationReason: 'REJECTED_CANDIDATES'`。否认本身不写入。
 
 示例：[同色猫、超时与先私存](../../src/contracts/examples/similar-cats.ts)。
+
+## 服务端配置
+
+`SNAPISLE_IDENTIFY_PROVIDER` 取 `deepseek`（默认）或 `openai`。按选项配置对应的 `DEEPSEEK_API_KEY` 或 `OPENAI_API_KEY`。兼容服务可用同前缀的 `*_BASE_URL` 和 `*_VISION_MODEL` 覆盖默认值。基础地址应包含服务端需要的版本段，程序会追加 `/chat/completions`。密钥只放在服务端。
+
+当前位置用于筛选 3 公里内的公开档案，无定位时跳过距离筛选。指纹提取和最多 5 张公开缩略图的比对共用 `SNAPISLE_IDENTIFY_TIMEOUT_MS`（默认 20 秒）。没有可用模型配置时识图返回 `500 INTERNAL_ERROR`，仍可走[私人收藏](../island/backend.md)。

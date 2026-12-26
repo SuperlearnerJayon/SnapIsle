@@ -4,6 +4,8 @@ import type { Behavior } from './layout';
 export type Light = 'day' | 'sunset' | 'night';
 export interface Scene {
   edit(enabled: boolean): void;
+  depart(id: string): Promise<void>;
+  cross(id: string): void;
   overview(enabled: boolean): void;
   positions(): { id: string; x: number; z: number; rotationY: number; behavior?: Behavior }[];
   /** Top of the current model, in client CSS pixels. Null for an unplaced item. */
@@ -22,5 +24,5 @@ export function createWalk(
   onPick: (id: string) => void,
   onBlank: () => void,
   light: Light,
-  config: { world: World; active: IslandInfo; visit: (id: string) => void; arrivalId?: string },
+  config: { context: WebGL2RenderingContext; world: World; active: IslandInfo; visit: (id: string) => void; arrivalId?: string },
 ): Scene;

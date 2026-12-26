@@ -1,0 +1,90 @@
+/* Animate short-lived content, keeping fixed navigation and interactive
+   coordinate systems (Leaflet, the island, crops and canvas) stationary. */
+.isleSheet {
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.isleSheet > .sheet {
+  overscroll-behavior: contain;
+  scroll-padding-block: 56px 16px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    --isle-out: cubic-bezier(.2, .76, .23, 1);
+    --isle-settle: cubic-bezier(.22, .82, .36, 1.15);
+  }
+
+  :where(.page > header, .mapPage > .top, .world .brand, .myPostcard) {
+    animation: isleReveal 240ms var(--isle-out);
+  }
+  :where(.archiveTabs, .myShortcuts, .storyIdentity, .mapTools) {
+    animation: isleReveal 250ms var(--isle-out) 35ms backwards;
+  }
+  :where(.islandArchive > section, .archiveBlank, .myStickers, .encounters, .archiveSlip:first-of-type) {
+    animation: isleReveal 260ms var(--isle-out) 50ms backwards;
+  }
+
+  /* Tab feedback lives on the control, never on the map or book surface. */
+  :is(.mapModes, .archiveTabs, .encounterFilters, .themeOptions) button {
+    transition: color 200ms, background-color 240ms, box-shadow 240ms, transform 180ms var(--isle-out);
+  }
+  :where(.mapModes, .archiveTabs, .encounterFilters, .themeOptions) button:is([aria-pressed='true'], [aria-selected='true']) {
+    animation: isleSelect 270ms var(--isle-settle);
+  }
+
+  .isleSheet[open] {
+    animation: isleSheetIn 290ms var(--isle-out);
+  }
+  .isleSheet[open]::backdrop {
+    animation: isleFade 220ms ease-out;
+  }
+  @media (min-width: 760px) {
+    .world .isleSheet { --sheet-enter: 22px 0; }
+  }
+  .isleSheet:has(.shotMap, canvas, .cropArea) { --sheet-enter: 0 0; }
+  .isleSheet .cover img { transition: height 280ms var(--isle-out); }
+  .isleSheet .close svg { transition: rotate 200ms var(--isle-out); }
+  .isleSheet .close:active svg { rotate: 30deg; }
+
+  :where(.commentComposer, .flashPanel form, .wish .letter, .arch .isleGrid,
+    .arch .themeOptions, .memoryLink details[open] > :not(summary), .sheet .cardText > .results) {
+    animation: isleReveal 230ms var(--isle-out);
+  }
+  .flashPanel .meetReady .meter { animation: isleGather 320ms ease-out; }
+
+  /* Limit press feedback to action controls. Draggable subjects and map
+     markers own their transforms and hit testing. */
+  :is(.primary, .basic, .textBtn, .circle, .topTag, .hint, .guide, .nameChoice,
+      .myShortcuts a, .toolbox button, .editBar button, .isleGrid button) {
+    transition: transform 220ms var(--isle-settle), background-color 200ms, color 200ms,
+      box-shadow 200ms, opacity 180ms;
+  }
+  :is(.primary, .basic, .textBtn, .circle, button.topTag, .hint, button.guide, a.guide,
+      .nameChoice, .myShortcuts a, .toolbox button, .editBar button, .isleGrid button):not(:disabled):active {
+    transform: translateY(1px) scale(.965);
+    transition-duration: 150ms;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    :is(.primary, .basic, .circle, .myShortcuts a, .isleGrid button):not(:disabled):hover:not(:active) {
+      transform: translateY(-2px);
+    }
+  }
+}
+
+@keyframes isleReveal {
+  from { opacity: .18; translate: 0 8px; }
+}
+@keyframes isleFade {
+  from { opacity: 0; }
+}
+@keyframes isleSheetIn {
+  from { opacity: .2; translate: var(--sheet-enter, 0 30px); }
+}
+@keyframes isleSelect {
+  from { scale: .94; }
+  62% { scale: 1.018; }
+}
+@keyframes isleGather {
+  45% { box-shadow: 0 0 0 4px #edac6352; }
+}

@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
+import { NavigationMotion } from '@/ui/common';
 import '@/styles/globals.css';
+import '@/styles/motion.css';
 
 export const metadata: Metadata = {
   title: '拍拍岛 SnapIsle',
@@ -14,7 +16,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="zh-CN">
-      <body>{children}</body>
+      <body>
+        <NavigationMotion>{children}</NavigationMotion>
+      </body>
     </html>
   );
 }

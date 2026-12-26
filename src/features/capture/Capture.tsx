@@ -5,7 +5,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { message, newId, preview } from '@/client/api';
 import { Nav, Photo } from '@/ui/common';
 import { original } from './image';
-import { Draft, type Shot } from './Draft';
+import { Shore } from './Shore';
+import { Draft, type Shot, type SaveAction } from './Draft';
 import './capture.css';
 
 export default function Capture({ enabled }: { enabled: boolean }) {
@@ -16,7 +17,8 @@ export default function Capture({ enabled }: { enabled: boolean }) {
   const [shot, setShot] = useState<Shot>();
   const [camera, setCamera] = useState(false);
   const [reading, setReading] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [action, setAction] = useState<SaveAction | null>(null);
+  const saving = action !== null;
   const [error, setError] = useState('');
   const reset = useCallback(() => {
     setCamera(false);
@@ -59,7 +61,7 @@ export default function Capture({ enabled }: { enabled: boolean }) {
       <input hidden ref={album} type="file" accept="image/*" aria-label="从相册选一张"
         onChange={(e) => { void read(e.target.files?.[0]); e.target.value = ''; }} />
       {shot ? (
-        <Draft key={shot.id} shot={shot} enabled={enabled} target={target} saving={saving} setSaving={setSaving} />
+        <Draft key={shot.id} shot={shot} enabled={enabled} target={target} action={action} setAction={setAction} />
       ) : (
         <section className="start">
           {camera ? (
@@ -71,6 +73,7 @@ export default function Capture({ enabled }: { enabled: boolean }) {
             <>
               <div className="polaroids" aria-hidden="true">
                 {['autumn', 'gate', 'cafe'].map((s) => <span key={s}><Photo src={'/demo/' + s + '.webp'} /></span>)}
+                <Shore />
               </div>
               <h1>今天，想带谁回家？</h1>
               <p>一扇开着灯的窗，一棵等你路过的树。<br />把这一刻，留给以后的自己。</p>
@@ -147,13 +150,14 @@ function Viewfinder({ close, take }: { close: () => void; take: (src: string) =>
   }
   return (
     <>
-      <div className="shotFinder">
+      <div className="shotFinder" data-ready={ready}>
         <video ref={video} playsInline muted autoPlay onCanPlay={() => setReady(true)} />
-        <Scan size={130} strokeWidth={0.5} />
+        <div className="shotGrid" aria-hidden="true" />
+        <Scan size={130} strokeWidth={0.5} aria-hidden="true" />
         <button className="circle" onClick={close} aria-label="关闭相机"><X /></button>
         <span role="status">{ready ? '靠近一点，让它留在画面中间' : error ? '相机暂不可用' : '等待相机权限…'}</span>
       </div>
-      {error ? <p role="alert">{error}</p> : <button className="primary" disabled={!ready} onClick={shutter}><Camera />按下快门</button>}
+      {error ? <p role="alert">{error}</p> : <button className="primary shotShutter" disabled={!ready} onClick={shutter}><Camera />按下快门</button>}
     </>
   );
 }

@@ -19,7 +19,7 @@ import { PhotoTimeline } from './PhotoTimeline';
 import { DiscussionGroup, PrivateSticker } from './ArchiveTools';
 import { useDetail } from './useDetail';
 import './story.css';
-import Squeeze from './Squeeze';
+import Squeeze, { ToyButton } from './Squeeze';
 import { preview, api, server, message } from '@/client/api';
 import { useResource } from '@/client/useResource';
 import { dateText, Photo, Sheet, Loading } from '@/ui/common';
@@ -37,7 +37,7 @@ export function EntityCard({
   fromBook = false,
 }: {
   item: PersonalEntity;
-  close: (changed: boolean) => void;
+  close: (changed: boolean, removed?: boolean) => void;
   memoryId?: string;
   fromBook?: boolean;
 }) {
@@ -94,30 +94,33 @@ export function EntityCard({
   useEffect(() => {
     if (closing && !busy) {
       setClosing(false);
-      close(!!updated);
+      close(!!updated, updated?.onIsland === false);
     }
   }, [closing, busy, close, updated]);
   const memory = data?.memory;
   return (
-    <Sheet title={item.privateName} close={() => busy ? setClosing(true) : close(!!updated)}>
+    <Sheet title={item.privateName} close={() => busy ? setClosing(true) : close(!!updated, updated?.onIsland === false)}>
       {memory ? (
         <>
-          {toy ? (
-            <Squeeze memoryId={id} />
-          ) : (
-            <button
-              className={'cover ' + (zoom ? 'zoom' : '')}
-              aria-label="查看完整原片"
-              onClick={() => setZoom(!zoom)}
-            >
-              <Photo src={memory.media.originalUrl} alt={item.privateName} />
-              <Maximize2 size={18} />
-            </button>
-          )}
+          <div className="privateFrame">
+            {toy ? (
+              <Squeeze memoryId={id} />
+            ) : (
+              <button
+                className={'cover ' + (zoom ? 'zoom' : '')}
+                aria-label="查看完整原片"
+                onClick={() => setZoom(!zoom)}
+              >
+                <Photo src={memory.media.originalUrl} alt={item.privateName} />
+                <Maximize2 size={18} />
+              </button>
+            )}
+            {!preview && !toy && <ToyButton onClick={() => squeeze(true)} />}
+          </div>
           <div className="cardText">
-            {!preview && (
-              <button className="toyToggle" onClick={() => squeeze(!toy)}>
-                {toy ? '看原片' : '捏捏乐'}
+            {toy && (
+              <button className="toyToggle" onClick={() => squeeze(false)}>
+                看原片
               </button>
             )}
             <div className="meta">
@@ -297,9 +300,9 @@ export function EntityDetail({ id, from, contribution }: {
           <Link className="textBtn" href={'/capture?entity=' + encodeURIComponent(id)}>
             <ImagePlus size={16} />拍下它
           </Link>
-          {!preview && <PrivateSticker entity={e} refreshBalance={() => updateWallet((v) => v + 1)} />}
         </div>
       </section>
+      {!preview && <PrivateSticker entity={e} refreshBalance={() => updateWallet((v) => v + 1)} />}
       {viewer && (
         <section className="my-memory">
           <Photo src={viewer.memories[0]?.media.thumbUrl || viewer.personalEntity.coverMedia.thumbUrl} />
@@ -406,7 +409,6 @@ export function EntityDetail({ id, from, contribution }: {
       ) : (
         <Wishes key={wallet} entityId={id} name={e.currentName} />
       )}
-      {/* The detail contract has no creator flag. Only the server can authorize this change. */}
       <DiscussionGroup entity={e} offerEditor={!preview && data.canEditQqGroup} refresh={reload} />
       <section className="discussion">
         <span className="eyebrow">留下的几句话</span>

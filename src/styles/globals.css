@@ -2111,3 +2111,19 @@ textarea {
     display: none;
   }
 }
+
+.world .bridges {
+  max-width: 92vw;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 5px 3px;
+}
+.world .bridges button { flex: none; }
+.world .toolbox button[aria-pressed='true'] { background: var(--leaf); color: #fff5db; }
+.world .stage canvas { outline: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .world .stage canvas[data-rendered] { animation: island-arrive 320ms ease-out; }
+  .world .islandHint > *, .world .toolbox, .editBar { animation: island-rise 250ms ease-out; }
+  @keyframes island-arrive { from { opacity: .4; } }
+  @keyframes island-rise { from { opacity: 0; transform: translateY(9px); } }
+}

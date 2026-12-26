@@ -33,6 +33,17 @@
 .wishes .cardText .formLabel input { font-size: 16px; }
 .wishes .cardText .wishRecipient { background: var(--bg-soft); padding: 10px 12px; border-radius: 14px; font-size: 13px; }
 .wishes [role=status] { color: var(--leaf); }
+.entityPage .flashPanel header button { min-height: 44px; padding-inline: 10px; border-radius: 14px; background: #fffaf1; }
+.entityPage .flashPanel .meetReady { border-color: #d99554; }
+.entityPage .wishes > .wallet { border-radius: 12px; padding: 6px; background: #f6edda; }
+.entityPage .wishes > .wallet button { min-height: 44px; }
+.entityPage .wish { border-radius: 8px 16px 16px 8px; border-left: 3px solid #b1bea5; }
+@media (prefers-reduced-motion: no-preference) {
+  .entityPage .flashPanel .meetReady .line b, .entityPage .wishes [role=status] {
+    animation: replyArrives 290ms ease-out;
+  }
+  @keyframes replyArrives { from { opacity: .3; translate: 0 5px; } }
+}
 @media (max-width: 370px) {
   .meetSheet.cardText, .wishes .cardText { padding-inline: 15px; }
   .meetSheet .flashPanel { padding: 13px; }

@@ -1,7 +1,16 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { Hand } from 'lucide-react';
 import { Loading } from '@/ui/common';
 type Source = { memoryId: string } | { contributionId: string };
+
+export function ToyButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button className="storyToy" aria-label="捏捏乐" onClick={onClick}>
+      <Hand size={23} />捏捏乐
+    </button>
+  );
+}
 
 export default function Squeeze(source: Source) {
   const isPublic = 'contributionId' in source;
@@ -36,64 +45,76 @@ export default function Squeeze(source: Source) {
       const key = new T.DirectionalLight(0xfff4df, 2.5);
       key.position.set(-3, 4, 5);
       scene.add(key, new T.HemisphereLight(0xfffdea, 0xffdbc3, 2), mesh);
-      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const attr = mesh.geometry.getAttribute('position'),
-        rest = attr.array.slice();
-      let x = 0,
-        y = 0,
-        dx = 0,
-        dy = 0,
-        down = false,
-        k = 0,
-        speed = 0,
-        frame = 0,
-        last = 0;
+      const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+      const attr = mesh.geometry.getAttribute('position');
+      const rest = attr.array.slice();
+      const weights = new Float32Array(attr.count);
+      let down = false, dx = 0, dy = 0, frame = 0, last = 0;
+
+      // Each axis keeps its own momentum when the finger changes direction or lifts.
+      function axis() {
+        let value = 0, velocity = 0;
+        return (target: number, dt: number) => {
+          if (motion.matches) {
+            velocity = 0;
+            value = target * 0.32;
+            return value;
+          }
+          velocity = (velocity + (target - value) * spring * dt) * Math.pow(down ? 0.64 : 0.72, dt);
+          value += velocity * dt;
+          if (Math.abs(target - value) + Math.abs(velocity) < 0.001) {
+            value = target;
+            velocity = 0;
+          } else wake();
+          return value;
+        };
+      }
+      const pressure = axis(), dragX = axis(), dragY = axis();
       function render(t: number) {
-        const dt = Math.min(1.5, (t - last) / 16.67 || 1);
+        frame = 0;
+        const dt = Math.min(1.5, Math.max(0.1, (t - last) / 16.67));
         last = t;
-        speed = reduced ? 0 : (speed + ((down ? 1 : 0) - k) * spring * dt) * Math.pow(0.73, dt);
-        k = reduced ? (down ? 0.32 : 0) : k + speed * dt;
-        const moving = !reduced && Math.abs(k - (down ? 1 : 0)) + Math.abs(speed) > 0.002;
-        if (!moving && !down) k = speed = 0;
+        const k = pressure(down ? 1 : 0, dt);
+        const pullX = dragX(down ? dx : 0, dt), pullY = dragY(down ? dy : 0, dt);
         for (let i = 0; i < attr.count; i++) {
-          const a = rest[i * 3],
-            b = rest[i * 3 + 1],
-            c = rest[i * 3 + 2];
-          const weight = Math.exp(-2.2 * ((a - x) ** 2 + (b - y) ** 2));
-          attr.setXYZ(
-            i,
-            a * (1 + k * 0.09) + dx * weight * k,
-            b * (1 - k * 0.12) + dy * weight * k,
-            c * (1 - 0.53 * k * weight),
+          const a = rest[i * 3], b = rest[i * 3 + 1], c = rest[i * 3 + 2];
+          const weight = weights[i];
+          attr.setXYZ(i,
+            a * (1 + k * 0.1) + pullX * weight,
+            b * (1 - k * 0.14) + pullY * weight,
+            c * (1 - 0.55 * k * weight),
           );
         }
         attr.needsUpdate = true;
         mesh.geometry.computeVertexNormals();
-        mesh.rotation.set(-0.12 - dy * 0.46 * k, -0.13 + dx * 0.6 * k, 0.05 * k);
+        mesh.rotation.set(-0.12 - pullY * 0.46, -0.13 + pullX * 0.6, 0.05 * k);
         renderer.render(scene, camera);
-        frame = moving ? requestAnimationFrame(render) : 0;
       }
       function wake() {
-        if (!frame) {
-          last = performance.now();
-          frame = requestAnimationFrame(render);
-        }
+        if (!frame) frame = requestAnimationFrame(render);
       }
-      function point(e: PointerEvent) {
+      function press(x: number, y: number) {
+        for (let i = 0; i < attr.count; i++) {
+          weights[i] = Math.exp(-2.2 * ((rest[i * 3] - x) ** 2 + (rest[i * 3 + 1] - y) ** 2));
+        }
+        down = true;
+        dx = dy = 0;
+        wake();
+      }
+      function point(e: PointerEvent): [number, number] {
         const r = el.getBoundingClientRect();
         return [
           ((e.clientX - r.left) / r.width - 0.5) * 2.84,
           (0.5 - (e.clientY - r.top) / r.height) * 2.84,
         ];
       }
+      let x = 0, y = 0;
       el.onpointerdown = (e) => {
         if (!e.isPrimary || e.button !== 0) return;
         el.setPointerCapture(e.pointerId);
-        down = true;
         [x, y] = point(e);
-        dx = dy = 0;
-        if (!reduced) navigator.vibrate?.(9);
-        wake();
+        press(x, y);
+        if (!motion.matches) navigator.vibrate?.(9);
       };
       el.onpointermove = (e) => {
         if (down && e.isPrimary) {
@@ -115,17 +136,21 @@ export default function Squeeze(source: Source) {
       el.onkeydown = (e) => {
         if (['Enter', ' '].includes(e.key)) {
           e.preventDefault();
-          down = true;
-          wake();
+          if (!e.repeat) press(0, 0);
         }
       };
       function reset() {
         down = false;
         wake();
       }
-      el.onkeyup = el.onblur = reset;
+      el.onkeyup = (e) => {
+        if (e.key === 'Enter' || e.key === ' ') reset();
+      };
+      el.onblur = reset;
+      motion.addEventListener('change', wake);
       window.addEventListener('blur', reset);
       release = () => {
+        motion.removeEventListener('change', wake);
         window.removeEventListener('blur', reset);
         cancelAnimationFrame(frame);
         asset.dispose();

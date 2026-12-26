@@ -7,9 +7,9 @@ import { tintedModel } from './model';
 import { buildModel } from '@/shared/island-model';
 import * as T from 'three';
 let entered = false;
-export function createWalk(canvas, slots, onPick, onBlank, light, { world, active: isle, visit, arrivalId }) {
+export function createWalk(canvas, slots, onPick, onBlank, light, { context, world, active: isle, visit, arrivalId }) {
   const themes = {
-    meadow: ['#aecf65', '#50c8cb', '#f8bf4c'],
+    meadow: ['#9bcd76', '#50c8cb', '#f8bf4c'],
     pets: ['#c2d874', '#59c6c9', '#ed8159'],
     music: ['#a9c9ae', '#659ece', '#cf70a0'],
     garden: ['#8fcc77', '#48c7b9', '#ef92aa'],
@@ -23,6 +23,7 @@ export function createWalk(canvas, slots, onPick, onBlank, light, { world, activ
   const intro = !entered && !reduced;
   const renderer = new T.WebGLRenderer({
     canvas,
+    context,
     alpha: false,
     antialias: true,
     powerPreference: 'high-performance',
@@ -205,7 +206,7 @@ export function createWalk(canvas, slots, onPick, onBlank, light, { world, activ
     depthWrite: false,
   });
 
-  const weather = atmosphere(scene, water, { sky, sun, fill, glow, lamps: nightLamps, ao }, typeof light === 'boolean' ? (light ? 'night' : 'day') : light, reduced);
+  const weather = atmosphere(scene, water, { sky, sun, fill, glow, lamps: nightLamps, ao }, light, reduced);
 
   function coast(radius, a) {
     return (1 + 0.035 * cos(7 * a) + 0.023 * sin(9 * a + 1) + 0.041 * sin(4 * a)) * radius;
@@ -258,24 +259,6 @@ export function createWalk(canvas, slots, onPick, onBlank, light, { world, activ
     block(x, z, w, d);
   }
   bake(base);
-  const ripples = group(scene);
-  for (let i = 0; i < 560; i++) {
-    let x = range(-25, 25),
-      z = range(-21, 21);
-    if (!edge(x, z, -0.85))
-      box(
-        ripples,
-        pick(['#9ee7d8', '#b4f2db', '#77dfd4']),
-        x,
-        -1.685,
-        z,
-        range(0.12, 1.03),
-        0.022,
-        range(0.026, 0.09),
-        range(-0.06, 0.06),
-      );
-  }
-  bake(ripples, false);
   const path = group(scene);
   let layerY = 0;
   function road(pts, width) {
@@ -352,7 +335,10 @@ export function createWalk(canvas, slots, onPick, onBlank, light, { world, activ
     ],
     0.73,
   );
-  bake(path, false);
+  road([[-8.4, 2.08], [-9.81, 3.72], [-10.85, 4.36]], 0.74);
+  road([[-3.3, 8.31], [-0.48, 7.84], [1.3, 8.66], [2.41, 10.25]], 0.61);
+  road([[2.6, -0.43], [5.63, -0.41], [8.4, -1.16], [10.94, 0.68], [10.05, 4.86]], 0.81);
+  road([[0.22, -6.4], [-0.5, -8.28], [-1.92, -9.1]], 0.87);
   function tuft(p, x, z, h, y = 0.01) {
     let c = pick(['#669439', '#91ac3e', '#6b9f43', '#b5cb56']);
     for (let i = -1; i <= 1; i++)
@@ -389,15 +375,16 @@ export function createWalk(canvas, slots, onPick, onBlank, light, { world, activ
       );
   }
   function pine(p, x, z, h, y = 0) {
-    p = group(p);
-    box(p, bark, x, y + h * 0.22, z, 0.17, h * 0.44, 0.17);
+    p = group(p, x, y, z);
+    anim.push(t => { p.rotation.z = 0.027 * sin(t * 1.48 + x + z); });
+    box(p, bark, 0, h * 0.22, 0, 0.17, h * 0.44, 0.17);
     for (let j = 0; j < 3; j++)
       cyl(
         p,
         ['#38765a', '#50965a', '#79ae59'][j],
-        x,
-        y + h * (0.42 + j * 0.18),
-        z,
+        0,
+        h * (0.42 + j * 0.18),
+        0,
         h * (0.28 - j * 0.045),
         h * 0.45,
         7,
@@ -452,6 +439,12 @@ export function createWalk(canvas, slots, onPick, onBlank, light, { world, activ
     [8.7, -3.11, 1.65, 2.74],
     [7.44, -4.75, 1.65, 1.92],
     [-4.73, -7.55, 1.65, 2.34],
+    [-3.65, -7.68, 1.65, 1.7],
+    [-4.74, -9.65, 0, 2.45],
+    [4.1, -8.58, 0, 2.83],
+    [3.3, -9.62, 0, 1.68],
+    [-5.69, 6.26, 0, 2.32],
+    [5.3, 6.57, 0.55, 2.21],
     [-9, 0.4, 0, 2.46],
     [-9.9, 0.89, 0, 1.62],
     [9.8, 0.3, 0, 2.28],
@@ -464,9 +457,9 @@ export function createWalk(canvas, slots, onPick, onBlank, light, { world, activ
   }
   for (let i = 0; i < 42; i++) {
     let a = range(0, TAU),
-      x = 10.76 * cos(a),
-      z = 8.53 * sin(a);
-    if (z > 6.5 || abs(x) < 1.92 || !edge(x, z, 0.6)) continue;
+      x = 14.4 * cos(a),
+      z = 11.37 * sin(a);
+    if (abs(x) < 1.92 || abs(z) < 1.35 || !edge(x, z, 0.6)) continue;
     bush(land, x, z, range(0.32, 0.77));
   }
   for (let [x, z, r, y = 0] of [
@@ -504,8 +497,8 @@ export function createWalk(canvas, slots, onPick, onBlank, light, { world, activ
   fence(land, -7.56, 2.2, 3, -0.22);
   fence(land, 4.5, 2.26, 4, 0.24);
   fence(land, -0.5, 6.3, 3, 0.22);
-  fence(land, -6.3, -5.38, 3, 0.2);
-  fence(land, 2, -6.32, 3, -0.06);
+  fence(land, -4.05, -5.38, 2, 0.2);
+  fence(land, 2.45, -6.32, 2, -0.06);
   bench(land, -4.8, -0.25, 0.56);
   function lamp(x, z) {
     const post = group(scene);
@@ -558,27 +551,161 @@ export function createWalk(canvas, slots, onPick, onBlank, light, { world, activ
     let g = group(land, 1.6 + j * 0.68, 0, -7.76 + j * 0.27);
     rock(g, '#a7ad89', 0, 0.24, 0, 0.52, 0.48, 0.56, j, true);
   }
+  function landmark(parent, theme, x, z, scale = 1) {
+    const g = group(parent, x, 0, z, -0.28);
+    g.scale.setScalar(scale);
+    const color = themes[theme][2];
+    cyl(g, '#be8359', 0, 0.13, 0, 1.48, 0.26, 12);
+    cyl(g, cream, 0, 0.3, 0, 1.45, 0.12, 12);
+    if (theme === 'music') {
+      const disc = group(g, 0, 1.68, 0);
+      disc.rotation.x = PI / 2;
+      for (const [r, y, c] of [
+        [1.38, 0, '#37303f'],
+        [1.2, 0.04, '#51485b'],
+        [1.02, 0.08, '#292534'],
+        [0.52, 0.12, color],
+        [0.13, 0.16, cream],
+      ])
+        cyl(disc, c, 0, y, 0, r, 0.08, 32);
+    } else if (theme === 'city') {
+      for (const [x, h, c] of [
+        [-0.72, 2.4, '#dc8160'],
+        [0, 3.7, color],
+        [0.72, 1.7, '#fab456'],
+      ]) {
+        box(g, c, x, h / 2 + 0.36, 0, 0.7, h, 1);
+        for (let i = 0.66; i < h + 0.18; i += 0.49) lit(g, x, i, 0.51, 0.37, 0.22, 0.04);
+      }
+    } else if (theme === 'pets') {
+      box(g, '#db985c', 0, 1.19, 0, 1.88, 1.66, 1.57);
+      for (const s of [-1, 1]) box(g, color, s * 0.58, 2.3, 0, 1.54, 0.24, 2.04, 0, 0, -s * 0.62);
+      box(g, bark, 0, 0.94, 0.79, 1, 1.2, 0.06);
+      for (let s of [-1, 1]) box(g, cream, s * 0.66, 0.87, 1.05, 0.3, 0.28, 0.32);
+      box(g, cream, 0, 0.88, 1.05, 1.3, 0.17, 0.17);
+    } else if (theme === 'garden') {
+      cyl(g, '#547743', 0, 1.42, 0, 0.13, 2.2);
+      for (let j = 0; j < 8; j++)
+        rock(g, color, 0.7 * sin((j * PI) / 4), 2.39 + 0.7 * cos((j * PI) / 4), 0, 0.48, 0.48, 0.35, j);
+      rock(g, '#ffcf55', 0, 2.4, 0.26, 0.56, 0.56, 0.36);
+    } else {
+      cyl(g, cream, 0, 1.7, 0, 0.84, 2.7, 10, 0.7);
+      cyl(g, '#cc543e', 0, 1.55, 0, 0.75, 0.6, 10, 0.94);
+      lit(g, 0, 3.25, 0, 0.8, 0.62, 0.8);
+      weather.lamp(g, 0, 3.25, 0.42, 3.6);
+      for (const s of [-1, 1]) cyl(g, bark, s * 0.45, 3.25, 0.4, 0.05, 0.7, 6);
+      box(g, bark, 0, 0.84, 0.8, 0.51, 0.96, 0.1);
+      cyl(g, bark, 0, 2.91, 0, 1.01, 0.12, 10);
+      cyl(g, '#bf5135', 0, 3.77, 0, 0.94, 0.52, 10, 0.15);
+    }
+  }
+  // 海岸上的木屋面向环岛小径。中央草地仍留给收藏和角色通行。
+  function cottage(x, z, yaw, roof, size, mill = false) {
+    const house = group(scene, x, 0, z, yaw);
+    house.scale.setScalar(size);
+    const wall = '#ffdfa2';
+    shadow(house, 0.1, 0.1, 1.88, 1.54);
+    box(house, '#a46748', 0, 0.18, 0, 2.88, 0.36, 2.27);
+    box(house, wall, 0, 1.17, 0, 2.66, 1.68, 2.08);
+    box(house, wood, 0, 2, 0, 2.82, 0.16, 2.22);
+    for (let i = 0; i < 5; i++) {
+      box(house, roof, 0, 2.16 + i * 0.22, 0, 3.32 - i * 0.5, 0.29, 2.7 - i * 0.4);
+    }
+    box(house, bark, -0.43, 0.97, 1.06, 0.72, 1.32, 0.09);
+    box(house, '#df925d', -0.43, 0.93, 1.12, 0.56, 1.25, 0.06);
+    box(house, cream, -0.43, 0.19, 1.28, 1.04, 0.28, 0.48);
+    for (const s of [-1, 1]) {
+      box(house, wood, s * 1.26, 1.16, 1.04, 0.14, 1.73, 0.14);
+      lit(house, s * 1.34, 1.2, 0, 0.04, 0.74, 0.94);
+      box(house, wood, s * 1.38, 1.2, 0, 0.09, 0.8, 0.09);
+    }
+    lit(house, 0.63, 1.23, 1.07, 0.72, 0.69, 0.06);
+    box(house, wood, 0.63, 1.22, 1.12, 0.07, 0.76, 0.06);
+    box(house, wood, 0.63, 0.85, 1.13, 0.92, 0.11, 0.26);
+    weather.lamp(house, 0.63, 1.24, 1.2, 2.8, 0.04);
+    if (mill) {
+      const rotor = group(house, 0, 2.75, 1.49);
+      for (let i = 0; i < 4; i++) {
+        const blade = group(rotor);
+        blade.rotation.z = i * PI / 2;
+        box(blade, bark, 0, 0.94, 0, 0.09, 1.94, 0.09);
+        box(blade, cream, 0.21, 1.31, 0, 0.36, 1.28, 0.07);
+      }
+      rock(rotor, '#ce603d', 0, 0, 0.08, 0.25, 0.25, 0.25);
+      anim.push(t => { rotor.rotation.z = 0.65 - t * 0.46; });
+    } else {
+      box(house, '#a45942', 0.86, 2.84, -0.38, 0.41, 1.12, 0.44);
+      box(house, cream, 0.86, 3.41, -0.38, 0.52, 0.17, 0.56);
+    }
+    bake(house);
+    maskFor(house);
+    block(x, z, 1.6 * size, 1.44 * size);
+  }
+  cottage(-11.54, 2.85, 0.68, '#bd5240', 1.13, true);
+  cottage(10.85, 3.66, -0.64, '#397e7b', 1.1);
+  cottage(3.26, 9.09, -0.42, '#da6641', 0.92);
+  cottage(-2.44, -10.16, 0.4, '#548887', 0.88);
+  for (const [x, z, h] of [
+    [-13.56, -1.35, 3.55], [-12.43, -2.28, 2.42], [-11.2, -5.39, 3.4],
+    [12.2, -2.84, 3.74], [13.47, -1.56, 2.62], [10.33, -7.16, 3.36],
+    [-9.1, 6.63, 3.62], [-8.25, 7.97, 2.21], [-1.07, 9.46, 2.5],
+    [0.02, 10.44, 1.74], [7.95, 8.43, 3.24], [8.94, 7.58, 2.27], [2.19, -10.29, 2.94],
+  ]) {
+    pine(land, x, z, h);
+    block(x, z, 0.4);
+    bush(land, x - 0.54, z + 0.58, 0.8);
+    flowers(land, x + 0.5, z + 0.7, accent);
+  }
+  const lx = 0.24, lz = -6.75;
+  landmark(land, isle.theme, lx, lz, 1.36);
+  block(lx, lz, 1.9);
+  for (let s of [-1, 1]) {
+    for (let j = 0; j < 7; j++) {
+      const x = s * (2.13 + 0.32 * sin(j)),
+        z = j * 0.48 - 5.42;
+      if (isle.theme === 'garden') flowers(land, x, z, j % 2 ? accent : '#ffda6a');
+      if (isle.theme === 'music') {
+        const h = 0.4 + sin(j * 1.55) * 0.24;
+        box(land, j % 2 ? '#9b84d4' : accent, x, h * 0.5, z, 0.24, h, 0.26);
+        lit(land, x, h, z, 0.24, 0.06, 0.26);
+      }
+      if (isle.theme === 'pets' && j % 2 === 0) {
+        const g = group(land, s * 1.37, 0.041, z, s * 0.3);
+        cyl(g, '#ce9354', 0, 0, 0, 0.139, 0.012, 10);
+        for (const x of [-1, 0, 1]) cyl(g, '#ce9354', x * 0.131, 0, -0.21 + 0.04 * abs(x), 0.056, 0.012, 8);
+      }
+      if (isle.theme === 'city') box(land, '#fbf2da', s * 0.75, 0.032, z, 0.14, 0.018, 0.26);
+    }
+  }
   // Neighbour route convention: the first three islands form a triangle; later islands
   // extend a chain from the third. Local geometry stays crisp, while bridges are pickable.
   const currentIndex = world.islands.findIndex(i => i.id === isle.id);
   const neighbours = [];
+  const labels = [];
   function destination(index, x, z) {
     const info = world.islands[index];
     if (!info) return;
     const [turf, , hue] = themes[info.theme];
     const g = group(land, x, 0, z);
-    const node = { id: info.id, x, z };
+    const node = { id: info.id, x, z, rx: 8.8, rz: 7.48 };
     neighbours.push(node);
     for (const [radius, height, level, color] of [
-      [8.14, 0.1, -1.72, '#8adada'], [7.76, 0.1, -1.69, cream], [7.58, 0.45, -1.42, '#fcc98c'],
-      [7.22, 1.28, -0.24, '#bb704b'], [7.06, 0.26, 0, turf],
+      [10.51, 0.1, -1.73, '#65d8d0'], [9.96, 0.1, -1.72, '#86e5d6'], [9.61, 0.1, -1.71, cream],
+      [9.47, 0.46, -1.59, '#fcc98c'], [9.24, 0.53, -1.14, '#d5946a'], [9, 0.9, -0.25, '#b67051'], [8.8, 0.26, 0, turf],
     ]) terr(g, 0, 0, radius, radius * 0.85, height, level, color);
     terr(g, -3, -1.63, 2.22, 1.98, 0.61, 0.54, '#87ad53', 1);
     terr(g, 0, 0, 2.42, 2.08, 0.04, 0.029, '#efd390', 1);
-    landmark(g, info.theme, 0, 0, 1.32);
+    landmark(g, info.theme, 0, 0, 1.58);
+    // 远岛的沙石路从地标向桥头延伸，便于从全景判断每座桥通往何处。
+    const towardHome = atan2(-z, -x);
+    for (let i = 0; i < 8; i++) {
+      const r = 2 + i * 0.63;
+      cyl(g, '#efd390', r * cos(towardHome), 0.014, r * sin(towardHome), 0.84, 0.016, 8);
+    }
     for (const [px, pz, h, elev] of [[-3.57, -1.84, 3, 0.54], [-2.64, -0.91, 2, 0.54], [3.42, -1.94, 3.37], [4.47, -1.2, 2.03], [3.76, 2.37, 2.29], [-4.49, 1.51, 2.31]]) pine(g, px, pz, h, elev);
     for (let j = 0; j < 14; j++) {
-      const a = j * TAU / 14, px = cos(a) * 4.83, pz = sin(a) * 3.71;
+      const a = j * TAU / 14, px = cos(a) * 6.27, pz = sin(a) * 5.48;
+      if (abs(pz) < 1 || (pz > 0 && abs(px + x * 0.22) < 1.35)) continue;
       bush(g, px, pz, 0.64); flowers(g, px, pz + 0.52, hue);
     }
     hit(g, { bridge: node }, 0, 1, 0, 13.1, 4, 10.3);
@@ -587,29 +714,67 @@ export function createWalk(canvas, slots, onPick, onBlank, light, { world, activ
     if (ctx) { ctx.fillStyle = '#382a28eb'; ctx.roundRect(2, 2, 476, 92, 46); ctx.fill(); ctx.fillStyle = '#fff3cf'; ctx.font = 'bold 58px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(info.name + ' ›', 240, 52, 416); }
     const map = new T.CanvasTexture(label); map.colorSpace = T.SRGBColorSpace;
     const badge = new T.Sprite(new T.SpriteMaterial({ map, fog: false, depthTest: false, depthWrite: false }));
-    badge.position.set(0, 6.2, -4.5); badge.renderOrder = 4; badge.userData.destination = { bridge: node }; g.add(badge);
+    badge.scale.set(12, 2.4, 1);
+    labels.push(badge);
+    targetList.push(badge);
+    badge.position.set(0, 7.6, -5.6); badge.renderOrder = 4; badge.userData.destination = { bridge: node }; g.add(badge);
   }
   if (currentIndex < 3) {
     const other = [0, 1, 2].filter(i => i !== currentIndex);
-    destination(other[0], -11.7, -26); destination(other[1], 11.7, -26);
-    if (currentIndex === 2) destination(3, 30, 0);
-  } else { destination(currentIndex - 1, -11.7, -26); destination(currentIndex + 1, 11.7, -26); }
+    destination(other[0], -16, -27.6); destination(other[1], 16, -27.6);
+    if (currentIndex === 2) destination(3, 33, 0);
+  } else { destination(currentIndex - 1, -16, -27.6); destination(currentIndex + 1, 16, -27.6); }
+  // 沿连线求两岸的椭圆半径，再套用与地形相同的岸线扰动。木板、桩、行走共用两端。
+  const home = { id: isle.id, x: 0, z: 0, rx: 15.4, rz: 12.4 };
+  function shore(node, heading) {
+    const x = cos(heading) / node.rx, z = sin(heading) / node.rz;
+    return coast(1, atan2(z, x)) / hypot(x, z) - 1.04;
+  }
+  const arch = 0.2;
   function bridge(from, to) {
     const dx = to.x - from.x, dz = to.z - from.z, heading = atan2(dz, dx);
     const g = group(land, from.x, 0, from.z, -heading);
-    const start = from.id === isle.id ? 13 : 0, length = max(2, hypot(dx, dz) - start - 5.6), count = Math.ceil(length / 0.39), width = length / count;
+    const start = shore(from, heading), end = hypot(dx, dz) - shore(to, heading + PI);
+    const length = end - start, count = Math.ceil(length / 0.42), width = length / count;
+    // 桥下的投影与桩脚都落在浅滩高度，避免横跨水面时看成悬梯。
+    const shade = new T.Mesh(unit('shade', () => new T.PlaneGeometry(1, 1)), ao);
+    shade.rotation.x = -PI / 2;
+    shade.position.set(start + length / 2, -1.67, 0.46);
+    shade.scale.set(length, 2.38, 1);
+    g.add(shade);
     for (let k = 0; k <= count; k++) {
-      const u = k / count, x = start + k * width, h = 0.1 + 0.55 * sin(PI * u), slope = atan2(0.55 * PI * cos(PI * u), length);
-      box(g, k % 2 ? '#cd8953' : '#f0b16e', x, h, 0, width * 0.95, 0.16, 2.1, 0, 0, slope);
-      for (const side of [-1, 1]) { const z = side * 1.02; box(g, wood, x, h + 0.75, z, width * 1.08, 0.11, 0.11, 0, 0, slope); if (k % 5 === 0 || k === count) { cyl(g, bark, x, h - 0.56, z, 0.115, 3.1, 8); lit(g, x, h + 1.05, z, 0.27, 0.34, 0.27); weather.lamp(g, x, h + 1.05, z, 1.95, h + 0.13); } }
+      const u = k / count, x = start + k * width, h = 0.1 + arch * sin(PI * u);
+      const slope = atan2(arch * PI * cos(PI * u), length);
+      box(g, k % 2 ? '#c6834f' : '#dca063', x, h, 0, width * 0.97, 0.16, 2.1, 0, 0, slope);
+      for (const side of [-1, 1]) {
+        const z = side * 1.02;
+        box(g, wood, x, h + 0.72, z, width * 1.08, 0.11, 0.11, 0, 0, slope);
+        if (k !== count && (k % 5 !== 0 || count - k < 3)) continue;
+        cyl(g, bark, x, (h - 0.79) / 2, z, 0.14, h + 2.71, 8);
+        cyl(g, cream, x, h + 0.9, z, 0.16, 0.12, 8);
+        if (k % 10 === 0 || k === count) {
+          lit(g, x, h + 1.09, z, 0.26, 0.29, 0.26);
+          weather.lamp(g, x, h + 1.09, z, 1.52, h + 0.13);
+        }
+      }
     }
-    const ends = from.id === isle.id ? [to] : [from, to];
+    const ends = from === home ? [to] : [from, to];
     ends.forEach((node, i) => hit(g, { bridge: node }, start + (i + 0.5) * length / ends.length, 0.55, 0, length / ends.length, 2, 3.45));
+    return { start, end, heading };
   }
-  for (const node of neighbours) bridge({ id: isle.id, x: 0, z: 0 }, node);
+  for (const node of neighbours) {
+    const span = bridge(home, node);
+    node.span = span;
+    const x = span.start * cos(span.heading), z = span.start * sin(span.heading);
+    if (node.z < 0) {
+      const s = Math.sign(x);
+      road([[s * 1.6, -1.6], [s * 3.9, -3.69], [s * 5.52, -6.66], [x, z]], 0.84);
+    } else road([[10.94, 0.68], [x, z]], 0.84);
+  }
+  bake(path, false);
   if (currentIndex < 3 && neighbours.length >= 2) bridge(neighbours[0], neighbours[1]);
-  const left = min(-18, ...neighbours.map(n => n.x - 9)), right = max(18, ...neighbours.map(n => n.x + 9));
-  const atlasCenter = new V((left + right) / 2, 0.55, neighbours.length ? -11 : 0);
+  const left = min(-18, ...neighbours.map(n => n.x - 11)), right = max(18, ...neighbours.map(n => n.x + 11));
+  const atlasCenter = new V((left + right) / 2, 0.55, neighbours.length ? -9.6 : 0);
   bake(land);
 
   const effects = group(scene);
@@ -703,6 +868,12 @@ export function createWalk(canvas, slots, onPick, onBlank, light, { world, activ
     if (hasTree)
       box(park, pick(['#ffc636', '#ffd05c', '#f8ad43']), x, 0.047, z, 0.121, 0.022, 0.08, R() * PI);
   }
+  // 草甸边的野花和树荫让空岛也有可探索的角落，中央留给新收藏。
+  for (const [x, z] of [[-5.4, 4.5], [4.1, 4.75], [4.2, -5], [-3.08, -4.32], [2.1, 7.9]]) {
+    for (let j = 0; j < 4; j++) {
+      flowers(park, x + range(-0.72, 0.72), z + range(-0.44, 0.44), j % 2 ? '#fff1b6' : accent);
+    }
+  }
   bake(park);
 
   const birds = [];
@@ -765,7 +936,7 @@ export function createWalk(canvas, slots, onPick, onBlank, light, { world, activ
     shadow(root, 0, 0, 0.49, 0.348);
     bake(root);
     root.scale.setScalar(1.04);
-    return { root, body, head, limbs, route: [], walk: 0, bounce: 0, turn: -0.65, wait: 0 };
+    return { root, body, head, limbs, route: /** @type {{ x: number, z: number }[]} */ ([]), walk: 0, bounce: 0, turn: -0.65, wait: 0 };
   }
   const hero = makeHero();
 
@@ -844,7 +1015,7 @@ export function createWalk(canvas, slots, onPick, onBlank, light, { world, activ
     bake(sample);
     const colors = [];
     sample.traverse(child => {
-      if (child.geometry?.attributes.color) colors.push(child.geometry.attributes.color);
+      if (child instanceof T.Mesh && child.geometry.attributes.color) colors.push(child.geometry.attributes.color);
     });
     base.traverse(child => {
       const color = child.geometry?.attributes.color;
@@ -857,6 +1028,7 @@ export function createWalk(canvas, slots, onPick, onBlank, light, { world, activ
     });
     disposeMesh(sample);
   }
+  /** @param {import('@/contracts/types').EntityThreeModelSpec} spec */
   function detailedModel(spec) {
     const mesh = new T.Group();
     for (const p of spec.primitives) {
@@ -878,6 +1050,7 @@ export function createWalk(canvas, slots, onPick, onBlank, light, { world, activ
                 ? oct
                 : stone
               : cube;
+        /** @type {import('@/contracts/types').Vec3} */
         const dims = p.kind === 'cyl' ? [p.radius, p.height, p.radius] : p.kind === 'rock' ? p.radii : p.size;
         shape(mesh, geometry, p.color, ...p.position, ...dims, ...p.rotation);
       }
@@ -914,11 +1087,13 @@ export function createWalk(canvas, slots, onPick, onBlank, light, { world, activ
       }
     }
     next.layer.visible = true;
+    next.layer.userData.actorId = actor.site.id;
     actor.body.add(next.layer);
     next.layer.add(actor.hit);
     actor.hit.position.copy(next.center);
     actor.hit.scale.copy(next.size);
     actor.current = next;
+    if (old && old !== next && !reduced) actor.pulse = 0.24;
   }
   function swapModel(id, spec) {
     const actor = actors.get(id);
@@ -969,7 +1144,7 @@ export function createWalk(canvas, slots, onPick, onBlank, light, { world, activ
     const length = clamp(max(size.x, size.y, size.z), 1.8, 4.9);
     const base = appearance(mesh, bounds, null, site, length, 'NONE');
     const actor = { site, root, body, base, joints, length, hit: hit(body, { id }, 0, 0, 0, 1, 1, 1),
-      route: [], walk: 0, turn: rotationY, wait: 0, next: range(3, 7), phase: R() * TAU, pulse: 0 };
+      stride: 0, route: [], walk: 0, turn: rotationY, wait: 0, next: range(3, 7), phase: R() * TAU, pulse: 0 };
     display(actor, base);
     shadow(root, 0, 0, min(0.72, site.radius * 0.65), pet ? 0.72 : 0.45);
     ambient(actor);
@@ -986,6 +1161,7 @@ export function createWalk(canvas, slots, onPick, onBlank, light, { world, activ
   if (remote) watchModels([...sites.values()].map(s => s.slot), swapModel, assetLife.signal);
 
   const step = 0.36;
+  /** @param {{root: T.Group}} [mover] */
   function free(x, z, mover = hero) {
     if (!edge(x, z, 0.685) || blocks.some(b => abs(x - b.x) < b.w + 0.31 && abs(z - b.z) < b.d + 0.31))
       return false;
@@ -998,6 +1174,8 @@ export function createWalk(canvas, slots, onPick, onBlank, light, { world, activ
   }
   function route(m, tx, tz) {
     let pos = m.root.position;
+    /** @typedef {{x:number,z:number,j:number,k:number,prev:Waypoint|null}} Waypoint */
+    /** @type {Waypoint[]} */
     const queue = [{ x: pos.x, z: pos.z, j: 0, k: 0, prev: null }],
       marked = new Set([0]);
     let best = queue[0],
@@ -1044,7 +1222,7 @@ export function createWalk(canvas, slots, onPick, onBlank, light, { world, activ
   const arrival = actors.get(arrivalId);
   let landing = arrival && !reduced ? 1.1 : 0;
   let yaw = 0, wantedYaw = 0,
-    zoom = intro || landing ? 0.66 : 1, wantedZoom = arrival ? 1.24 : 1,
+    zoom = intro ? 0.42 : landing ? 0.66 : 1, wantedZoom = arrival ? 1.24 : 1,
     focus, previous, follow = false, lookAtArrival = Boolean(arrival),
     focusAt = new V(0, 0, -0.15),
     pitch = 0.732, targetPitch = 0.732,
@@ -1071,7 +1249,7 @@ export function createWalk(canvas, slots, onPick, onBlank, light, { world, activ
     const w = max(1, canvas.clientWidth), h = max(1, canvas.clientHeight);
     aspect = w / h;
     renderer.setSize(w, h, false);
-    baseSpan = aspect < 0.83 ? clamp(12.9 / aspect, 19, 29) : max(18.8, 14.2 / aspect);
+    baseSpan = aspect < 0.83 ? clamp(15.6 / aspect, 20, 34) : max(22.4, 17.2 / aspect);
     if (first) pitch = targetPitch = defaultPitch();
     if (wide && !focus) overview(true);
     if (editing) wantedZoom = editZoom();
@@ -1084,7 +1262,7 @@ export function createWalk(canvas, slots, onPick, onBlank, light, { world, activ
     return { x: rect.left + (1 + top.x) * rect.width / 2, y: rect.top + (1 - top.y) * rect.height / 2 };
   }
   function focusItem(id) {
-    if (editing || dead || focus === id) return;
+    if (crossing || editing || dead || focus === id) return;
     blur();
     previous ??= { wantedZoom, wantedYaw, targetPitch, follow, wide, lookAtArrival };
     focus = id;
@@ -1105,13 +1283,55 @@ export function createWalk(canvas, slots, onPick, onBlank, light, { world, activ
     ({ wantedZoom, wantedYaw, targetPitch, follow, wide, lookAtArrival } = previous);
     previous = focus = undefined;
   }
+  // 桥上沿木板拱度走，镜头跟到对岸才交接下一座岛的细节。
+  let crossing;
+  function cross(id) {
+    if (crossing || editing || focus) return;
+    const node = neighbours.find(n => n.id === id);
+    if (!node) return;
+    if (reduced) return visit(id);
+    blur();
+    disk.visible = follow = lookAtArrival = wide = false;
+    const { start, end, heading } = node.span;
+    const direction = new V(cos(heading), 0, sin(heading));
+    const foot = direction.clone().multiplyScalar(start);
+    route(hero, foot.x, foot.z);
+    const approach = [hero.root.position.clone(), ...hero.route.map(p => new V(p.x, 0, p.z)), foot];
+    hero.route = [];
+    crossing = { node, approach, foot, end: direction.multiplyScalar(end + 0.65), at: performance.now() };
+    wantedZoom = baseSpan / max(21, 14 / aspect);
+    targetPitch = 0.82;
+  }
+  function walkBridge(now) {
+    const { node, approach, foot, end, at } = crossing;
+    const u = clamp((now - at) / 2350, 0, 1);
+    const pos = hero.root.position;
+    if (u < 0.43) {
+      const step = (approach.length - 1) * u / 0.43;
+      const i = Math.floor(step), a = approach[i], b = approach[i + 1];
+      pos.lerpVectors(a, b, step - i);
+      hero.root.rotation.y = atan2(b.x - a.x, b.z - a.z);
+    } else {
+      const t = (u - 0.43) / 0.57;
+      pos.lerpVectors(foot, end, t);
+      const progress = clamp(pos.distanceTo(foot) / (node.span.end - node.span.start), 0, 1);
+      pos.y = 0.18 + arch * sin(PI * progress);
+      hero.root.rotation.y = atan2(node.x, node.z);
+    }
+    for (const { g, p } of hero.limbs) g.rotation.x = sin(u * 49) * p * 0.8;
+    hero.body.position.y = abs(sin(u * 49)) * 0.16;
+    if (u === 1) {
+      crossing = undefined;
+      visit(node.id);
+    }
+  }
   function overview(enabled) {
-    if (focus || editing) return;
+    if (crossing || focus || editing) return;
     wide = enabled;
     lookAtArrival = follow = false;
-    wantedYaw = enabled && aspect < 0.9 ? ((isle.id === world.islands[0].id ? -1 : 1) * PI) / 2 : 0;
-    targetPitch = enabled ? 1.07 : defaultPitch();
-    wantedZoom = enabled ? baseSpan / (aspect < 0.9 ? max(68, 28 / aspect) : max(34, 63 / aspect)) : 1;
+    wantedYaw = 0;
+    targetPitch = enabled ? 0.9 : defaultPitch();
+    wantedZoom = enabled ? baseSpan / max(55, (right - left + 1) / aspect) : 1;
   }
   const markers = group(scene);
   const rings = [...actors.values()].map(actor => {
@@ -1130,7 +1350,7 @@ export function createWalk(canvas, slots, onPick, onBlank, light, { world, activ
     actor.root.rotation.y = actor.turn = pose.rotationY;
   }
   function edit(enabled) {
-    if (focus || editing === enabled) return;
+    if (crossing || focus || editing === enabled) return;
     blur();
     editing = markers.visible = enabled;
     landing = affection = 0;
@@ -1150,7 +1370,7 @@ export function createWalk(canvas, slots, onPick, onBlank, light, { world, activ
     wantedZoom = enabled ? editZoom() : 1;
   }
   function reset() {
-    if (focus || carrying) return;
+    if (crossing || focus || carrying) return;
     if (editing) {
       wantedZoom = editZoom();
       return;
@@ -1219,8 +1439,8 @@ export function createWalk(canvas, slots, onPick, onBlank, light, { world, activ
     dead = false;
 
   function update(dt) {
-    let hori = +keys.has('d') - keys.has('a'),
-      vert = +keys.has('s') - keys.has('w');
+    let hori = Number(keys.has('d')) - Number(keys.has('a')),
+      vert = Number(keys.has('s')) - Number(keys.has('w'));
     if (hori || vert) {
       const pos = hero.root.position,
         x = hori * cos(yaw) + vert * sin(yaw),
@@ -1234,8 +1454,8 @@ export function createWalk(canvas, slots, onPick, onBlank, light, { world, activ
         : [];
     }
     for (const a of people) {
-      const pet = a !== hero, pos = a.root.position;
-      const behavior = a.site.behavior ?? (pet ? 'NEARBY' : 'STILL');
+      const pet = 'site' in a, pos = a.root.position;
+      const behavior = pet ? a.site.behavior ?? 'NEARBY' : 'STILL';
       const following = behavior === 'FOLLOW' && friends.find(f => (f.site.behavior ?? 'NEARBY') === 'FOLLOW') === a;
       if (pet && behavior !== 'STILL' && !a.site.pinned && !reduced && clock > a.next && !a.route.length) {
         const center = following ? hero.root.position : a.site;
@@ -1276,19 +1496,20 @@ export function createWalk(canvas, slots, onPick, onBlank, light, { world, activ
       const dr = a.turn - a.root.rotation.y;
       a.root.rotation.y += atan2(sin(dr), cos(dr)) * (1 - Math.exp(-12 * dt));
       const swing = sin(a.walk) * (go ? 1 : Math.exp(-a.wait * 14));
-      const { head, limbs, tail, ears } = pet ? a.joints : a;
+      const { head, limbs } = pet ? a.joints : a;
       if (!pet) {
         a.bounce = max(0, a.bounce - dt);
         const jump = reduced ? 0 : 0.375 * sin((a.bounce * PI) / 0.52);
         a.body.position.y = jump + abs(swing) * 0.099 + 0.013 * sin(3 * clock);
       } else {
+        const { tail, ears } = a.joints;
         a.stride = abs(swing) * 0.099;
         const dog = a.site.slot.kind === 'dog';
         tail.rotation.z = (dog ? 0.48 : 0.27) * sin((dog ? 9 : 3) * clock);
         tail.rotation.x = -0.35 + sin(clock * 5) * 0.095;
         ears[0].rotation.z = 0.08 * sin(clock * 4);
       }
-      const t = clock + (a.phase ?? 0);
+      const t = clock + (pet ? a.phase : 0);
       head.rotation.x = 0.038 * sin(t * 2) + (pet ? -0.14 : -0.18);
       head.rotation.y = 0.145 * sin(t * 1.6) * (go ? 0.2 : 1);
       for (const { g, p } of limbs) g.rotation.x = swing * p * 0.666;
@@ -1303,6 +1524,23 @@ export function createWalk(canvas, slots, onPick, onBlank, light, { world, activ
     disk.rotation.y += dt * 1.8;
   }
   const people = [hero, ...friends];
+  // 收起只影响目标摆件。共享的地形材质保持不变，离场时回收临时材质。
+  const departing = new Map();
+  function depart(id) {
+    const actor = actors.get(id);
+    if (!actor || reduced || dead) return Promise.resolve();
+    const materials = new Set();
+    actor.root.traverse(child => {
+      if (child instanceof T.Mesh && child.material.visible) {
+        child.material = child.material.clone();
+        child.material.transparent = true;
+        materials.add(child.material);
+      }
+    });
+    return new Promise(resolve => {
+      departing.set(actor, { start: performance.now(), materials, resolve });
+    });
+  }
   function feedback(dt) {
     if (affection > 0) {
       affection -= dt;
@@ -1321,6 +1559,15 @@ export function createWalk(canvas, slots, onPick, onBlank, light, { world, activ
     }
     for (const actor of actors.values()) {
       const { current, body } = actor;
+      const leaving = departing.get(actor);
+      if (leaving) {
+        const u = clamp((performance.now() - leaving.start) / 320, 0, 1);
+        body.position.y = 0.8 * u;
+        body.scale.setScalar(1 - u * u);
+        for (const material of leaving.materials) material.opacity = (1 - u) ** 2;
+        if (u === 1) leaving.resolve();
+        continue;
+      }
       actor.pulse = max(0, actor.pulse - dt);
       const u = actor === arrival ? landing / 1.1 : 0;
       const drop = max(0, (u - 0.32) / 0.68);
@@ -1341,14 +1588,15 @@ export function createWalk(canvas, slots, onPick, onBlank, light, { world, activ
   }
   function cameraStep(dt) {
     if (carrying) return;
-    const a = reduced ? 1 : 1 - Math.exp(-dt * 7.2);
+    const approaching = intro && clock < 0.95 && !focus && !wide && !editing && !crossing;
+    const a = reduced ? 1 : 1 - Math.exp(-dt * (approaching ? 3.2 : 7.2));
     yaw += (wantedYaw - yaw) * a;
     zoom += (wantedZoom - zoom) * a;
     pitch += (targetPitch - pitch) * a;
     span = baseSpan / zoom;
     const subject = actors.get(focus) ?? (lookAtArrival ? arrival : null);
-    const look = subject ? subject.root.position.clone() : follow ? hero.root.position.clone()
-      : new V(0, 0, wide || editing ? 0 : aspect < 0.83 ? -0.42 : -2.27);
+    const look = crossing ? hero.root.position.clone() : subject ? subject.root.position.clone() : follow ? hero.root.position.clone()
+      : wide ? atlasCenter.clone() : new V(0, 0, editing ? 0 : aspect < 0.83 ? -0.42 : -2.27);
     if (!subject && follow) {
       look.x *= 0.84;
       look.z *= 0.82;
@@ -1369,7 +1617,23 @@ export function createWalk(canvas, slots, onPick, onBlank, light, { world, activ
     cam.top = span / 2;
     cam.bottom = -cam.top;
     cam.updateProjectionMatrix();
+    for (const label of labels) label.visible = wide;
     first = false;
+  }
+  // 正交镜头没有天然的地平线。用最远岸线在屏幕上的高度限制天空，
+  // 放大、旋转或过桥时海面可以延伸到画面顶端，桥不会穿入天空。
+  const shores = [home, ...neighbours];
+  function horizon() {
+    let level = 0.86;
+    const sx = sin(yaw), sz = cos(yaw);
+    for (const { x, z, rx, rz } of shores) {
+      const depth = (focusAt.x - x) * sx + (focusAt.z - z) * sz;
+      const radius = hypot(rx * sx, rz * sz);
+      const far = (depth + 1.33 * radius) * sin(pitch) - (1.73 + focusAt.y) * cos(pitch);
+      const grass = (depth + 1.11 * radius) * sin(pitch) - focusAt.y * cos(pitch);
+      level = max(level, 0.526 + max(far, grass) / span);
+    }
+    return min(1.22, level);
   }
   const probe = new T.Raycaster(),
     eye = new V(),
@@ -1381,7 +1645,7 @@ export function createWalk(canvas, slots, onPick, onBlank, light, { world, activ
     const selected = actors.get(focus);
     const center = selected?.root.position ?? hero.root.position;
     for (const { fade, list, windows, root } of occluders) {
-      if (!root.visible) continue;
+      if (!root.visible || departing.has(actors.get(root.userData.actorId))) continue;
       let hide = false;
       const heights = root === selected?.current.layer ? [] : [1.86, 1.13, 0.59];
       for (const h of heights) {
@@ -1403,30 +1667,34 @@ export function createWalk(canvas, slots, onPick, onBlank, light, { world, activ
   function loop(t) {
     if (dead || document.hidden) return;
     raf = requestAnimationFrame(loop);
-    if (last && t - last < 1000 / 45) return;
+    // 减少动态效果时，静止画面只需低频更新异步贴图。操作时保留响应速度。
+    const resting = reduced && !first && !active.size && !keys.size && !hero.route.length &&
+      !carrying && !disk.visible && zoom === wantedZoom && pitch === targetPitch && yaw === wantedYaw;
+    if (last && t - last < (resting ? 160 : 1000 / 45)) return;
     const dt = min(0.065, (t - (last ?? t)) / 1000);
     last = t;
+    if (!reduced) clock += dt;
     if (!focus && !editing) {
-      if (!reduced) clock += dt;
       update(dt);
-      ripples.position.x = 0.16 * sin(clock * 1.37);
-      for (const fn of anim) fn(clock);
+      if (crossing) walkBridge(t);
     }
-    weather.update(dt, clock, aspect);
+    for (const fn of anim) fn(clock);
     feedback(dt);
     cameraStep(dt);
+    weather.update(dt, clock, aspect, horizon());
     scene.updateMatrixWorld();
     keepInSight(dt);
     renderer.render(scene, cam);
+    if (!canvas.dataset.rendered) canvas.dataset.rendered = 'true';
   }
   const plane = new T.Plane(new V(0, 1, 0), 0);
   function cast(e) {
     const rect = canvas.getBoundingClientRect();
-    ray.setFromCamera({
-      x: (2 * (e.clientX - rect.left)) / rect.width - 1,
-      y: 1 - (2 * (e.clientY - rect.top)) / rect.height,
-    }, cam);
-    const near = ray.intersectObjects(targetList, false)[0];
+    ray.setFromCamera(new T.Vector2(
+      (2 * (e.clientX - rect.left)) / rect.width - 1,
+      1 - (2 * (e.clientY - rect.top)) / rect.height,
+    ), cam);
+    const near = ray.intersectObjects(targetList, false).find(hit => hit.object.visible);
     return { hit: near?.object.userData.destination, point: ray.ray.intersectPlane(plane, new V()) };
   }
   const active = new Map();
@@ -1459,13 +1727,13 @@ export function createWalk(canvas, slots, onPick, onBlank, light, { world, activ
     canvas.style.cursor = 'grab';
   }
   function zoomBy(value) {
-    if (!focus && !carrying) wantedZoom = clamp(value, min(0.28, editZoom()), 2.34);
+    if (!crossing && !focus && !carrying) wantedZoom = clamp(value, min(0.28, editZoom()), 2.34);
   }
   function outsidePointer(e) {
     if (active.size && e.target !== canvas) blur();
   }
   canvas.onpointerdown = e => {
-    if (e.button > 0) return;
+    if (crossing || e.button > 0) return;
     canvas.setPointerCapture(e.pointerId);
     active.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (active.size > 1) {
@@ -1527,7 +1795,7 @@ export function createWalk(canvas, slots, onPick, onBlank, light, { world, activ
       return;
     }
     const { hit, point } = cast(e);
-    if (hit?.bridge) return visit(hit.bridge);
+    if (hit?.bridge) return cross(hit.bridge.id);
     if (wide) return visit(isle.id);
     if (hit) {
       focusItem(hit.id);
@@ -1557,7 +1825,7 @@ export function createWalk(canvas, slots, onPick, onBlank, light, { world, activ
       }
       return;
     }
-    if (editing || focus) return;
+    if (editing || focus || crossing) return;
     const k = { ArrowLeft: 'a', ArrowDown: 's', ArrowRight: 'd', ArrowUp: 'w' }[e.key] || e.key.toLowerCase();
     if (!['w', 'a', 's', 'd'].includes(k)) return;
     e.preventDefault();
@@ -1584,6 +1852,10 @@ export function createWalk(canvas, slots, onPick, onBlank, light, { world, activ
     if (dead) return;
     dead = true;
     blur();
+    for (const { materials, resolve } of departing.values()) {
+      for (const material of materials) material.dispose();
+      resolve();
+    }
     for (const { m } of rings) m.material.dispose();
     assetLife.abort();
     for (const asset of assets) asset.dispose();
@@ -1592,6 +1864,7 @@ export function createWalk(canvas, slots, onPick, onBlank, light, { world, activ
     for (let g of [...allgeo, ...Object.values(geo), oct, stone]) g.dispose();
     for (let m of [solid, glow, ao, ...targetList.map((o) => o.material)]) m.dispose();
     for (let obj of occluders) obj.fade.dispose();
+    for (const label of labels) label.material.map.dispose();
     weather.dispose();
     sun.shadow.dispose();
     for (const p of prints) {
@@ -1620,7 +1893,7 @@ export function createWalk(canvas, slots, onPick, onBlank, light, { world, activ
     throw error;
   }
   return {
-    overview, edit, focusItem, anchor, day: weather.day, release, reset, destroy,
+    depart, cross, overview, edit, focusItem, anchor, day: weather.day, release, reset, destroy,
     positions: () => [...(editing ? drafts : sites).values()].map(({ id, x, z, rotationY, behavior }) => ({ id, x, z, rotationY, behavior })),
     omitted: () => [...omitted],
     zoom: k => zoomBy(wantedZoom * k),

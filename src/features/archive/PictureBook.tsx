@@ -23,17 +23,19 @@ export function PictureBook({ entries, page, turn, open }: {
 }) {
   const [indexOpen, showIndex] = useState(false);
   const [term, search] = useState('');
-  const [reverse, setReverse] = useState(false);
+  const [direction, setDirection] = useState<'forward' | 'backward'>();
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const swiped = useRef(false);
   const index = Math.max(0, entries.findIndex(e => e.personalEntity.personalEntityId === page));
   const entry = entries[index];
   const { personalEntity: item, memory } = entry;
-  const results = indexOpen ? entries.filter(entry => matches(entry, term)) : [];
+  const results = indexOpen ? entries
+    .map((entry, position) => ({ entry, position }))
+    .filter(({ entry }) => matches(entry, term)) : [];
 
   function jump(next: number) {
     if (!entries[next]) return;
-    setReverse(next < index);
+    setDirection(next < index ? 'backward' : 'forward');
     turn(entries[next].personalEntity.personalEntityId);
     showIndex(false);
   }
@@ -62,19 +64,20 @@ export function PictureBook({ entries, page, turn, open }: {
         </button>
       </div>
       {indexOpen ? (
-        <>
+        <div className="archiveIndex">
           <SearchField value={term} change={search} />
-          {results.map(entry => (
-            <EncounterRow entry={entry} key={entry.memory.memoryId} open={() => {
-              jump(entries.indexOf(entry));
+          {results.map(({ entry, position }) => (
+            <EncounterRow entry={entry} pageNumber={position + 1} key={entry.memory.memoryId} open={() => {
+              jump(position);
               window.scrollTo(0, 0);
             }} />
           ))}
           {!results.length && <p className="archiveHint">没有找到这一页，换个词试试。</p>}
-        </>
+        </div>
       ) : (
         <div className="archiveBinding">
-          <article key={item.personalEntityId} data-reverse={reverse} aria-live="polite">
+          <span className="archiveSpine" aria-hidden="true" />
+          <article key={item.personalEntityId} data-turn={direction} aria-live="polite">
             <button className="archiveLeaf" onClick={event => {
               if (!swiped.current || !event.detail) open(entry);
             }}
@@ -112,7 +115,7 @@ export function PictureBook({ entries, page, turn, open }: {
           </article>
           <div className="archiveCorners">
             <button aria-label="上一页" disabled={!index} onClick={() => jump(index - 1)}><ChevronLeft /></button>
-            <span>第 {index + 1} / {entries.length} 页</span>
+            <span aria-live="polite">第 {index + 1} / {entries.length} 页</span>
             <button aria-label="下一页" disabled={index + 1 === entries.length} onClick={() => jump(index + 1)}><ChevronRight /></button>
           </div>
         </div>

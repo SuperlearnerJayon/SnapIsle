@@ -290,6 +290,29 @@ function publish(s: State, id: string, memoryId: string, caption = '') {
 }
 export const local: IslandApi = {
   island: () => mutate((s) => ({ items: s.items.filter(p => p.collected), guestVisitor: null })),
+  memories: () => mutate((s) => ({
+    items: s.memories.map(memory => {
+      const personalEntity = s.items.find(p => p.personalEntityId === memory.personalEntityId);
+      if (!personalEntity) throw new Error('找不到相遇对应的条目');
+      return { memory, personalEntity };
+    }),
+  })),
+  updateCollection: (id, body) => mutate((s) => {
+    const p = s.items.find(p => p.personalEntityId === id);
+    if (!p) throw new Error('找不到这次相遇');
+    if (body.collected === false && body.onIsland) throw new Error('放上岛的物件需要保留收藏');
+    if (body.privateName !== undefined) {
+      const name = body.privateName.trim();
+      if (!name) throw new Error('请写下爱称');
+      p.privateName = name;
+    }
+    if (body.collected !== undefined) p.collected = body.collected;
+    if (body.onIsland !== undefined) p.onIsland = body.onIsland;
+    if (body.onIsland) p.collected = true;
+    if (!p.collected) p.onIsland = false;
+    p.updatedAt = now();
+    return { personalEntity: p };
+  }, true),
   identify: async () => ({
     ...cats.ambiguousIdentifyResult,
     candidates: cats.ambiguousIdentifyResult.candidates.map((c, i) => ({

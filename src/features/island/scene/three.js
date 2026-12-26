@@ -1,4 +1,5 @@
 // Procedural terrain and low-poly actors, ported from the team's original island prototype.
+import { atmosphere } from './atmosphere';
 import { watchModels } from './public';
 import { loadKeepsake } from './keepsake';
 import { layoutFor, angle } from './layout';
@@ -6,7 +7,7 @@ import { tintedModel } from './model';
 import { buildModel } from '@/shared/island-model';
 import * as T from 'three';
 let entered = false;
-export function createWalk(canvas, slots, onPick, onBlank, atNight, { world, active: isle, visit, arrivalId }) {
+export function createWalk(canvas, slots, onPick, onBlank, light, { world, active: isle, visit, arrivalId }) {
   const themes = {
     meadow: ['#aecf65', '#50c8cb', '#f8bf4c'],
     pets: ['#c2d874', '#59c6c9', '#ed8159'],
@@ -180,18 +181,6 @@ export function createWalk(canvas, slots, onPick, onBlank, atNight, { world, act
     scene.add(l);
     nightLamps.push(l);
   }
-  function day(n) {
-    sky.color.set(n ? '#849cf6' : '#fff6ed');
-    sky.groundColor.set(n ? '#9e789e' : '#dac8cf');
-    sky.intensity = n ? 1.26 : 1.65;
-    sun.color.set(n ? '#829df8' : '#ffe6be');
-    sun.intensity = n ? 1.22 : 2.16;
-    fill.color.set(n ? '#8776cb' : '#dae8ff');
-    fill.intensity = n ? 0.55 : 0.38;
-    glow.color.set(n ? '#ffdf90' : '#f6db9c');
-    nightLamps.forEach((l) => (l.intensity = n ? 7 : 0));
-    atNight = n;
-  }
   function block(x, z, w, d = w) {
     blocks.push({ x, z, w, d });
   }
@@ -216,6 +205,8 @@ export function createWalk(canvas, slots, onPick, onBlank, atNight, { world, act
     depthWrite: false,
   });
 
+  const weather = atmosphere(scene, water, { sky, sun, fill, glow, lamps: nightLamps, ao }, typeof light === 'boolean' ? (light ? 'night' : 'day') : light, reduced);
+
   function coast(radius, a) {
     return (1 + 0.035 * cos(7 * a) + 0.023 * sin(9 * a + 1) + 0.041 * sin(4 * a)) * radius;
   }
@@ -238,9 +229,7 @@ export function createWalk(canvas, slots, onPick, onBlank, atNight, { world, act
     shape(p, buf, c, x, y - height, z, 1, 1, 1, -PI / 2);
     buf.dispose();
   }
-  const sea = group(scene),
-    base = group(scene);
-  box(sea, water, 0, -1.84, 0, 160, 0.2, 160);
+  const base = group(scene);
   for (const [sc, c, y] of [
     [1.22, '#65d8d0', -1.73],
     [1.14, '#86e5d6', -1.72],
@@ -268,7 +257,6 @@ export function createWalk(canvas, slots, onPick, onBlank, atNight, { world, act
     }
     block(x, z, w, d);
   }
-  bake(sea, false);
   bake(base);
   const ripples = group(scene);
   for (let i = 0; i < 560; i++) {
@@ -527,6 +515,7 @@ export function createWalk(canvas, slots, onPick, onBlank, atNight, { world, act
     lit(post, x, 1.96, z, 0.295, 0.46, 0.295);
     cyl(post, '#354642', x, 2.28, z, 0.39, 0.22, 4, 0.16, 0, PI / 4);
     lantern(x, 1.75, z, 3.65);
+    weather.lamp(post, x, 1.96, z, 1.72);
     block(x, z, 0.19);
     bake(post);
     maskFor(post);
@@ -569,114 +558,58 @@ export function createWalk(canvas, slots, onPick, onBlank, atNight, { world, act
     let g = group(land, 1.6 + j * 0.68, 0, -7.76 + j * 0.27);
     rock(g, '#a7ad89', 0, 0.24, 0, 0.52, 0.48, 0.56, j, true);
   }
-  // A theme landmark doubles as a silhouette on the neighbouring island.
-  function landmark(parent, theme, x, z, scale = 1) {
-    const g = group(parent, x, 0, z, -0.28);
-    g.scale.setScalar(scale);
-    const color = themes[theme][2];
-    cyl(g, '#be8359', 0, 0.13, 0, 1.48, 0.26, 12);
-    cyl(g, cream, 0, 0.3, 0, 1.45, 0.12, 12);
-    if (theme === 'music') {
-      const disc = group(g, 0, 1.68, 0);
-      disc.rotation.x = PI / 2;
-      for (const [r, y, c] of [
-        [1.38, 0, '#37303f'],
-        [1.2, 0.04, '#51485b'],
-        [1.02, 0.08, '#292534'],
-        [0.52, 0.12, color],
-        [0.13, 0.16, cream],
-      ])
-        cyl(disc, c, 0, y, 0, r, 0.08, 32);
-    } else if (theme === 'city') {
-      for (const [x, h, c] of [
-        [-0.72, 2.4, '#dc8160'],
-        [0, 3.7, color],
-        [0.72, 1.7, '#fab456'],
-      ]) {
-        box(g, c, x, h / 2 + 0.36, 0, 0.7, h, 1);
-        for (let i = 0.66; i < h + 0.18; i += 0.49) lit(g, x, i, 0.51, 0.37, 0.22, 0.04);
-      }
-    } else if (theme === 'pets') {
-      box(g, '#db985c', 0, 1.19, 0, 1.88, 1.66, 1.57);
-      for (const s of [-1, 1]) box(g, color, s * 0.58, 2.3, 0, 1.54, 0.24, 2.04, 0, 0, -s * 0.62);
-      box(g, bark, 0, 0.94, 0.79, 1, 1.2, 0.06);
-      for (let s of [-1, 1]) box(g, cream, s * 0.66, 0.87, 1.05, 0.3, 0.28, 0.32);
-      box(g, cream, 0, 0.88, 1.05, 1.3, 0.17, 0.17);
-    } else if (theme === 'garden') {
-      cyl(g, '#547743', 0, 1.42, 0, 0.13, 2.2);
-      for (let j = 0; j < 8; j++)
-        rock(g, color, 0.7 * sin((j * PI) / 4), 2.39 + 0.7 * cos((j * PI) / 4), 0, 0.48, 0.48, 0.35, j);
-      rock(g, '#ffcf55', 0, 2.4, 0.26, 0.56, 0.56, 0.36);
-    } else {
-      cyl(g, cream, 0, 1.7, 0, 0.84, 2.7, 10, 0.7);
-      cyl(g, '#cc543e', 0, 1.55, 0, 0.75, 0.6, 10, 0.94);
-      lit(g, 0, 3.25, 0, 0.8, 0.62, 0.8);
-      cyl(g, '#bf5135', 0, 3.77, 0, 0.94, 0.52, 10, 0.15);
+  // Neighbour route convention: the first three islands form a triangle; later islands
+  // extend a chain from the third. Local geometry stays crisp, while bridges are pickable.
+  const currentIndex = world.islands.findIndex(i => i.id === isle.id);
+  const neighbours = [];
+  function destination(index, x, z) {
+    const info = world.islands[index];
+    if (!info) return;
+    const [turf, , hue] = themes[info.theme];
+    const g = group(land, x, 0, z);
+    const node = { id: info.id, x, z };
+    neighbours.push(node);
+    for (const [radius, height, level, color] of [
+      [8.14, 0.1, -1.72, '#8adada'], [7.76, 0.1, -1.69, cream], [7.58, 0.45, -1.42, '#fcc98c'],
+      [7.22, 1.28, -0.24, '#bb704b'], [7.06, 0.26, 0, turf],
+    ]) terr(g, 0, 0, radius, radius * 0.85, height, level, color);
+    terr(g, -3, -1.63, 2.22, 1.98, 0.61, 0.54, '#87ad53', 1);
+    terr(g, 0, 0, 2.42, 2.08, 0.04, 0.029, '#efd390', 1);
+    landmark(g, info.theme, 0, 0, 1.32);
+    for (const [px, pz, h, elev] of [[-3.57, -1.84, 3, 0.54], [-2.64, -0.91, 2, 0.54], [3.42, -1.94, 3.37], [4.47, -1.2, 2.03], [3.76, 2.37, 2.29], [-4.49, 1.51, 2.31]]) pine(g, px, pz, h, elev);
+    for (let j = 0; j < 14; j++) {
+      const a = j * TAU / 14, px = cos(a) * 4.83, pz = sin(a) * 3.71;
+      bush(g, px, pz, 0.64); flowers(g, px, pz + 0.52, hue);
     }
+    hit(g, { bridge: node }, 0, 1, 0, 13.1, 4, 10.3);
+    const label = document.createElement('canvas'); label.width = 480; label.height = 96;
+    const ctx = label.getContext('2d');
+    if (ctx) { ctx.fillStyle = '#382a28eb'; ctx.roundRect(2, 2, 476, 92, 46); ctx.fill(); ctx.fillStyle = '#fff3cf'; ctx.font = 'bold 58px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(info.name + ' ›', 240, 52, 416); }
+    const map = new T.CanvasTexture(label); map.colorSpace = T.SRGBColorSpace;
+    const badge = new T.Sprite(new T.SpriteMaterial({ map, fog: false, depthTest: false, depthWrite: false }));
+    badge.position.set(0, 6.2, -4.5); badge.renderOrder = 4; badge.userData.destination = { bridge: node }; g.add(badge);
   }
-  const lx = 0, lz = -6.75;
-  landmark(land, isle.theme, lx, lz, 1.14);
-  block(lx, lz, 1.54);
-  for (let s of [-1, 1]) {
-    for (let j = 0; j < 7; j++) {
-      const x = s * (2.13 + 0.32 * sin(j)),
-        z = j * 0.48 - 5.42;
-      if (isle.theme === 'garden') flowers(land, x, z, j % 2 ? accent : '#ffda6a');
-      if (isle.theme === 'music') {
-        const h = 0.4 + sin(j * 1.55) * 0.24;
-        box(land, j % 2 ? '#9b84d4' : accent, x, h * 0.5, z, 0.24, h, 0.26);
-        lit(land, x, h, z, 0.24, 0.06, 0.26);
-      }
-      if (isle.theme === 'pets' && j % 2 === 0) {
-        const g = group(land, s * 1.37, 0.041, z, s * 0.3);
-        cyl(g, '#ce9354', 0, 0, 0, 0.139, 0.012, 10);
-        for (const x of [-1, 0, 1]) cyl(g, '#ce9354', x * 0.131, 0, -0.21 + 0.04 * abs(x), 0.056, 0.012, 8);
-      }
-      if (isle.theme === 'city') box(land, '#fbf2da', s * 0.75, 0.032, z, 0.14, 0.018, 0.26);
+  if (currentIndex < 3) {
+    const other = [0, 1, 2].filter(i => i !== currentIndex);
+    destination(other[0], -11.7, -26); destination(other[1], 11.7, -26);
+    if (currentIndex === 2) destination(3, 30, 0);
+  } else { destination(currentIndex - 1, -11.7, -26); destination(currentIndex + 1, 11.7, -26); }
+  function bridge(from, to) {
+    const dx = to.x - from.x, dz = to.z - from.z, heading = atan2(dz, dx);
+    const g = group(land, from.x, 0, from.z, -heading);
+    const start = from.id === isle.id ? 13 : 0, length = max(2, hypot(dx, dz) - start - 5.6), count = Math.ceil(length / 0.39), width = length / count;
+    for (let k = 0; k <= count; k++) {
+      const u = k / count, x = start + k * width, h = 0.1 + 0.55 * sin(PI * u), slope = atan2(0.55 * PI * cos(PI * u), length);
+      box(g, k % 2 ? '#cd8953' : '#f0b16e', x, h, 0, width * 0.95, 0.16, 2.1, 0, 0, slope);
+      for (const side of [-1, 1]) { const z = side * 1.02; box(g, wood, x, h + 0.75, z, width * 1.08, 0.11, 0.11, 0, 0, slope); if (k % 5 === 0 || k === count) { cyl(g, bark, x, h - 0.56, z, 0.115, 3.1, 8); lit(g, x, h + 1.05, z, 0.27, 0.34, 0.27); weather.lamp(g, x, h + 1.05, z, 1.95, h + 0.13); } }
     }
+    const ends = from.id === isle.id ? [to] : [from, to];
+    ends.forEach((node, i) => hit(g, { bridge: node }, start + (i + 0.5) * length / ends.length, 0.55, 0, length / ends.length, 2, 3.45));
   }
-  for (let i = 0; i < 32; i++) {
-    const a = (TAU * i) / 32,
-      x = 13.35 * cos(a),
-      z = 10.6 * sin(a);
-    if (abs(z) < 1.82 || !edge(x, z, 1) || (z > 8 && x < 0)) continue;
-    if (z < 1 && i % 3 !== 0) {
-      pine(land, x, z, range(1.6, 3.17));
-      block(x, z, 0.4);
-    } else {
-      bush(land, x, z, 0.62);
-      flowers(land, x + 0.32, z + 0.37, accent);
-    }
-  }
-  for (let j = 0; j < 2; j++) {
-    const sign = j ? 1 : -1,
-      other = world.islands[world.islands.findIndex(i => i.id === isle.id) + sign];
-    if (!other) continue;
-    const g = group(land, 0, 0, 0, sign < 0 ? PI : 0);
-    for (let k = 0; k < 24; k++) {
-      const x = 13 + k * 0.36,
-        h = 0.12 + 0.46 * sin((k * PI) / 23);
-      box(g, k % 2 ? '#cd8953' : '#f0b16e', x, h, 0, 0.344, 0.17, 1.92);
-      if (k % 4 === 0 || k === 23)
-        for (const side of [-1, 1]) {
-          cyl(g, bark, x, h - 0.39, side * 0.95, 0.096, 2.72, 8);
-          lit(g, x, h + 1.04, side * 0.95, 0.22, 0.22, 0.22);
-        }
-      for (const side of [-1, 1])
-        box(g, wood, x, h + 0.75, side * 0.95, 0.39, 0.11, 0.11, 0, 0, 0.17 * cos((k * PI) / 23));
-    }
-    const t = themes[other.theme];
-    terr(g, 24, 0, 4.64, 4.28, 0.25, -1.54, '#9be5d7');
-    terr(g, 24, 0, 4.17, 3.94, 1.52, -0.18, '#d5976c');
-    terr(g, 24, 0, 4.09, 3.86, 0.22, 0, t[0]);
-    landmark(g, other.theme, 24, 0, 1.21);
-    for (const z of [-2.16, 2.16]) {
-      pine(g, 25, z, 2.4);
-      bush(g, 23, z, 0.73);
-    }
-    hit(g, { bridge: other.id }, 17, 0.45, 0, 8.3, 1.7, 2.8);
-    hit(g, { bridge: other.id }, 24, 1, 0, 7, 3, 7);
-  }
+  for (const node of neighbours) bridge({ id: isle.id, x: 0, z: 0 }, node);
+  if (currentIndex < 3 && neighbours.length >= 2) bridge(neighbours[0], neighbours[1]);
+  const left = min(-18, ...neighbours.map(n => n.x - 9)), right = max(18, ...neighbours.map(n => n.x + 9));
+  const atlasCenter = new V((left + right) / 2, 0.55, neighbours.length ? -11 : 0);
   bake(land);
 
   const effects = group(scene);
@@ -1269,14 +1202,14 @@ export function createWalk(canvas, slots, onPick, onBlank, atNight, { world, act
       a = R() * TAU;
     lit(fly, 0, 0, 0, 0.058, 0.06, 0.058);
     anim.push((t) => {
-      fly.visible = atNight;
-      if (!atNight) return;
+      fly.visible = weather.dusk > 0.05;
+      if (!fly.visible) return;
       fly.position.set(
         sin(a) * r + 0.44 * sin(0.9 * t + i),
         1.28 + 0.92 * cos(i + t * 0.69),
         cos(a) * r + 0.77 * cos(i * 0.8 + t),
       );
-      fly.scale.setScalar(0.94 + 0.63 * sin(t * 2.9 + i));
+      fly.scale.setScalar(weather.dusk * (0.94 + 0.63 * sin(t * 2.9 + i)));
     });
   }
   let keys = new Set(),
@@ -1302,9 +1235,10 @@ export function createWalk(canvas, slots, onPick, onBlank, atNight, { world, act
     }
     for (const a of people) {
       const pet = a !== hero, pos = a.root.position;
-      if (pet && !a.site.pinned && !reduced && clock > a.next && !a.route.length) {
-        // A lone companion can follow; a crowd explores near its own homes.
-        const center = friends.length === 1 ? hero.root.position : a.site;
+      const behavior = a.site.behavior ?? (pet ? 'NEARBY' : 'STILL');
+      const following = behavior === 'FOLLOW' && friends.find(f => (f.site.behavior ?? 'NEARBY') === 'FOLLOW') === a;
+      if (pet && behavior !== 'STILL' && !a.site.pinned && !reduced && clock > a.next && !a.route.length) {
+        const center = following ? hero.root.position : a.site;
         const direction = range(0, TAU);
         route(a, center.x + 1.95 * cos(direction), center.z + 1.95 * sin(direction));
         a.next = clock + range(3.1, 6.3);
@@ -1337,7 +1271,7 @@ export function createWalk(canvas, slots, onPick, onBlank, atNight, { world, act
           dust = clock + 0.081;
         }
       }
-      if (!go && pet && !a.site.pinned && a.wait > 0.3) a.turn = a.site.rotationY;
+      if (!go && pet && behavior !== 'FOLLOW' && !a.site.pinned && a.wait > 0.3) a.turn = a.site.rotationY;
       a.wait = go ? 0 : a.wait + dt;
       const dr = a.turn - a.root.rotation.y;
       a.root.rotation.y += atan2(sin(dr), cos(dr)) * (1 - Math.exp(-12 * dt));
@@ -1478,6 +1412,7 @@ export function createWalk(canvas, slots, onPick, onBlank, atNight, { world, act
       ripples.position.x = 0.16 * sin(clock * 1.37);
       for (const fn of anim) fn(clock);
     }
+    weather.update(dt, clock, aspect);
     feedback(dt);
     cameraStep(dt);
     scene.updateMatrixWorld();
@@ -1657,6 +1592,7 @@ export function createWalk(canvas, slots, onPick, onBlank, atNight, { world, act
     for (let g of [...allgeo, ...Object.values(geo), oct, stone]) g.dispose();
     for (let m of [solid, glow, ao, ...targetList.map((o) => o.material)]) m.dispose();
     for (let obj of occluders) obj.fade.dispose();
+    weather.dispose();
     sun.shadow.dispose();
     for (const p of prints) {
       p.material.map.dispose();
@@ -1676,7 +1612,7 @@ export function createWalk(canvas, slots, onPick, onBlank, atNight, { world, act
   }
   try {
     fit();
-    day(atNight);
+    weather.update(Infinity, 0, aspect);
     loop(performance.now());
     entered = true;
   } catch (error) {
@@ -1684,8 +1620,8 @@ export function createWalk(canvas, slots, onPick, onBlank, atNight, { world, act
     throw error;
   }
   return {
-    overview, edit, focusItem, anchor, day, release, reset, destroy,
-    positions: () => [...(editing ? drafts : sites).values()].map(({ id, x, z, rotationY }) => ({ id, x, z, rotationY })),
+    overview, edit, focusItem, anchor, day: weather.day, release, reset, destroy,
+    positions: () => [...(editing ? drafts : sites).values()].map(({ id, x, z, rotationY, behavior }) => ({ id, x, z, rotationY, behavior })),
     omitted: () => [...omitted],
     zoom: k => zoomBy(wantedZoom * k),
   };

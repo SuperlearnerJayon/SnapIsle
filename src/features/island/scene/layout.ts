@@ -4,7 +4,8 @@ import type { Slot } from './model';
 type Point = { x: number; z: number };
 type Obstacle = Point & { w: number; d: number };
 type Occupant = Point & { id: string; radius: number };
-export type Site = Occupant & { slot: Slot; rotationY: number; pinned: boolean };
+export type Behavior = 'STILL' | 'NEARBY' | 'FOLLOW';
+export type Site = Occupant & { slot: Slot; rotationY: number; pinned: boolean; behavior?: Behavior };
 
 // Reserve space for a turn and for future geometry at the very same footpoint.
 const minimum = 0.95;
@@ -14,7 +15,7 @@ export const angle = (radians: number) => Math.atan2(Math.sin(radians), Math.cos
 
 export function layoutFor(
   slots: Slot[],
-  places: (Place & { rotationY?: number })[],
+  places: (Place & { behavior?: Behavior })[],
   blocks: Obstacle[],
   edge: (x: number, z: number, margin: number) => boolean,
 ) {
@@ -40,7 +41,7 @@ export function layoutFor(
     const { x, z } = point;
     const savedYaw = saved.get(slot.id)?.rotationY ?? Math.atan2(-x, 13);
     const rotationY = Math.abs(savedYaw) <= Math.PI ? savedYaw : angle(savedYaw);
-    sites.set(slot.id, { id: slot.id, slot, x, z, rotationY, pinned, radius: minimum });
+    sites.set(slot.id, { id: slot.id, slot, x, z, rotationY, pinned, behavior: saved.get(slot.id)?.behavior, radius: minimum });
   }
   // Reserve all legal saved positions before searching for replacements or new spots.
   for (const slot of slots) {

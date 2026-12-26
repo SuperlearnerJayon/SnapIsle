@@ -4,6 +4,7 @@ import type {
   SaveToIslandRequest, VoteEntityNameRequest, UpdateCollectionRequest, UpdateQqGroupRequest, CreateStickerRequest,
 } from '@/contracts/types';
 import { imageDataUrl } from '@/server/media';
+import { validEncounterDate } from '@/shared/encounter-date';
 
 const text = z.string().trim().min(1);
 export const collectionPatch: z.ZodType<UpdateCollectionRequest> = z.object({
@@ -29,7 +30,8 @@ const point = z.object({
 const photo = {
   originalImageDataUrl: image, idempotencyKey: text, privateName: text.optional(),
   modelHint: z.enum(['cat', 'dog', 'tree', 'building', 'cafe', 'object']).optional(),
-  takenAt: z.string().datetime({ offset: true }).transform(date => new Date(date).toISOString()).optional(),
+  takenAt: z.string().datetime({ offset: true }).refine(value => validEncounterDate(value),
+    '相遇日期须在 1900 年至今天之间').transform(date => new Date(date).toISOString()).optional(),
 };
 
 export const saveRequest: z.ZodType<SaveToIslandRequest> = z.object({

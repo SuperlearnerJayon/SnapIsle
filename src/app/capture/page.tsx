@@ -1,7 +1,7 @@
 import Capture from '@/features/capture/Capture';
+import { identifyAvailable } from '@/server/recognition/model';
 export const dynamic = 'force-dynamic';
 export default function CapturePage() {
-  const provider = process.env.SNAPISLE_IDENTIFY_PROVIDER ?? 'deepseek';
-  const enabled = provider === 'openai' ? !!process.env.OPENAI_API_KEY : !!process.env.DEEPSEEK_API_KEY;
+  const enabled = identifyAvailable();
   return <Capture enabled={enabled} />;
 }

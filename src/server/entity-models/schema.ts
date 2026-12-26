@@ -14,4 +14,7 @@ export const entityModelSchema = `
   CREATE TABLE IF NOT EXISTS modelClaims (
     jobId TEXT PRIMARY KEY, token TEXT UNIQUE NOT NULL, pid INTEGER NOT NULL, expiresAt INTEGER NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS modelWorkers (
+    workerId TEXT PRIMARY KEY, pid INTEGER NOT NULL, expiresAt INTEGER NOT NULL
+  );
 `;

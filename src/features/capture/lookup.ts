@@ -9,7 +9,7 @@ export type Candidate = Pick<EntityDetailResponse, 'entity' | 'viewerPersonal'> 
   reason: string;
   takenAt?: string;
 };
-export type Lookup = { candidates: Candidate[]; result?: IdentifyResult };
+export type Lookup = { candidates: Candidate[]; result?: IdentifyResult; notice?: string };
 
 // Only a complete, consistent identification can unlock the public creation flow.
 const text = z.string().trim().min(1);
@@ -57,23 +57,39 @@ export async function publicPhotos({ area, point }: SearchArea) {
   return sorted.sort((a, b) => distance(a) - distance(b));
 }
 
+async function localLookup(
+  image: HTMLImageElement, crop: Crop, scope: SearchArea, signal: AbortSignal,
+): Promise<Lookup> {
+  const rows = await publicPhotos(scope);
+  signal.throwIfAborted();
+  const hits = await compareLocal(image, crop, rows, signal);
+  signal.throwIfAborted();
+  const candidates = await Promise.all(hits.map((m) =>
+    candidate(m.entityId, '本机比对 · 两张照片的颜色和轮廓相似，请你再看看。', m.photoMedia.mediaId)));
+  return { candidates, notice: '云端识图暂不可用，已改为本机比对最多 32 张公开缩略图；本机只比对颜色和轮廓，结果需人工确认。' };
+}
+
 export async function lookup(
   image: HTMLImageElement, crop: Crop, scope: SearchArea, enabled: boolean, signal: AbortSignal,
 ): Promise<Lookup> {
   if (!scope.area.trim() && !scope.point) throw new Error('请先告诉我在哪里遇到了它。');
   if (!enabled && !preview) {
-    const rows = await publicPhotos(scope);
-    if (signal.aborted) return { candidates: [] };
-    const hits = await compareLocal(image, crop, rows, signal);
-    const candidates = await Promise.all(hits.map((m) =>
-      candidate(m.entityId, '本机比对 · 两张照片的颜色和轮廓相似，请你再看看。', m.photoMedia.mediaId)));
-    return { candidates };
+    return localLookup(image, crop, scope, signal);
   }
-  const result = await identify({
-    cropImageDataUrl: cropForIdentification(image, crop),
-    areaHint: scope.area.trim() || undefined,
-    location: scope.point,
-  }, signal);
+  let result: IdentifyResult;
+  try {
+    result = await identify({
+      cropImageDataUrl: cropForIdentification(image, crop),
+      areaHint: scope.area.trim() || undefined,
+      location: scope.point,
+    }, signal);
+  } catch (error) {
+    signal.throwIfAborted();
+    if (!preview && error instanceof Error && 'code' in error && error.code === 'IDENTIFY_UNAVAILABLE') {
+      return localLookup(image, crop, scope, signal);
+    }
+    throw error;
+  }
   signal.throwIfAborted();
   const candidates = await Promise.all(result.candidates.map((c) =>
     candidate(c.entityId, c.reason, c.coverMedia.mediaId)));

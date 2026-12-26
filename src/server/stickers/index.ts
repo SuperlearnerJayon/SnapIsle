@@ -9,7 +9,7 @@ import { generateSticker, stickerError, stickerTimeoutMs, type StickerFailure, t
 const price = 10;
 type Sticker = Pick<StickerResponse, 'stickerId' | 'entityId' | 'caption' | 'createdAt'>;
 type Saved = Sticker & { mediaId: string };
-type Attempt = Sticker & { mediaId: string | null; errorCode: StickerFailure | null };
+type Attempt = Sticker & { mediaId: string | null; errorCode: StickerFailure | null; errorReason: string | null };
 type Reservation = { userId: string; businessRefId: string; idempotencyKey: string };
 
 function toResponse({ stickerId, entityId, caption, createdAt, mediaId }: Saved): StickerResponse {
@@ -17,9 +17,9 @@ function toResponse({ stickerId, entityId, caption, createdAt, mediaId }: Saved)
 }
 
 // 调用方持有写事务；只有未结算的冻结可退款。
-function refund(store: Store, ledger: Reservation, code: StickerFailure): void {
-  const result = store.db.prepare(`UPDATE stickers SET errorCode = ? WHERE stickerId = ?
-    AND mediaId IS NULL AND errorCode IS NULL`).run(code, ledger.businessRefId);
+function refund(store: Store, ledger: Reservation, code: StickerFailure, reason?: string): void {
+  const result = store.db.prepare(`UPDATE stickers SET errorCode = ?, errorReason = ? WHERE stickerId = ?
+    AND mediaId IS NULL AND errorCode IS NULL`).run(code, reason ?? null, ledger.businessRefId);
   if (!result.changes) return;
   moveCoins(store, {
     ...ledger, reason: 'STICKER_REFUND', deltaAvailable: price, deltaFrozen: -price, createdAt: new Date().toISOString(),
@@ -53,12 +53,12 @@ function reserve(store: Store, userId: string, input: CreateStickerRequest) {
   const { entityId, caption = '', idempotencyKey } = input;
   return db.transaction(() => {
     const prior = db.prepare<[string, string], Attempt>(`
-      SELECT stickerId, entityId, caption, createdAt, mediaId, errorCode FROM stickers
+      SELECT stickerId, entityId, caption, createdAt, mediaId, errorCode, errorReason FROM stickers
       WHERE ownerUserId = ? AND idempotencyKey = ?
     `).get(userId, idempotencyKey);
     if (prior) {
       if (prior.entityId !== entityId || prior.caption !== caption) throw new DomainError('CONFLICT', '同一键不能更换生图参数');
-      if (prior.errorCode) throw stickerError(prior.errorCode);
+      if (prior.errorCode) throw stickerError(prior.errorCode, prior.errorReason);
       if (!prior.mediaId) throw new DomainError('CONFLICT', '贴纸正在生成中');
       return { replay: toResponse({ ...prior, mediaId: prior.mediaId }) };
     }
@@ -101,7 +101,9 @@ export async function createSticker(store: Store, userId: string, input: CreateS
     const code = error instanceof DomainError && (error.code === 'STICKER_TIMEOUT' || error.code === 'STICKER_UNAVAILABLE')
       ? error.code : 'STICKER_FAILED';
     const terminalCode = Date.now() >= expiresAt ? 'STICKER_TIMEOUT' : code;
-    store.db.transaction(() => refund(store, ledger, terminalCode)).immediate();
-    throw stickerError(terminalCode);
+    const reason = terminalCode === 'STICKER_UNAVAILABLE' && error instanceof DomainError
+      && typeof error.details?.reason === 'string' ? error.details.reason : undefined;
+    store.db.transaction(() => refund(store, ledger, terminalCode, reason)).immediate();
+    throw stickerError(terminalCode, reason);
   }
 }

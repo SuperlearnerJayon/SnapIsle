@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useRef, useState, useEffect } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Coins, Heart, RefreshCw, Camera, LockKeyhole } from 'lucide-react';
 import Link from 'next/link';
 import { session, server, message, newId } from '@/client/api';
@@ -11,30 +11,23 @@ import './actions.css';
 
 type Dialog = { kind: 'new' } | { kind: 'reply'; id: string; recipient: string; title: string; reward: number };
 export function Wishes({ entityId, name }: { entityId?: string; name?: string }) {
+  const [modal, open] = useState<Dialog>(),
+    [busy, setBusy] = useState(false),
+    [view, show] = useState('');
   const { data, error, reload } = useResource(
     useCallback(async () => {
       const { user } = await session(true);
       return { user, views: (await server.wishes(entityId)).items };
     }, [entityId]),
+    { intervalMs: 8000, paused: !!modal || !!view || busy },
   );
-  const [modal, open] = useState<Dialog>(),
-    [busy, setBusy] = useState(false),
-    [errorText, warn] = useState(''),
+  const [errorText, warn] = useState(''),
     [notice, say] = useState('');
   const [title, setTitle] = useState(''),
     [text, write] = useState(''),
     [amount, setAmount] = useState('0'),
     [image, setImage] = useState('');
-  const [suggestions, suggest] = useState<string[]>([]),
-    [view, show] = useState('');
-  useEffect(() => {
-    if (modal || view || busy) return;
-    function refresh() {
-      if (document.visibilityState === 'visible') reload();
-    }
-    window.addEventListener('focus', refresh);
-    return () => window.removeEventListener('focus', refresh);
-  }, [modal, view, busy, reload]);
+  const [suggestions, suggest] = useState<string[]>([]);
   const locked = useRef(false);
   const attempt = useRef({ op: '', key: '' });
   function start(mode: Dialog) {
@@ -145,6 +138,7 @@ export function Wishes({ entityId, name }: { entityId?: string; name?: string })
             </p>
           )}
           {!modal && errorText && <p role="alert">{errorText}</p>}
+          {error && <p role="alert">更新失败，当前显示上次结果。<button className="textBtn" onClick={reload}>重新获取</button></p>}
           {!data.views.length && (
             <p className="muted">
               {entityId ? '等一张近照，或是问一句它最近还好吗？' : '你发起或回复的心愿会留在这里。'}

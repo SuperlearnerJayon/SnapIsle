@@ -291,6 +291,7 @@ function publish(s: State, id: string, memoryId: string, caption = '') {
   return { contribution };
 }
 export const local: IslandApi = {
+  identifyStatus: async () => ({ available: false }),
   island: () => mutate((s) => ({ items: s.items.filter(p => p.collected), guestVisitor: null })),
   memories: () => mutate((s) => ({
     items: s.memories.map(memory => {

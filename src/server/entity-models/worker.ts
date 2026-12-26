@@ -84,5 +84,19 @@ async function consume(store: Store, settings: ModelSettings) {
 }
 
 export function runModelWorker(store: Store, settings: ModelSettings) {
-  return Promise.all(Array.from({ length: concurrency }, () => consume(store, settings)));
+  const workerId = randomUUID();
+  const heartbeat = () => {
+    store.db.transaction(() => {
+      store.db.prepare('DELETE FROM modelWorkers WHERE expiresAt <= ?').run(Date.now());
+      store.db.prepare('INSERT OR REPLACE INTO modelWorkers(workerId, pid, expiresAt) VALUES (?, ?, ?)')
+        .run(workerId, process.pid, Date.now() + 10_000);
+    }).immediate();
+  };
+  heartbeat();
+  const timer = setInterval(heartbeat, 2000);
+  timer.unref();
+  return Promise.all(Array.from({ length: concurrency }, () => consume(store, settings))).finally(() => {
+    clearInterval(timer);
+    store.db.prepare('DELETE FROM modelWorkers WHERE workerId = ?').run(workerId);
+  });
 }

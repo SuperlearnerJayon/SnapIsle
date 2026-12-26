@@ -4,7 +4,8 @@ import { Check, ScanSearch } from 'lucide-react';
 import Link from 'next/link';
 import { api, message, newId } from '@/client/api';
 import type { IdentifyCandidate, Memory } from '@/contracts/types';
-import { bounds, cropForIdentification, type Crop } from '../capture/image';
+import { bounds, type Crop } from '../capture/image';
+import { lookup, publicPhotos } from '../capture/lookup';
 import { Photo } from '@/ui/common';
 
 type Candidate = Pick<IdentifyCandidate, 'entityId' | 'currentName' | 'zoneLabel' | 'coverMedia'> & { reason?: string };
@@ -65,10 +66,9 @@ function Lookup({ memory, busy, link }: Props) {
     const { signal } = controller;
     wait(true);
     try {
-      const client = await api();
       if (signal.aborted) return;
       if (mode === 'manual') {
-        const { markers } = await client.map('PUBLIC');
+        const markers = await publicPhotos({ area, point: usePoint ? position : null });
         if (signal.aborted) return;
         const nearby = (zone: string) => Number(zone.includes(area.trim()));
         markers.sort((a, b) => nearby(b.zoneLabel) - nearby(a.zoneLabel));
@@ -78,12 +78,19 @@ function Lookup({ memory, busy, link }: Props) {
         return;
       }
       if (!photo.current || !size) throw new Error('原片还没准备好，请稍后再试。');
-      const result = await client.identify({
-        cropImageDataUrl: cropForIdentification(photo.current, crop),
-        areaHint: area.trim() || undefined,
-        location: usePoint ? position : null,
-      }, signal);
+      const { available } = await (await api()).identifyStatus();
       if (signal.aborted) return;
+      const found = await lookup(photo.current, crop, { area, point: usePoint ? position : null }, available, signal);
+      if (signal.aborted) return;
+      const result = found.result;
+      if (!result) {
+        status(found.notice ?? '本机比对只找相似画面，请人工确认。');
+        suggest(found.candidates.flatMap(({ entity, reason }) => entity.coverMedia ? [{
+          entityId: entity.entityId, currentName: entity.currentName, zoneLabel: entity.publicLocation.zoneLabel,
+          coverMedia: entity.coverMedia, reason,
+        }] : []));
+        return;
+      }
       if (result.status === 'TIMEOUT') throw new Error('比对超时，请重试或手动查找。');
       if (result.status === 'REJECTED_NON_PHYSICAL') {
         status(result.rejectionReason || '这张照片暂时无法辨认，请重新框选实物。');
@@ -187,6 +194,7 @@ function Lookup({ memory, busy, link }: Props) {
           onChange={(e) => { reset(); sharePoint(e.target.checked); }} />
         同意比对时使用这张照片保存的坐标
       </label>}
+      {!canSearch && <small role="status">先填写相遇片区，或授权使用已保存的坐标，才能查找或手选档案。片区仅用于查找。</small>}
       {pending ? (
         <button className="basic" onClick={reset}>停止查找</button>
       ) : (
@@ -198,7 +206,7 @@ function Lookup({ memory, busy, link }: Props) {
       {!!candidates.length && choices(candidates)}
       <details>
         <summary>手动查找档案</summary>
-        <small>从地图上可见的公共照片中查找，优先显示相遇片区。</small>
+        <small>浏览全库有公开照片的档案，优先显示相遇片区；列表也可能包含其他片区。</small>
         {manual ? manual.length ? choices(manual) : <small>地图上还没有可关联的档案。</small> : (
           <button className="basic" disabled={!canSearch || pending || busy} onClick={() => search('manual')}>
             从公共档案手选（不发照片）

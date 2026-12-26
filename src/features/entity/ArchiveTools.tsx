@@ -71,7 +71,7 @@ export function DiscussionGroup({ entity, offerEditor, refresh }: {
 
 function stickerFailure(error: unknown) {
   switch (error instanceof Error && 'code' in error && error.code) {
-    case 'STICKER_UNAVAILABLE': return '暂时没有生图额度或服务不可用，本次不扣币。';
+    case 'STICKER_UNAVAILABLE': return message(error);
     case 'STICKER_TIMEOUT': return '这次等得有点久，冻结的币已退回。';
     case 'STICKER_FAILED': return '贴纸没画好，冻结的币已退回。';
     case 'INSUFFICIENT_COINS': return '可用余额不足 10 币，暂时无法制作。';

@@ -2,7 +2,7 @@ import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { blue } from '../support/photos';
 
-type Reply = 'success' | 'failure' | 'quota' | 'timeout';
+type Reply = 'success' | 'failure' | 'quota' | 'timeout' | 'rate' | 'unavailable';
 
 export async function startImageStub() {
   const requests: string[] = [];
@@ -33,6 +33,10 @@ export async function startImageStub() {
     res.setHeader('Content-Type', 'application/json');
     if (next === 'quota') {
       res.writeHead(429).end(JSON.stringify({ error: { code: 'insufficient_quota' } }));
+    } else if (next === 'rate') {
+      res.writeHead(429).end(JSON.stringify({ error: { code: 'rate_limit_exceeded' } }));
+    } else if (next === 'unavailable') {
+      res.writeHead(503).end(JSON.stringify({ error: { code: 'server_error' } }));
     } else if (next === 'failure') {
       res.writeHead(500).end(JSON.stringify({ error: { code: 'server_error' } }));
     } else {

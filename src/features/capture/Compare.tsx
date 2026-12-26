@@ -20,6 +20,7 @@ export function Compare({ discovery: d, src, date }: { discovery: Discovery; src
         <div aria-live="polite">
           {d.searching && <div className="meta shotSeeking"><ScanLine size={17} />正在翻找以前的照片…</div>}
           {state.status === 'error' && <p role="alert">{state.error}</p>}
+          {data?.notice && <small role="status">{data.notice}</small>}
           {blocked && <p>{result.rejectionReason || '暂时无法为这个画面建档。可以换一个主体再试。'}</p>}
           {result?.status === 'NO_MATCH' && <p>暂时没找到相同的档案。可以先把这张照片留给自己。</p>}
           {data && !result && !data.candidates.length && <p>本机没找到相似画面。也可以手动翻翻公共档案。</p>}

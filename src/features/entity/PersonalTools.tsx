@@ -9,6 +9,9 @@ export function ModelControl({ id }: { id: string }) {
   const [status, set] = useState<EntityModelStatus>(),
     [error, warn] = useState(''),
     [pending, wait] = useState(false);
+  const [workerOnline, online] = useState(true);
+  const [modelError, modelFailed] = useState('');
+  const [readError, readFailed] = useState('');
   useEffect(() => {
     let live = true,
       timer: ReturnType<typeof setTimeout>;
@@ -17,10 +20,13 @@ export function ModelControl({ id }: { id: string }) {
         const result = await server.model(id);
         if (!live) return;
         set(result.status);
+        online(result.workerAvailable !== false);
+        modelFailed(result.errorCode ?? '');
+        readFailed('');
         window.dispatchEvent(new CustomEvent('isle-model', { detail: result }));
         if (result.status === 'GENERATING' || result.status === 'PENDING') timer = setTimeout(read, 4000);
       } catch (e) {
-        if (live) warn(message(e));
+        if (live) { readFailed(message(e)); timer = setTimeout(read, 8000); }
       }
     }
     if (!pending) read();
@@ -35,6 +41,8 @@ export function ModelControl({ id }: { id: string }) {
     try {
       const result = await server.model(id, true);
       set(result.status);
+      online(result.workerAvailable !== false);
+      modelFailed(result.errorCode ?? '');
       window.dispatchEvent(new CustomEvent('isle-model', { detail: result }));
     } catch (e) {
       warn(message(e));
@@ -49,7 +57,9 @@ export function ModelControl({ id }: { id: string }) {
           <Boxes size={16} /> 专属 3D 外观已就绪
         </small>
       ) : status === 'GENERATING' || status === 'PENDING' ? (
-        <small>专属外观{status === 'PENDING' ? '排队中' : '生成中'}，可以先回岛上玩。</small>
+        <small role="status">{workerOnline
+          ? `专属外观${status === 'PENDING' ? '排队中' : '生成中'}，可以先回岛上玩。`
+          : '任务已记录，但后台建模服务未在线。请等待服务恢复；当前照片外观可正常使用。'}</small>
       ) : (
         status && (
           <>
@@ -58,10 +68,14 @@ export function ModelControl({ id }: { id: string }) {
               {status === 'FAILED' ? '重试生成' : '生成专属 3D 外观'}
             </button>
             <small>仅使用公开照片，需后台建模服务在线。等待时保留当前造型。</small>
+            {status === 'FAILED' && <small role="status">{modelError === 'MODEL_TIMEOUT' ? '生成超时，可以重试。'
+              : modelError === 'MODEL_PARSE_FAILED' ? '生成结果无法使用，可以重试。'
+              : modelError === 'MODEL_SOURCE_FAILED' ? '公开照片暂不可用，请确认档案照片。'
+              : '建模服务请求失败，服务恢复后可重试。'}</small>}
           </>
         )
       )}
-      {error && <small role="alert">{error}</small>}
+      {(error || readError) && <small role="alert">{error || readError}</small>}
     </div>
   );
 }

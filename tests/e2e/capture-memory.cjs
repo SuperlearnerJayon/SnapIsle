@@ -41,6 +41,7 @@ const renamed = '窗边的银杏';
       assert.equal(state, 'denied', name);
     }
     await button('拍一张').click();
+    await page.getByText('相机暂不可用').waitFor();
     step = '从相册选择照片并检查预览';
     const [chooser] = await Promise.all([page.waitForEvent('filechooser'), button('从相册选择').click()]);
     await chooser.setFiles(photo);
@@ -75,11 +76,13 @@ const renamed = '窗边的银杏';
       if (collected) assert.equal(items[0].onIsland, onIsland);
     }
     await check(personalEntity, false, false);
+    await page.waitForURL(url => url.pathname === '/me' && url.searchParams.get('memory') === memory.memoryId);
+    await button('查看完整原片').waitFor();
 
     async function review(name) {
       step = `刷新 /me 后回看「${name}」原片`;
       await page.goto('/me');
-      const entry = page.getByRole('button').filter({ hasText: name });
+      const entry = page.locator('.encounterRow').filter({ hasText: name });
       await entry.waitFor();
       await page.reload();
       await entry.click();

@@ -34,18 +34,20 @@ const screenshot = async (p, id) => {
       await p.getByText('今天，想带谁回家？').waitFor();
       await p.waitForTimeout(450);
       await p.locator('input[aria-label="从相册选一张"]').setInputFiles(file);
+      await button(p, '公共查找').click();
+      await p.getByLabel('片区提示').fill('南门');
       await button(p, '从公共档案手选').click();
       await p.locator('.picker button').filter({ hasText: '南门' }).first().click();
-      await p.getByText(/手选示例片区/).click();
+      await button(p, '就是它').click();
       await p.getByLabel('我的爱称').fill(label);
       await p.getByLabel('记忆', { exact: true }).fill('私人备注' + label);
       const saved = p.waitForResponse(
         (r) => r.url().endsWith('/api/me/collections') && r.request().method() === 'POST',
       );
-      await button(p, '关联它，私存原片').click();
+      await button(p, '带你回家').click();
       const item = await (await saved).json();
       assert.equal(item.personalEntity.entityId, 'E17');
-      await p.locator('dialog h2').filter({ hasText: label }).waitFor();
+      await p.locator('dialog .personalActions h2').filter({ hasText: label }).waitFor();
       await p.locator('.stage canvas').waitFor();
       await button(p, '捏捏乐').click();
       const toy = p.locator('.squeeze canvas');

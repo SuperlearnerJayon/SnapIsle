@@ -13,7 +13,7 @@
 | 为岛上的它生成外观 | [实体模型](models/backend.md) | 异步任务、几何、撤回与预制件 |
 | 认出同一个它 | [识图](recognition/backend.md) | 选定裁片、确认候选、超时与未命中 |
 | 看见别人留下的后来 | [公共档案](archive/backend.md) | 确认建档、公开副本、撤回、无图状态 |
-| 大家怎么叫它 | [公共命名](naming/backend.md) | 投票、名字变迁与独立撞心 |
+| 大家怎么叫它 | [公共命名](naming/backend.md) | 提名、投票与名字变迁 |
 | 发现两人都收藏的它 | [实拍地图](map/backend.md) | 个人、公共、分享码和授权重叠 |
 | 维护外部社群 | [QQ 群号](archive/qq-group.md) | 仅建档人可设置、撤销 |
 | 制作捏捏乐素材 | [私有贴纸](stickers/backend.md) | 生图、幂等扣费与全额退款 |

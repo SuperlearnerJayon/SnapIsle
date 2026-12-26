@@ -18,7 +18,7 @@ export async function recoverOriginal(server: DemoServer) {
   if (empty.guestVisitor) assert.equal(empty.guestVisitor.isNearby, false);
 
   const request: SaveToIslandRequest = {
-    entityId: null, originalImageDataUrl: orange, idempotencyKey: 'first',
+    intent: 'BRING_HOME', entityId: null, originalImageDataUrl: orange, idempotencyKey: 'first',
   };
   const saved = await me.json<SaveToIslandResponse>(collections, 'POST', request);
   const retry = await me.json<SaveToIslandResponse>(collections, 'POST', request);
@@ -52,11 +52,11 @@ export async function anotherEncounter(server: DemoServer) {
   const user = server.browser();
   await user.session();
   const first: SaveToIslandRequest = {
-    entityId: 'E17', privateName: '南门那只', originalImageDataUrl: orange, idempotencyKey: 'first',
+    intent: 'BRING_HOME', entityId: 'E17', privateName: '南门那只', originalImageDataUrl: orange, idempotencyKey: 'first',
   };
   const { personalEntity: card } = await user.json<SaveToIslandResponse>(collections, 'POST', first);
   const again = await user.json<SaveToIslandResponse>(collections, 'POST', {
-    entityId: 'E17', originalImageDataUrl: blue, idempotencyKey: 'again',
+    intent: 'BRING_HOME', entityId: 'E17', originalImageDataUrl: blue, idempotencyKey: 'again',
   });
   assert.equal(again.reusedPersonalEntity, true);
   assert.equal(again.personalEntity.personalEntityId, card.personalEntityId);

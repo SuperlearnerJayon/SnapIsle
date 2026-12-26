@@ -18,11 +18,11 @@ export async function sharedEntity(server: DemoServer) {
   const b = server.browser();
   assert.notEqual((await a.session()).userId, (await b.session()).userId);
   const first = await a.json<SaveToIslandResponse>('/api/me/collections', 'POST', {
-    entityId: 'E17', originalImageDataUrl: orange, privateName: '石墩上的小阿橘',
+    intent: 'BRING_HOME', entityId: 'E17', originalImageDataUrl: orange, privateName: '石墩上的小阿橘',
     note: '只有我知道的毕业纪念', takenAt: '2024-06-18T09:30:00.000Z', idempotencyKey: 'graduation',
   });
   const second = await b.json<SaveToIslandResponse>('/api/me/collections', 'POST', {
-    entityId: 'E17', originalImageDataUrl: blue, note: '私人雪天笔记', idempotencyKey: 'snow',
+    intent: 'BRING_HOME', entityId: 'E17', originalImageDataUrl: blue, note: '私人雪天笔记', idempotencyKey: 'snow',
   });
   const m1 = first.memory;
   const m2 = second.memory;

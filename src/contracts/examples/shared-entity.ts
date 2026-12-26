@@ -27,6 +27,8 @@ export const SHARED_ENTITY_FIXTURE = {
         ownerUserId: 'U_ALPHA',
         entityId: 'E17',
         privateName: '门卫',
+        collected: true,
+        onIsland: true,
         primaryMemoryId: 'M1',
         coverMedia: {
           mediaId: 'med_m1_private',
@@ -148,6 +150,8 @@ export const SHARED_ENTITY_FIXTURE = {
         ownerUserId: 'U_ALPHA',
         entityId: 'E17',
         privateName: '门卫',
+        collected: true,
+        onIsland: true,
         primaryMemoryId: 'M1',
         coverMedia: {
           mediaId: 'med_m1_private',
@@ -271,6 +275,8 @@ export const SHARED_ENTITY_FIXTURE = {
         ownerUserId: 'U_BETA',
         entityId: 'E17',
         privateName: '烤肠税征收员',
+        collected: true,
+        onIsland: true,
         primaryMemoryId: 'M2',
         coverMedia: {
           mediaId: 'med_m2_private',
@@ -337,8 +343,7 @@ export const ALPHA_AFTER_REVOKE = {
   contributions: [],
 } satisfies EntityDetailResponse;
 
-/** 另一次命名：未看公共名也未用「帮我想」，独立输入恰好已有的外号。 */
-export const INDEPENDENT_NAME_REQUEST = {
+/** 已有同名时复用候选。 */
+export const EXISTING_NAME_REQUEST = {
   newName: '门卫',
-  nameSource: 'INDEPENDENT',
 } satisfies VoteEntityNameRequest;

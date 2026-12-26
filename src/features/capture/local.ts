@@ -11,12 +11,14 @@ function fingerprint(image: HTMLImageElement, crop: Crop) {
   context.drawImage(image, x, y, side, side, 0, 0, 12, 12);
   return context.getImageData(0, 0, 12, 12).data;
 }
-export async function compareLocal(image: HTMLImageElement, crop: Crop, markers: MapMarker[]) {
+export async function compareLocal<T extends MapMarker>(
+  image: HTMLImageElement, crop: Crop, markers: T[], signal: AbortSignal,
+) {
   const query = fingerprint(image, crop);
-  const hits: { score: number; row: MapMarker }[] = [];
+  const hits: { score: number; row: T }[] = [];
   const rest = markers.slice(0, 32);
   async function worker() {
-    while (rest.length) {
+    while (rest.length && !signal.aborted) {
       const row = rest.shift()!;
       const img = new Image();
       img.src = row.photoMedia.thumbUrl;
@@ -33,6 +35,7 @@ export async function compareLocal(image: HTMLImageElement, crop: Crop, markers:
     }
   }
   await Promise.all([worker(), worker(), worker(), worker()]);
+  if (signal.aborted) return [];
   return hits
     .sort((a, b) => a.score - b.score)
     .slice(0, 3)

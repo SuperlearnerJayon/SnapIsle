@@ -115,7 +115,7 @@ function seed(empty: boolean): State {
 function mutate<T>(fn: (s: State) => T, write = false): Promise<T> {
   const key = localStorage.getItem('snap:empty') === '1' ? 'personal' : 'sample';
   return new Promise((resolve, reject) => {
-    const open = indexedDB.open('snapisle-preview-v1', 1);
+    const open = indexedDB.open('snapisle-preview-memory', 1);
     open.onupgradeneeded = () => open.result.createObjectStore('islands');
     open.onerror = () => reject(open.error);
     open.onsuccess = () => {
@@ -159,6 +159,8 @@ function save(s: State, input: SaveToIslandRequest): SaveToIslandResponse {
     date = now();
   const publicCurrentName = input.entityId ? (s.docs[input.entityId]?.entity.currentName ?? null) : null;
   const pe: PersonalEntity = existing ?? {
+    collected: input.intent === 'BRING_HOME',
+    onIsland: input.intent === 'BRING_HOME',
     personalEntityId: newId(),
     ownerUserId: 'U_ALPHA',
     entityId: input.entityId,
@@ -174,7 +176,7 @@ function save(s: State, input: SaveToIslandRequest): SaveToIslandResponse {
   };
   if (!existing) s.items.unshift(pe);
   pe.updatedAt = date;
-  if (input.privateName) pe.privateName = input.privateName;
+  if (input.intent === 'BRING_HOME') pe.collected = pe.onIsland = true;
   const memory: Memory = {
     memoryId: id,
     personalEntityId: pe.personalEntityId,
@@ -218,6 +220,8 @@ function publicEntity(
     personalEntityId,
     ownerUserId: 'U_ALPHA',
     entityId: id,
+    collected: true,
+    onIsland: true,
     privateName: input.privateName || input.initialPublicName,
     primaryMemoryId: memoryId,
     coverMedia: photo,
@@ -285,7 +289,30 @@ function publish(s: State, id: string, memoryId: string, caption = '') {
   return { contribution };
 }
 export const local: IslandApi = {
-  island: () => mutate((s) => ({ items: s.items, guestVisitor: null })),
+  island: () => mutate((s) => ({ items: s.items.filter(p => p.collected), guestVisitor: null })),
+  memories: () => mutate((s) => ({
+    items: s.memories.map(memory => {
+      const personalEntity = s.items.find(p => p.personalEntityId === memory.personalEntityId);
+      if (!personalEntity) throw new Error('找不到相遇对应的条目');
+      return { memory, personalEntity };
+    }),
+  })),
+  updateCollection: (id, body) => mutate((s) => {
+    const p = s.items.find(p => p.personalEntityId === id);
+    if (!p) throw new Error('找不到这次相遇');
+    if (body.collected === false && body.onIsland) throw new Error('放上岛的物件需要保留收藏');
+    if (body.privateName !== undefined) {
+      const name = body.privateName.trim();
+      if (!name) throw new Error('请写下爱称');
+      p.privateName = name;
+    }
+    if (body.collected !== undefined) p.collected = body.collected;
+    if (body.onIsland !== undefined) p.onIsland = body.onIsland;
+    if (body.onIsland) p.collected = true;
+    if (!p.collected) p.onIsland = false;
+    p.updatedAt = now();
+    return { personalEntity: p };
+  }, true),
   identify: async () => ({
     ...cats.ambiguousIdentifyResult,
     candidates: cats.ambiguousIdentifyResult.candidates.map((c, i) => ({
@@ -387,7 +414,6 @@ export const local: IslandApi = {
         currentName: d.entity.currentName,
         names: d.names,
         crownHistory: d.crownHistory,
-        matchedHeart: false,
       };
     }, true),
   map: (mode) =>
@@ -412,7 +438,7 @@ export const local: IslandApi = {
           if (!e.coverMedia) continue;
           if (
             mode === 'OVERLAP' &&
-            !(e.entityId === 'E17' && s.items.some((p) => p.entityId === e.entityId))
+            !(e.entityId === 'E17' && s.items.some((p) => p.collected && p.entityId === e.entityId))
           )
             continue;
           markers.push({

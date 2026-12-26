@@ -32,7 +32,7 @@ function personalMarkers({ db }: Store, userId: string): MarkerRow[] {
         AND source IN ('GPS', 'MANUAL_ZONE') AND lat IS NOT NULL AND lng IS NOT NULL AND zoneLabel IS NOT NULL
       ORDER BY julianday(takenAt) DESC, rowid DESC LIMIT 1
     )
-    WHERE p.ownerUserId = ? ORDER BY p.slotIndex
+    WHERE p.ownerUserId = ? AND p.collected = 1 ORDER BY p.slotIndex
   `).all(userId);
 }
 
@@ -48,8 +48,8 @@ function overlapMarkers(store: Store, userId: string, entityIds: string[], share
     const share = readMapShare(store, userId, shareCode);
     return db.prepare<[string, string, string, string], MarkerRow>(`
       ${publicMarkers}
-      JOIN personalEntities owner ON owner.entityId = r.entityId AND owner.ownerUserId = ?
-      JOIN personalEntities viewer ON viewer.entityId = r.entityId AND viewer.ownerUserId = ?
+      JOIN personalEntities owner ON owner.entityId = r.entityId AND owner.ownerUserId = ? AND owner.collected = 1
+      JOIN personalEntities viewer ON viewer.entityId = r.entityId AND viewer.ownerUserId = ? AND viewer.collected = 1
       WHERE r.entityId IN (SELECT value FROM json_each(?))
         AND r.entityId IN (SELECT value FROM json_each(?))
       ORDER BY r.entityId

@@ -1,9 +1,9 @@
 'use client';
 import { useState, useEffect } from 'react';
-import { Boxes } from 'lucide-react';
-import type { PersonalEntity, MapMarker, EntityModelStatus } from '@/contracts/types';
-import { server, api, message } from '@/client/api';
-import { Photo } from '@/ui/common';
+import Link from 'next/link';
+import { ArrowUpRight, Bookmark, Boxes, Pencil, TreePalm } from 'lucide-react';
+import type { PersonalEntity, UpdateCollectionRequest, EntityModelStatus } from '@/contracts/types';
+import { server, message } from '@/client/api';
 
 export function ModelControl({ id }: { id: string }) {
   const [status, set] = useState<EntityModelStatus>(),
@@ -66,69 +66,55 @@ export function ModelControl({ id }: { id: string }) {
   );
 }
 
-export function LinkMemory({ item }: { item: PersonalEntity }) {
-  const [rows, set] = useState<MapMarker[]>(),
-    [chosen, pick] = useState<string>(),
-    [err, warn] = useState(''),
-    [busy, wait] = useState(false),
-    [conflict, existing] = useState('');
-  async function run() {
-    wait(true);
-    warn('');
-    existing('');
-    try {
-      if (!chosen) {
-        set((await (await api()).map('PUBLIC')).markers);
-        return;
-      }
-      await server.link(item.personalEntityId, chosen);
-      location.assign('/?open=' + encodeURIComponent(item.personalEntityId));
-    } catch (e) {
-      warn(message(e));
-      const id = (e as { details?: { existingPersonalEntityId?: string } }).details?.existingPersonalEntityId;
-      if (id) existing(id);
-    } finally {
-      wait(false);
-    }
+export function CollectionTools({ item, patch, busy, islandMemory }: {
+  item: PersonalEntity;
+  patch: (body: UpdateCollectionRequest) => Promise<boolean>;
+  busy: boolean;
+  islandMemory?: string;
+}) {
+  const [draft, rename] = useState<string>();
+  const name = draft ?? item.privateName;
+  async function saveName(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (name.trim() && await patch({ privateName: name.trim() })) rename(undefined);
+  }
+  function collect() {
+    if (item.collected && !window.confirm('取消收藏？岛上的摆件会一起收起，历次相遇和已分享的照片都会保留。')) return;
+    void patch({ collected: !item.collected });
   }
   return (
-    <>
-      <small>只在我的岛上 · 关联后仍保留私名和原片，不自动公开。</small>
-      {rows && (
-        <div className="results picker">
-          {rows.length === 0 ? (
-            <small>还没有可关联的档案</small>
-          ) : (
-            rows.map((m) => (
-              <button
-                key={m.markerId}
-                disabled={busy}
-                aria-pressed={chosen === m.entityId}
-                onClick={() => {
-                  pick(m.entityId!);
-                  existing('');
-                  warn('');
-                }}
-              >
-                <Photo src={m.photoMedia.thumbUrl} />
-                <span>
-                  {m.title}
-                  <small>{m.zoneLabel}</small>
-                </span>
-              </button>
-            ))
-          )}
-        </div>
+    <div className="personalActions">
+      <h2>{item.privateName}</h2>
+      <form onSubmit={saveName}>
+        <label>
+          <Pencil size={14} />我的爱称 · 仅自己可见
+          <input
+            aria-label="我的爱称"
+            value={name}
+            onChange={(e) => rename(e.target.value)}
+            disabled={busy}
+          />
+        </label>
+        <button className="textBtn" disabled={busy || !name.trim() || name.trim() === item.privateName}>
+          保存私名
+        </button>
+      </form>
+      <div className="line">
+        <button className="basic" disabled={busy} onClick={collect}>
+          <Bookmark size={16} fill={item.collected ? 'currentColor' : 'none'} />
+          {item.collected ? '取消收藏' : '加入收藏'}
+        </button>
+        <button className="basic" disabled={busy} onClick={() => patch({ onIsland: !item.onIsland })}>
+          <TreePalm size={17} />{item.onIsland ? '收起' : '放上岛'}
+        </button>
+      </div>
+      {item.onIsland && islandMemory ? (
+        <Link className="textBtn" href={'/?' + new URLSearchParams({ open: item.personalEntityId, memory: islandMemory })}>
+          去岛上看 <ArrowUpRight size={15} />
+        </Link>
+      ) : (
+        <small>{item.onIsland ? '收起后仍在收藏里，随时可以再放回原位。' : item.collected ? '已收藏，随时可以放上岛。' : '放上岛会同时收藏。相遇记录始终保留。'}</small>
       )}
-      <button className="basic" onClick={run} disabled={busy || (!!rows && !chosen)}>
-        {rows ? '确认关联，不公开照片' : '关联已有档案'}
-      </button>
-      {err && <p role="alert">{err}</p>}
-      {conflict && (
-        <a className="textBtn" href={'/?open=' + encodeURIComponent(conflict)}>
-          查看已有收藏
-        </a>
-      )}
-    </>
+    </div>
   );
 }

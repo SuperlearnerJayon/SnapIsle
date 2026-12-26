@@ -41,7 +41,7 @@ export async function persist(layout: World) {
 export function Archipelago({
   world,
   active,
-  items,
+  items: entries,
   visit,
   commit,
   close,
@@ -55,6 +55,7 @@ export function Archipelago({
   close: () => void;
   initial: 'list' | 'move';
 }) {
+  const items = entries.filter((p) => p.onIsland);
   const [page, go] = useState<'list' | 'new' | 'edit' | 'move'>(initial);
   const [theme, set] = useState(active.theme),
     [name, label] = useState(active.name);
@@ -70,15 +71,17 @@ export function Archipelago({
     try {
       if (page === 'move') {
         const places = world.places;
-        // Keep other islands untouched. Moving away from this island returns a memory home.
-        const next = items.flatMap((p) => {
+        // 只改正在搬动的摆件。收起或取消收藏的条目不在目录里，仍要保留落点。
+        const next = new Map(places.map((place) => [place.id, place]));
+        for (const p of items) {
           const id = p.personalEntityId,
             was = islandOf(world, id),
             now = selected.includes(id) ? active.id : was === active.id ? 'home' : was;
-          const old = places.find((a) => a.id === id);
-          return now === was && old ? [old] : now === 'home' ? [] : [{ id, island: now }];
-        });
-        await commit({ ...world, places: next }, active.id);
+          if (now === was) continue;
+          if (now === 'home') next.delete(id);
+          else next.set(id, { id, island: now });
+        }
+        await commit({ ...world, places: [...next.values()] }, active.id);
       } else {
         const id = page === 'new' ? newId() : active.id;
         const info = { id, name: name.trim(), theme };

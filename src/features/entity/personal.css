@@ -1,0 +1,42 @@
+.personalActions {
+  clear: both;
+  padding-top: 4px;
+  color: var(--leaf);
+}
+.personalActions h2 { color: var(--ink-cocoa); }
+.personalActions form, .personalActions .line, .memoryPoint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.personalActions form { align-items: flex-end; margin: 10px 0 8px; }
+.personalActions form label { flex: 1; min-width: 0; }
+.personalActions label svg { vertical-align: text-bottom; margin-right: 5px; }
+.personalActions form button { flex: none; padding-inline: 9px; margin-bottom: 6px; }
+.personalActions label, .memoryLookup label { color: var(--quiet); font-size: 13px; }
+.personalActions input, .memoryLookup input:not([type='range']) { margin: 6px 0; }
+.personalActions .line button { min-height: 44px; border-radius: 15px; }
+.personalActions .line button:last-child { background: #e6efde; }
+.personalActions .line button[disabled], .memoryLookup button[disabled] { cursor: default; }
+.personalActions > small, .memoryLookup small { margin-top: 7px; }
+.cardText .personalNotice { color: var(--leaf); font-size: 13px; }
+.memoryLink { border-top: 1px dashed var(--border-warm); padding-top: 14px; margin-top: 16px; }
+.memoryLookup { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+.memoryLookup > p:first-child { font-weight: 650; font-size: 17px; margin: 16px 0 0; }
+.memoryLookup > small, .memoryLookup .primary, .memoryLookup .results small { margin-top: 0; }
+.memoryLookup .cropArea { border-radius: 14px; }
+.memoryLookup .crop img { max-height: 24dvh; }
+.memoryLookup .slider { min-height: 32px; }
+.memoryLookup .memoryPoint input { width: 16px; height: 16px; accent-color: var(--leaf); }
+.memoryLookup summary { cursor: pointer; padding: 12px 2px; font-size: 14px; color: var(--leaf); }
+.memoryLookup .results button { overflow-wrap: anywhere; }
+.memoryLookup .results img, .memoryLookup .results .broken { flex: none; width: 62px; height: 62px; }
+.memoryPair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.memoryPair > * { width: 100%; height: 124px; border-radius: 10px; object-fit: contain; background: #efe9db; }
+@media (prefers-reduced-motion: no-preference) {
+  .memoryLookup, .memoryPair, .personalNotice { animation: revealEncounter 220ms ease-out; }
+  @keyframes revealEncounter {
+    from { opacity: 0; transform: translateY(5px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}

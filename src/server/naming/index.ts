@@ -113,24 +113,21 @@ export function getNaming(store: Store, entityId: string, userId: string, now: s
   return withHistory(store, entityId, rankNames(store, entityId, userId, currentName, now));
 }
 
-function resolveVote(
+function resolveNameId(
   store: Store, entityId: string, input: VoteEntityNameRequest, now: string,
-): { nameId: string | null; matchedHeart: boolean } {
+): string | null {
   if (input.newName != null) {
     const existing = store.db.prepare<[string, string], { nameId: string }>(
       'SELECT nameId FROM entityNames WHERE entityId = ? AND name = ?',
     ).get(entityId, input.newName);
-    return {
-      nameId: existing?.nameId ?? addName(store, entityId, input.newName, now),
-      matchedHeart: existing !== undefined && input.nameSource === 'INDEPENDENT',
-    };
+    return existing?.nameId ?? addName(store, entityId, input.newName, now);
   }
   if (input.nameId != null && !store.db.prepare(
     'SELECT 1 FROM entityNames WHERE entityId = ? AND nameId = ?',
   ).get(entityId, input.nameId)) {
     throw new DomainError('NOT_FOUND', '该档案中没有这个名字');
   }
-  return { nameId: input.nameId ?? null, matchedHeart: false };
+  return input.nameId ?? null;
 }
 
 export function vote(
@@ -140,7 +137,7 @@ export function vote(
   return db.transaction(() => {
     const now = new Date().toISOString();
     const previousName = readCurrentName(store, entityId);
-    const { nameId, matchedHeart } = resolveVote(store, entityId, input, now);
+    const nameId = resolveNameId(store, entityId, input, now);
     if (nameId === null) {
       db.prepare('DELETE FROM nameVotes WHERE entityId = ? AND userId = ?').run(entityId, userId);
     } else {
@@ -162,6 +159,6 @@ export function vote(
       db.prepare('UPDATE entities SET currentName = ?, updatedAt = ? WHERE entityId = ?')
         .run(winner.name, now, entityId);
     }
-    return { entityId, currentName: winner.name, matchedHeart, ...withHistory(store, entityId, ranked) };
+    return { entityId, currentName: winner.name, ...withHistory(store, entityId, ranked) };
   }).immediate();
 }

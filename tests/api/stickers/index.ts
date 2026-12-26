@@ -40,7 +40,7 @@ export async function verifySticker(server: DemoServer, stub: ImageStub) {
   await other.session();
   await me.error(create, 404, 'NOT_FOUND', 'POST', { ...input, entityId: 'missing', idempotencyKey: 'bad' });
   const saved = await me.json<SaveToIslandResponse>('/api/me/collections', 'POST', {
-    entityId: 'E17', privateName: '仅我可见的奶橘', note: '周三在实验室遇见',
+    intent: 'BRING_HOME', entityId: 'E17', privateName: '仅我可见的奶橘', note: '周三在实验室遇见',
     originalImageDataUrl: orange, idempotencyKey: 'photo',
     location: { source: 'GPS', lat: 31.23845, lng: 121.46789, zoneLabel: '私家阳台' },
   });

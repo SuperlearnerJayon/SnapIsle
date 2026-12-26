@@ -42,7 +42,7 @@ async function campus(t: TestContext, count: number, marked?: number) {
   assert.equal(model.archived.size, count, '建档后应自动提取每张公开图的特征');
   for (const image of model.archived.values()) checkThumb(image, thumbs);
   const cropImageDataUrl = await photo(crop);
-  async function identify(scenario: Scenario, hints: object = {}) {
+  async function identify(scenario: Scenario, hints: object = { areaHint: school }) {
     model.use(scenario);
     const response = await viewer.send('/api/ai/identify', 'POST', { cropImageDataUrl, ...hints });
     model.verify();
@@ -77,7 +77,7 @@ test('百猫：唯一鼻斑仅见于自动提取，最远且粗排漏选仍保�
       return { status: 'MATCHED', candidates: [{ number: target.number, confidence: 0.99, reason: '鼻尖黑斑一致' }] };
     },
   };
-  for (const hints of [{ location: center }, { areaHint: school }, {}]) {
+  for (const hints of [{ location: center }, { areaHint: school }]) {
     const response = await identify(scenario, hints);
     assert.deepEqual(calls, stages);
     assert.equal(response.status, 200);

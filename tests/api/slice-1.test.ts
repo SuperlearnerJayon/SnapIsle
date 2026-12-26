@@ -22,7 +22,7 @@ test('拍拍岛首轮 API 联调', { timeout: 60_000 }, async t => {
   await t.test('甲私存、乙公开与撤回，旧公开链接失效，双方私照完好', () => sharedEntity(server));
   assert.equal(model.requests.length, 0, '私存、公开已有照片均不触发识图');
   await t.test('拒绝纯软件建档，真实钟楼撤回末图后保留无图档案', () => publicArchive(server));
-  await t.test('独立撞心、换票和撤票不覆盖私人爱称', () => voteAndRename(server));
+  await t.test('同名复用、换票和撤票不覆盖私人爱称', () => voteAndRename(server));
   for (const body of model.requests) {
     assert.match(body, /SNAPISLE_FINGERPRINT/);
     assert.match(body, /data:image\/webp;base64,/);

@@ -52,7 +52,7 @@ export async function seed() {
       location: { source: 'MANUAL_ZONE', zoneLabel: zone, lat, lng },
       originalImageDataUrl: `data:image/webp;base64,${photo.toString('base64')}`, idempotencyKey: id,
     }, id);
-    if (id === 'E17') vote(store, author, id, { newName: '烤肠税征收员', nameSource: 'INDEPENDENT' });
+    if (id === 'E17') vote(store, author, id, { newName: '烤肠税征收员' });
   }
   // 也补齐旧演示库；只索引原建档来源，不把这些线索贴到后人公开的照片上。
   const originalContribution = db.prepare<[string, string], { contributionId: string }>(`

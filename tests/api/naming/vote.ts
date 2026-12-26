@@ -11,13 +11,12 @@ export async function voteAndRename(server: DemoServer) {
   await first.session();
   await second.session();
   const { personalEntity } = await first.json<SaveToIslandResponse>('/api/me/collections', 'POST', {
-    entityId: 'E18', originalImageDataUrl: blue, privateName: '我的棉袜', idempotencyKey: 'private',
+    intent: 'BRING_HOME', entityId: 'E18', originalImageDataUrl: blue, privateName: '我的棉袜', idempotencyKey: 'private',
   });
   const path = '/api/entities/E18';
   const vote = (body: VoteEntityNameRequest) => first.json<VoteEntityNameResponse>(`${path}/vote`, 'PUT', body);
   const newName = '雪地小靴子';
-  const proposed = await vote({ newName, nameSource: 'ASSISTED' });
-  assert.equal(proposed.matchedHeart, false);
+  const proposed = await vote({ newName });
   const proposedName = proposed.names.find(n => n.name === newName);
   const other = proposed.names.find(n => n.name !== newName);
   assert.ok(proposedName && other);
@@ -33,9 +32,8 @@ export async function voteAndRename(server: DemoServer) {
   assert.ok(repeated.popularityScore <= observed.popularityScore, '重复投票不能刷新票龄');
   assert.deepEqual(same.crownHistory, proposed.crownHistory);
   const matched = await second.json<VoteEntityNameResponse>(`${path}/vote`, 'PUT', {
-    newName, nameSource: 'INDEPENDENT',
+    newName,
   });
-  assert.equal(matched.matchedHeart, true);
   assert.equal(matched.names.filter(n => n.name === newName).length, 1);
   const changed = await vote({ nameId: other.nameId });
   assert.deepEqual(changed.names.filter(n => n.viewerVoted).map(n => n.nameId), [other.nameId]);

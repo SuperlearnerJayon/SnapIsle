@@ -50,22 +50,19 @@ if (!base || new URL(base).hostname !== '127.0.0.1') throw Error('Use disposable
     await a.getByText('今天，想带谁回家？').waitFor();
     await a.waitForTimeout(400);
     await a.locator('input[aria-label="从相册选一张"]').setInputFiles('scripts/fixtures/E18.webp');
-    if (process.env.TEST_VISION) {
-      await a.getByLabel('片区提示').fill('武汉大学');
-      const identified = a.waitForResponse((r) => r.url().endsWith('/api/ai/identify'));
-      await btn(a, '识别它').click();
+    await btn(a, '公共查找').click();
+    const identified = process.env.TEST_VISION && a.waitForResponse((r) => r.url().endsWith('/api/ai/identify'));
+    await a.getByLabel('片区提示').fill('武汉大学');
+    if (identified) {
       const res = await identified;
       assert.equal(res.request().postDataJSON().areaHint, '武汉大学');
       assert.equal(res.status(), 200);
-      await a.getByText('是你遇见的它吗？').waitFor();
-    } else {
-      await btn(a, '本机找相似').click();
-      await a.locator('.picker button').first().waitFor();
     }
-    await a.locator('.results button').first().click();
+    await a.getByText('是你遇见的它吗？').waitFor();
+    await btn(a, '就是它').first().click();
     await a.getByLabel('我的爱称').fill('花卷');
-    await btn(a, '关联它，私存原片').click();
-    await a.locator('dialog h2').waitFor();
+    await btn(a, '带你回家').click();
+    await a.locator('dialog .personalActions h2').waitFor();
     if (process.env.TEST_VISION) {
       await btn(a, '生成专属 3D 外观').click();
       await a.getByText('专属 3D 外观已就绪').waitFor();

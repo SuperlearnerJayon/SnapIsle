@@ -4,6 +4,20 @@ import { DomainError } from '@/server/errors';
 import { themes, originalWorld, type World } from '@/contracts/world';
 const id = z.string().min(1).max(100);
 const maxPlaces = 2000;
+const followerLimitMessage = '整个群岛最多只能有一个跟随摆件。';
+const place = z.object({
+  id,
+  island: id,
+  x: z.number().min(-14).max(14).optional(),
+  z: z.number().min(-12).max(12).optional(),
+  rotationY: z.number().min(-Math.PI).max(Math.PI).optional(),
+  behavior: z.enum(['STILL', 'NEARBY', 'FOLLOW']).optional(),
+});
+
+function hasAtMostOneFollower(places: z.infer<typeof place>[]): boolean {
+  return places.filter((place) => place.behavior === 'FOLLOW').length <= 1;
+}
+
 export const layout = z
   .object({
     version: z.number().int().nonnegative(),
@@ -11,17 +25,7 @@ export const layout = z
       .array(z.object({ id, name: z.string().trim().min(1).max(16), theme: z.enum(themes) }))
       .min(1)
       .max(8),
-    places: z
-      .array(
-        z.object({
-          id,
-          island: id,
-          x: z.number().min(-14).max(14).optional(),
-          z: z.number().min(-12).max(12).optional(),
-          rotationY: z.number().min(-Math.PI).max(Math.PI).optional(),
-        }),
-      )
-      .max(maxPlaces),
+    places: z.array(place).max(maxPlaces).refine(hasAtMostOneFollower, followerLimitMessage),
   })
   .refine(
     (w) =>
@@ -63,6 +67,8 @@ export function saveWorld(store: Store, user: string, world: World): World {
       const places = [...world.places, ...hiddenPlaces];
       if (places.length > maxPlaces)
         throw new DomainError('VALIDATION_ERROR', '保存的摆放数量超过上限。');
+      if (!hasAtMostOneFollower(places))
+        throw new DomainError('VALIDATION_ERROR', followerLimitMessage);
 
       const next: World = { ...world, places, version: world.version + 1 };
       db.prepare(

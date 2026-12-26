@@ -1,12 +1,23 @@
 import assert from 'node:assert/strict';
-import type { IdentifyRequest, IdentifyResult, ListMyCollectionsResponse, SaveToIslandResponse } from '../../../src/contracts/types';
+import type { Browser } from '../support/browser';
+import type { EntityDetailResponse, IdentifyRequest, IdentifyResult, ListMyCollectionsResponse, SaveToIslandResponse } from '../../../src/contracts/types';
 import type { DemoServer } from '../support/server';
 import { blue, orange } from '../support/photos';
 import type { startVisionStub } from './model';
 
+async function registerCats(user: Browser, model: Awaited<ReturnType<typeof startVisionStub>>) {
+  const photos = await Promise.all(['E17', 'E18'].map(async id => {
+    const { entity } = await user.json<EntityDetailResponse>(`/api/entities/${id}`);
+    assert.ok(entity.coverMedia);
+    return (await user.image(entity.coverMedia.thumbUrl)).toString('base64');
+  }));
+  model.setCats(photos);
+}
+
 export async function identify(server: DemoServer, model: Awaited<ReturnType<typeof startVisionStub>>) {
   const user = server.browser();
   await user.session();
+  await registerCats(user, model);
   const path = '/api/ai/identify';
   const request: IdentifyRequest = {
     cropImageDataUrl: orange,
@@ -14,7 +25,10 @@ export async function identify(server: DemoServer, model: Awaited<ReturnType<typ
   };
   const recognize = () => user.json<IdentifyResult>(path, 'POST', request);
   model.use('AMBIGUOUS');
+  const start = model.requests.length;
   const ambiguous = await recognize();
+  assert.equal(model.requests.length - start, 1, '小池使用单次 DeepSeek 请求');
+  assert.match(model.requests[start], /SNAPISLE_IDENTIFY_SMALL/);
   assert.equal(ambiguous.status, 'AMBIGUOUS');
   assert.equal(ambiguous.canCreatePublicEntity, false);
   assert.deepEqual(ambiguous.candidates.map(c => c.entityId).sort(), ['E17', 'E18']);
@@ -53,6 +67,7 @@ export async function identify(server: DemoServer, model: Awaited<ReturnType<typ
 export async function identifyStream(server: DemoServer, model: Awaited<ReturnType<typeof startVisionStub>>) {
   const user = server.browser();
   await user.session();
+  await registerCats(user, model);
   const path = '/api/ai/identify';
   const request: IdentifyRequest = { cropImageDataUrl: orange };
   const recognize = () => user.json<IdentifyResult>(path, 'POST', request);

@@ -6,6 +6,7 @@ import { createEntity } from '../src/server/archive';
 import { createComment } from '../src/server/archive/comments';
 import { getStore } from '../src/server/db';
 import { vote } from '../src/server/naming';
+import { saveVisualFeatures, type VisualFeatures } from '../src/server/recognition/features';
 
 // 来源：团队原型 Candidate/万物有名/product/心照-评审体验版.html，复用依据见同目录 review.md:11,26。
 // E17–E21 依次使用 pics.o1、pics.p1、pics.p0、pics.p2、pics.p3 的校园演示素材。
@@ -23,6 +24,20 @@ const examples = [
 ] satisfies { id: string; name: string; model: IslandModelHint; zone: string; lat: number; lng: number;
   summary: string; takenAt: string }[];
 
+// 只标注照片可见的线索；E17 文案中的耳缺口没有在样例图中确认。
+const demoFeatures: Record<string, VisualFeatures> = {
+  E17: { category: '猫', colors: ['橘色', '白色'], patterns: ['橘色环纹尾'], marks: [],
+    context: ['纸箱'], mobility: 'MOVABLE' },
+  E18: { category: '猫', colors: ['橘色', '白色'], patterns: [], marks: ['白胸', '白前爪'],
+    context: [], mobility: 'MOVABLE' },
+  E19: { category: '树', colors: [], patterns: [], marks: ['树冠伸到拱门上方'],
+    context: ['拱门', '石阶'], mobility: 'FIXED' },
+  E20: { category: '咖啡店', colors: [], patterns: ['红白条纹'], marks: ['红白条纹遮阳篷'],
+    context: ['花盆', '木桌椅'], mobility: 'FIXED' },
+  E21: { category: '狗', colors: ['棕色', '白色'], patterns: [], marks: ['鼻梁一道白毛'],
+    context: ['草坪'], mobility: 'MOVABLE' },
+};
+
 export async function seed() {
   const store = getStore();
   const { db } = store;
@@ -38,6 +53,15 @@ export async function seed() {
       originalImageDataUrl: `data:image/webp;base64,${photo.toString('base64')}`, idempotencyKey: id,
     }, id);
     if (id === 'E17') vote(store, author, id, { newName: '烤肠税征收员', nameSource: 'INDEPENDENT' });
+  }
+  // 也补齐旧演示库；只索引原建档来源，不把这些线索贴到后人公开的照片上。
+  const originalContribution = db.prepare<[string, string], { contributionId: string }>(`
+    SELECT c.contributionId FROM contributions c JOIN memories m ON m.memoryId = c.memoryId
+    WHERE c.authorUserId = ? AND m.idempotencyKey = ? ORDER BY c.rowid LIMIT 1
+  `);
+  for (const [entityId, features] of Object.entries(demoFeatures)) {
+    const source = originalContribution.get(author, 'create:' + entityId);
+    if (source) saveVisualFeatures(store, source.contributionId, features);
   }
   createComment(store, author, 'E17', { body: '它今天又把纸箱当枕头了' }, 'demo-comment-E17');
   createAction(store, author, {

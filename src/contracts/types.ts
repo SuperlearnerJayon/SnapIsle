@@ -23,6 +23,7 @@ export type ApiErrorCode =
   | 'NOT_FOUND'
   | 'VALIDATION_ERROR'
   | 'NON_PHYSICAL_ENTITY'
+  | 'IDENTIFY_INCONCLUSIVE'
   | 'IDENTIFY_TIMEOUT'
   | 'IDENTIFY_PARSE_FAILED'
   | 'STICKER_FAILED'
@@ -230,6 +231,8 @@ export interface IdentifyCandidate {
 }
 
 export interface IdentifyRequest {
+  /** 仅掌握校名或片区时填入，无需虚构坐标。 */
+  areaHint?: string;
   /** 压缩后的选定裁片 data URL（如 data:image/jpeg;base64,...），服务端不落盘 */
   cropImageDataUrl: string;
   location?: GeoPoint | null;

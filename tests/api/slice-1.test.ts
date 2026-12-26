@@ -20,9 +20,14 @@ test('拍拍岛首轮 API 联调', { timeout: 60_000 }, async t => {
   await t.test('空岛无需定位也能带回，重启服务后仍能找回同一张原片', () => recoverOriginal(server));
   await t.test('同物复用主收藏再记一次，两只同色猫各有自己的收藏', () => anotherEncounter(server));
   await t.test('甲私存、乙公开与撤回，旧公开链接失效，双方私照完好', () => sharedEntity(server));
+  assert.equal(model.requests.length, 0, '私存、公开已有照片均不触发识图');
   await t.test('拒绝纯软件建档，真实钟楼撤回末图后保留无图档案', () => publicArchive(server));
   await t.test('独立撞心、换票和撤票不覆盖私人爱称', () => voteAndRename(server));
-  assert.equal(model.requests.length, 0, '私存、公开和建档都不应自动向模型发送照片');
+  for (const body of model.requests) {
+    assert.match(body, /SNAPISLE_FINGERPRINT/);
+    assert.match(body, /data:image\/webp;base64,/);
+    assert.doesNotMatch(body, /data:image\/png;base64,/, '后台抽取不能发送私人原片');
+  }
   await t.test('相似猫交给人选，超时和解析失败均不等于未命中', () => identify(server, model));
 });
 

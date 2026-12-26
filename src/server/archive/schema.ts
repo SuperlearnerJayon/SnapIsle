@@ -1,3 +1,5 @@
+import { visualFeatureSchema } from '@/server/recognition/features';
+
 export const archiveSchema = `
   CREATE TABLE IF NOT EXISTS entities (
     entityId TEXT PRIMARY KEY, currentName TEXT NOT NULL, summary TEXT NOT NULL,
@@ -25,4 +27,5 @@ export const contributionSchema = `
        ORDER BY c.takenAt DESC, c.rowid DESC LIMIT 1) AS mediaId
     FROM entities e;
   CREATE VIEW IF NOT EXISTS publicReferences AS SELECT * FROM entityCovers WHERE mediaId IS NOT NULL;
+  ${visualFeatureSchema}
 `;

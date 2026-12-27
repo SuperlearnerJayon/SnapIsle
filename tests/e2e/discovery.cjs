@@ -17,10 +17,13 @@ assert.equal(new URL(baseURL).hostname, '127.0.0.1');
   const errors = [];
   p.on('pageerror', e => errors.push(e.message));
   async function checkFrame() {
-    const frame = await p.locator('.developing').boundingBox();
-    const image = p.getByAltText('这次拍到的照片');
-    const rect = await image.boundingBox();
-    const ratio = await image.evaluate(img => img.naturalWidth / img.naturalHeight);
+    // 展开动画会同时缩放照片和相框，必须在同一帧读取两者的尺寸。
+    const { frame, rect, ratio } = await p.getByAltText('这次拍到的照片').evaluate(img => ({
+      frame: img.closest('.developing').getBoundingClientRect().toJSON(),
+      rect: img.getBoundingClientRect().toJSON(),
+      ratio: img.naturalWidth / img.naturalHeight,
+    }));
+    assert.ok(frame.width > 0 && frame.height > 0);
     assert.ok(Math.abs(frame.width - frame.height * ratio) < 1, '取景框应贴合原片比例');
     assert.ok(Math.abs(rect.width - frame.width) < 1 && Math.abs(rect.height - frame.height) < 1);
   }

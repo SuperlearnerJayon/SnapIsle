@@ -44,7 +44,9 @@ createServer(async (req, res) => {
   if (req.url !== '/v1/chat/completions' || req.method !== 'POST') return res.writeHead(404).end();
   let body = '';
   for await (const chunk of req) body += chunk;
-  const value = JSON.parse(body).model === 'stub-3d' ? model : vision;
+  const request = JSON.parse(body);
+  const value = request.model === 'stub-3d' ? model : body.includes('SNAPISLE_SUBJECT')
+    ? { kind: 'PLACE', title: '门前的动物', reason: '在固定地点活动' } : vision;
   res.writeHead(200, { 'Content-Type': 'application/json' });
   res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(value) } }] }));
 }).listen(3251, '127.0.0.1');

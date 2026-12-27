@@ -1,0 +1,80 @@
+/* 光圈与取景画面使用同一中心。真实相机只在用户点击拍摄后打开。 */
+.capture.page:has(.start) { background:transparent; color:#fff; }
+.capture.page:has(.start) > .top { max-width:1100px; }
+.capture .start .openLens { display:grid; justify-items:center; width:100%; max-width:540px; color:white; gap:24px; }
+.optics {
+  --diameter: min(62vw,31dvh,380px);
+  width:var(--diameter); aspect-ratio:1; margin:clamp(24px,6dvh,70px) auto; display:grid; place-items:center; position:relative;
+  border-radius:50%; background:radial-gradient(ellipse at 54% 66%,#efc6a8 0,#e98661 16%,#632f53 38%,#312238 62%,#211528 63% 64%,#684452 65%,#282238 70%);
+  box-shadow:0 0 0 1px #fff5,0 0 0 11px #fff1,0 0 0 12px #fff4,0 18px 65px #220f2e66, inset 0 0 26px #fda767;
+}
+.optics::before, .optics::after,.optics i { content:''; position:absolute; border-radius:50%; }
+.optics::before { inset:-16%; background:repeating-conic-gradient(#ffffff85 0 .32deg, transparent .34deg 5deg); mask:radial-gradient(closest-side,transparent 94%,black 95% 99%,transparent 100%); }
+.optics::after { inset:10%; border:1px solid #fff6; box-shadow:inset 0 16px 30px #ffb39330,0 -2px 4px #fff5; background:linear-gradient(149deg,#ffffff6e,#ffc8bc08 42% 72%,#fff4); }
+.optics i { inset:26%; background:radial-gradient(ellipse at 33% 29%,#ffeac5,#edaf8888 5%,#59304955 15%,#170f2e 39%,#332443 61%,#906379 76%); box-shadow:0 4px 20px #23142a,0 0 0 1px #ffffff70,0 0 0 9px #27152e63,0 0 0 10px #ffffff29; }
+.capture:has(.captureHistory) .optics { --diameter:min(46vw,23dvh,285px); margin-block:4dvh; }
+.capture .openLens .optics { --diameter:min(67vw,36dvh,420px); }
+.capture .openLens > .takeShot { display:inline-flex; align-items:center; gap:12px; background:#fff6ee; color:#4b2834; font-weight:600; padding:12px 32px; border-radius:42px; font-size:18px; }
+.openLens svg { width:23px; height:23px; }
+.capture .start :is(small,p) { color:#f8e4e1; line-height:1.6; }
+.capture .start > small { margin-top:20px; }
+.capture .start .basic { padding:13px 24px; background:#ffffff15; }
+.crossroads,.whereFirst { width:min(100%,480px); margin:auto; }
+.choiceTickets { display:grid; margin:0 auto; gap:12px; }
+.capture .choiceTickets button {
+  display:flex; align-items:center; justify-content:space-between; gap:14px; margin:0; min-height:80px;
+  background:#fffbf5f2; color:#37212d; padding:16px 20px; text-align:left; border-radius:21px; box-shadow:0 5px 30px #16082617;
+}
+.capture .choiceTickets button + button { background:#25182f4d; color:white; box-shadow:inset 0 0 0 1px #fff4; backdrop-filter:blur(18px); }
+.choiceTickets span { flex:1; }
+.choiceTickets b { font-size:clamp(17px,2vw,22px); font-weight:600; }
+.capture .start .choiceTickets small { display:block; margin:4px 0 0; color:inherit; opacity:.82; font-size:13px; }
+.choiceTickets svg { stroke-width:1.55; }
+.whereFirst .searchLocation { margin:0 auto 16px; position:relative; background:#21132875; color:white; border:1px solid #fff2; border-radius:22px; padding:18px; }
+.whereFirst .line { justify-content:center; }
+.capture .whereFirst .searchLocation .basic { margin:0; padding:11px; color:#422634; background:#fff7ee; }
+.capture .whereFirst .searchLocation :is(.shotHeading,strong) { color:inherit; }
+.capture .whereFirst .searchLocation [role=alert] { color:#ffcfb9; }
+.capture .whereFirst .searchLocation dialog { color:var(--ink-cocoa); }
+.capture .captureHistory { max-width:480px; margin:clamp(16px,3dvh,40px) auto 0; }
+.capture .captureHistory .contactStrip strong { font-family:inherit; font-weight:500; }
+.capture .captureHistory .contactStrip time,.capture .captureHistory header button { color:#dacdd7; }
+.capture .captureHistory header button[aria-pressed=true] { color:white; }
+.capture .captureHistory header [aria-pressed=true]::after { background:#ffb091; }
+.capture .captureHistory .contactStrip img { border-radius:13px; box-shadow:0 4px 14px #0002; }
+@media(min-width:840px) {
+  .crossroads { width:min(90%,980px); display:grid; grid-template-columns:1.15fr 1fr; align-items:center; gap:6vw; min-height:52dvh; }
+  .choiceTickets { width:100%; gap:18px; }
+  .capture .choiceTickets button { padding:23px 28px; }
+  .capture .choiceTickets button:hover { transform:translateX(6px); }
+  .capture .crossroads .optics { --diameter:min(29vw,36dvh,350px); }
+  .capture .captureHistory { max-width:950px; width:86%; margin-top:0; }
+  .captureHistory .contactStrip a { flex-basis:145px; }
+}
+@media(prefers-reduced-motion:no-preference) {
+  .optics::before { animation:meter 42s linear infinite; }
+  .optics i { animation:focusLens 5s ease-in-out alternate infinite; }
+  @keyframes meter { to { rotate:1turn; } }
+  @keyframes focusLens { to { scale:1.15; translate:2% -2%; } }
+  .capture .shotFinder { animation:enterLens .42s var(--isle-out); }
+}
+.pocketDraft { margin-inline:auto; max-width:490px; }
+.pocketDraft figure { margin:10px 0; }
+.pocketDraft figure img { width:100%; object-fit:contain; max-height:34dvh; background:#392c31; border-radius:18px; }
+.pocketDraft>small { line-height:1.7; color:var(--leaf); }
+.cutTool { display:flex; align-items:center; justify-content:center; gap: 8px; }
+.cutTool>img { width:56px; height:auto; max-height:80px; }
+.cutEditor { display:grid; gap:12px; text-align:left; color:#453624; }
+.cutEditor .line { justify-content:space-around; }
+.cutCanvas { display:grid; width:min(100%, 42dvh); margin:auto; position:relative; aspect-ratio:1; background:#2c2422; cursor:crosshair; overflow:hidden; border-radius:8px; touch-action:manipulation; }
+.cutCanvas img, .cutCanvas svg { grid-area: 1/1; width:100%; height:100%; pointer-events:none; }
+.cutCanvas img:first-child { opacity:0.52; }
+.cutCanvas:active { transform:none; }
+
+.landmarkPicker > div { display:flex; overflow-x:auto; gap:8px; padding:8px 0; }
+.landmarkPicker button { flex:none; display:flex; align-items:center; gap:3px; padding:8px 11px; background:#f4e8d2; border-radius:15px; color:#67412c; font-size:13px; }
+.landmarkPicker button[aria-pressed=true] { color:white; background:#256759; }
+.landmarkPicker input { width:100%; color:#27304a; background:#fff; margin-bottom:6px; }
+.capture .start .isleSheet .cardText :is(small,p) { color:#344164; margin:6px 0; font-size:13px; }
+.capture .start .isleSheet .cardText p[role=alert] { color:#963b25; }
+.landmarkPicker ~ .shotMap { height:clamp(165px,31dvh,340px); }

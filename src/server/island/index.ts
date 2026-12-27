@@ -1,8 +1,10 @@
+import { checkPhoto } from '@/server/recognition/check-photo';
+import { nearbyMeters, distanceMeters } from '@/contracts/nearby';
 import { randomUUID } from 'node:crypto';
 import type {
-  LinkCollectionRequest, LinkCollectionResponse, UpdateCollectionRequest, UpdateCollectionResponse,
+  UpdateCollectionRequest, UpdateCollectionResponse,
   EntityDetailResponse, GeoPoint, GetMemoryResponse, IslandModelHint, IslandPlacement,
-  ListMyCollectionsResponse, ListMyMemoriesResponse, Memory, PersonalEntity, SaveToIslandRequest, SaveToIslandResponse,
+  CollectionPhoto, ListMyCollectionsResponse, ListMyMemoriesResponse, Memory, PersonalEntity, SaveToIslandRequest, SaveToIslandResponse,
 } from '@/contracts/types';
 import type { Store } from '@/server/db';
 import { DomainError } from '@/server/errors';
@@ -14,7 +16,7 @@ export const islandSchema: string = `
     ownerUserId TEXT NOT NULL REFERENCES users(userId),
     entityId TEXT REFERENCES entities(entityId),
     privateName TEXT NOT NULL,
-    primaryMemoryId TEXT NOT NULL REFERENCES memories(memoryId) DEFERRABLE INITIALLY DEFERRED,
+    primaryMemoryId TEXT REFERENCES memories(memoryId) DEFERRABLE INITIALLY DEFERRED,
     modelHint TEXT NOT NULL,
     collected INTEGER NOT NULL CHECK (collected IN (0, 1)),
     onIsland INTEGER NOT NULL CHECK (onIsland IN (0, 1) AND onIsland <= collected),
@@ -22,10 +24,14 @@ export const islandSchema: string = `
     seenContributionRowId INTEGER NOT NULL,
     createdAt TEXT NOT NULL,
     updatedAt TEXT NOT NULL,
+    CHECK (primaryMemoryId IS NOT NULL OR entityId IS NOT NULL),
     UNIQUE (ownerUserId, entityId),
     UNIQUE (ownerUserId, slotIndex),
     UNIQUE (personalEntityId, ownerUserId)
   );
+  CREATE TRIGGER IF NOT EXISTS immutableArchive BEFORE UPDATE OF entityId ON personalEntities
+    WHEN NEW.entityId IS NOT OLD.entityId
+    BEGIN SELECT RAISE(ABORT, '不可变更档案归属'); END;
   CREATE TABLE IF NOT EXISTS memories (
     memoryId TEXT PRIMARY KEY,
     personalEntityId TEXT NOT NULL,
@@ -46,7 +52,7 @@ export const islandSchema: string = `
 type CardRow = Omit<PersonalEntity, 'coverMedia' | 'placement' | 'pendingHints' | 'collected' | 'onIsland'> & {
   collected: 0 | 1;
   onIsland: 0 | 1;
-  coverMediaId: string;
+  coverMediaId: string | null;
   slotIndex: number;
   newPhotoRowId: number | null;
   newPhotoAt: string | null;
@@ -55,11 +61,12 @@ type CardRow = Omit<PersonalEntity, 'coverMedia' | 'placement' | 'pendingHints' 
 // 按发布顺序标记已读，排除收藏前的种子照，同时能区分同一毫秒发布的照片。
 const cards = `
   SELECT p.personalEntityId, p.ownerUserId, p.entityId, p.privateName, p.primaryMemoryId,
-         COALESCE((SELECT status FROM entityModels WHERE entityId = p.entityId), 'IDLE') AS modelStatus,
-         p.modelHint, p.collected, p.onIsland, p.slotIndex, p.createdAt, p.updatedAt, m.mediaId AS coverMediaId,
+         COALESCE((SELECT status FROM collectionModels WHERE personalEntityId = p.personalEntityId), 'IDLE') AS modelStatus,
+         p.modelHint, p.collected, p.onIsland, p.slotIndex, p.createdAt, p.updatedAt, COALESCE(m.mediaId, r.mediaId) AS coverMediaId,
          e.currentName AS publicCurrentName, c.rowid AS newPhotoRowId, c.createdAt AS newPhotoAt
   FROM personalEntities p
-  JOIN memories m ON m.memoryId = p.primaryMemoryId AND m.ownerUserId = p.ownerUserId
+  LEFT JOIN publicReferences r ON r.entityId=p.entityId AND p.primaryMemoryId IS NULL
+  LEFT JOIN memories m ON m.memoryId = p.primaryMemoryId AND m.ownerUserId = p.ownerUserId
   LEFT JOIN entities e ON e.entityId = p.entityId
   LEFT JOIN contributions c ON c.rowid = (
     SELECT MAX(rowid) FROM contributions
@@ -80,8 +87,8 @@ function toCard(row: CardRow): PersonalEntity {
   return {
     ...card,
     collected: collected === 1,
-    onIsland: onIsland === 1,
-    coverMedia: mediaUrls(coverMediaId),
+    onIsland: onIsland === 1 && card.modelStatus === 'READY',
+    coverMedia: coverMediaId ? mediaUrls(coverMediaId) : null,
     placement: placement(slotIndex),
     pendingHints: newPhotoRowId === null || newPhotoAt === null ? [] : [
       { kind: 'NEW_PUBLIC_PHOTO', label: '有人分享了它的新照片', createdAt: newPhotoAt },
@@ -102,7 +109,25 @@ function openCard(store: Store, row: CardRow): PersonalEntity {
 
 export function listCollections(store: Store, userId: string): ListMyCollectionsResponse {
   const rows = store.db.prepare<[string], CardRow>(`${cards} AND p.collected = 1 ORDER BY p.slotIndex`).all(userId);
-  return { items: rows.map(toCard), guestVisitor: null };
+  // 只使用可撤回的公开副本。原片配最近一张，只有公共封面的配最早一张，不清除未读。
+  const photos = store.db.prepare<[string], Omit<CollectionPhoto, 'media'> & { mediaId: string }>(`
+    SELECT c.entityId, c.takenAt, u.nickname AS authorNickname, c.caption, c.mediaId
+    FROM personalEntities p
+    JOIN contributions c ON c.rowid = CASE WHEN p.primaryMemoryId IS NULL THEN (
+      SELECT x.rowid FROM contributions x
+      WHERE x.entityId = p.entityId AND x.authorUserId <> p.ownerUserId AND x.status = 'ACTIVE'
+      ORDER BY x.takenAt, x.rowid LIMIT 1
+    ) ELSE (
+      SELECT x.rowid FROM contributions x
+      WHERE x.entityId = p.entityId AND x.authorUserId <> p.ownerUserId AND x.status = 'ACTIVE'
+      ORDER BY x.takenAt DESC, x.rowid DESC LIMIT 1
+    ) END
+    JOIN users u ON u.userId = c.authorUserId
+    WHERE p.ownerUserId = ? AND p.collected = 1
+  `).all(userId);
+  return { items: rows.map(toCard),
+    otherPhotos: photos.map(({ mediaId, ...photo }) => ({ ...photo, media: mediaUrls(mediaId) })),
+  };
 }
 
 function ownedCard({ db }: Store, userId: string, personalEntityId: string): CardRow {
@@ -117,6 +142,9 @@ export function updateCollection(
   const { db } = store;
   return db.transaction(() => {
     const card = ownedCard(store, userId, personalEntityId);
+    if (input.onIsland && card.modelStatus !== 'READY') {
+      throw new DomainError('CONFLICT', '请先在实体档案生成 3D 模型。');
+    }
     const privateName = input.privateName ?? card.privateName;
     const collected = Number(input.collected ?? (input.onIsland === true || card.collected === 1));
     const onIsland = Number(collected === 1 && (input.onIsland ?? card.onIsland === 1));
@@ -126,31 +154,6 @@ export function updateCollection(
     db.prepare(`UPDATE personalEntities SET privateName = ?, collected = ?, onIsland = ?, updatedAt = ?
       WHERE ownerUserId = ? AND personalEntityId = ?`)
       .run(privateName, collected, onIsland, new Date().toISOString(), userId, personalEntityId);
-    return { personalEntity: toCard(ownedCard(store, userId, personalEntityId)) };
-  }).immediate();
-}
-
-export function linkCollection(
-  store: Store, userId: string, personalEntityId: string, { entityId }: LinkCollectionRequest,
-): LinkCollectionResponse {
-  const { db } = store;
-  return db.transaction(() => {
-    const card = ownedCard(store, userId, personalEntityId);
-    // 关联只能从空值设为一个固定目标，因此同目标的重试不需要另存请求键。
-    if (card.entityId === entityId) return { personalEntity: toCard(card) };
-    if (!db.prepare('SELECT 1 FROM entities WHERE entityId = ?').get(entityId)) {
-      throw new DomainError('NOT_FOUND', '找不到关联的公共档案');
-    }
-    const existing = db.prepare<[string, string], Pick<CardRow, 'personalEntityId'>>(`
-      SELECT personalEntityId FROM personalEntities WHERE ownerUserId = ? AND entityId = ?
-    `).get(userId, entityId);
-    if (existing) {
-      throw new DomainError('CONFLICT', '这个档案已有主收藏', { existingPersonalEntityId: existing.personalEntityId });
-    }
-    if (card.entityId !== null) throw new DomainError('CONFLICT', '已关联的收藏不能换绑');
-    db.prepare(`UPDATE personalEntities SET entityId = ?, updatedAt = ?,
-      seenContributionRowId = (SELECT COALESCE(MAX(rowid), 0) FROM contributions)
-      WHERE ownerUserId = ? AND personalEntityId = ?`).run(entityId, new Date().toISOString(), userId, personalEntityId);
     return { personalEntity: toCard(ownedCard(store, userId, personalEntityId)) };
   }).immediate();
 }
@@ -218,14 +221,31 @@ export function getViewerPersonal(
   return { personalEntity: openCard(store, card), memories: rows.map(toMemory) };
 }
 
-function saveCard(store: Store, userId: string, input: SaveToIslandRequest, memoryId: string, now: string) {
+/** 只收藏公共档案，引用仍公开的封面。不会把别人的照片复制成自己的拍摄记录。 */
+export function keepPublic(store: Store, userId: string, entityId: string): UpdateCollectionResponse {
+  const { db } = store;
+  return db.transaction(() => {
+    if (!db.prepare('SELECT 1 FROM publicReferences WHERE entityId=?').get(entityId)) {
+      throw new DomainError('NOT_FOUND', '这个档案还没有可收藏的公开照片。');
+    }
+    const id = saveCard(store, userId, { entityId, intent: 'BRING_HOME' }, null, new Date().toISOString());
+    return { personalEntity: toCard(ownedCard(store, userId, id)) };
+  }).immediate();
+}
+
+type CardInput = Pick<SaveToIslandRequest, 'entityId' | 'intent' | 'modelHint' | 'privateName' | 'location'>;
+function saveCard(store: Store, userId: string, input: CardInput, memoryId: string | null, now: string) {
   const entity = input.entityId === null ? null : store.db
-    .prepare<[string], { currentName: string; modelHint: IslandModelHint }>(
-      'SELECT currentName, modelHint FROM entities WHERE entityId = ?',
+    .prepare<[string], { currentName: string; modelHint: IslandModelHint; lat: number; lng: number }>(
+      'SELECT currentName, modelHint, lat, lng FROM entities WHERE entityId = ?',
     ).get(input.entityId);
   if (entity === undefined) throw new DomainError('NOT_FOUND', '找不到关联的公共档案');
 
-  // 未关联时每次相遇建立独立条目；再遇保留已有私名、首张原片和槽位。
+  if (entity && input.location && distanceMeters(entity, input.location) > nearbyMeters) {
+    throw new DomainError('VALIDATION_ERROR', '拍摄点离档案太远，请确认相遇地点。');
+  }
+
+  // 私人物件拥有独立身份；公共实体再遇保留已有私名、首张原片和槽位。
   const values = {
     personalEntityId: randomUUID(), ownerUserId: userId, entityId: input.entityId, memoryId, now,
     privateName: input.privateName ?? null, defaultName: entity?.currentName ?? '我的收藏',
@@ -237,12 +257,13 @@ function saveCard(store: Store, userId: string, input: SaveToIslandRequest, memo
       collected, onIsland, slotIndex, seenContributionRowId, createdAt, updatedAt
     ) VALUES (
       @personalEntityId, @ownerUserId, @entityId, COALESCE(@privateName, @defaultName), @memoryId, @modelHint,
-      @broughtHome, @broughtHome,
+      @broughtHome, 0,
       (SELECT COALESCE(MAX(slotIndex), -1) + 1 FROM personalEntities WHERE ownerUserId = @ownerUserId),
       (SELECT COALESCE(MAX(rowid), 0) FROM contributions), @now, @now
     )
     ON CONFLICT(ownerUserId, entityId) DO UPDATE SET
-      collected = MAX(collected, excluded.collected), onIsland = MAX(onIsland, excluded.onIsland),
+      primaryMemoryId = COALESCE(primaryMemoryId, excluded.primaryMemoryId),
+      collected = MAX(collected, excluded.collected),
       updatedAt = excluded.updatedAt
     RETURNING personalEntityId
   `).get(values);
@@ -250,10 +271,12 @@ function saveCard(store: Store, userId: string, input: SaveToIslandRequest, memo
   return card.personalEntityId;
 }
 
-function savedMemoryId(store: Store, userId: string, key: string): string | undefined {
-  return store.db.prepare<[string, string], { memoryId: string }>(`
-    SELECT memoryId FROM memories WHERE ownerUserId = ? AND idempotencyKey = ?
-  `).get(userId, key)?.memoryId;
+function savedMemoryId(store: Store, userId: string, input: SaveToIslandRequest): string | undefined {
+  const row = store.db.prepare<[string, string], Pick<Memory, 'memoryId' | 'entityId'>>(
+    'SELECT memoryId, entityId FROM memories JOIN personalEntities USING(personalEntityId, ownerUserId) WHERE ownerUserId=? AND idempotencyKey=?',
+  ).get(userId, input.idempotencyKey);
+  if (row && row.entityId !== input.entityId) throw new DomainError('CONFLICT', '这次操作已经用于另一份档案。');
+  return row?.memoryId;
 }
 
 function savedResponse(store: Store, userId: string, memoryId: string): SaveToIslandResponse {
@@ -265,7 +288,7 @@ function savedResponse(store: Store, userId: string, memoryId: string): SaveToIs
 function saveEncounter(
   store: Store, userId: string, input: SaveToIslandRequest, now: string, save: () => string,
 ): SaveToIslandResponse {
-  const existing = savedMemoryId(store, userId, input.idempotencyKey);
+  const existing = savedMemoryId(store, userId, input);
   if (existing) return savedResponse(store, userId, existing);
   const memoryId = randomUUID();
   const personalEntityId = saveCard(store, userId, input, memoryId, now);
@@ -293,10 +316,12 @@ export function savePrepared(
 export async function saveToIsland(
   store: Store, userId: string, input: SaveToIslandRequest,
 ): Promise<SaveToIslandResponse> {
-  const existing = savedMemoryId(store, userId, input.idempotencyKey);
+  const existing = savedMemoryId(store, userId, input);
   if (existing) return savedResponse(store, userId, existing);
-  const photo = await prepareImage(input.originalImageDataUrl);
-  return withSavedMedia(store, photo, save => saveEncounter(store, userId, input, new Date().toISOString(), () => {
+  const photo = await prepareImage(input.originalImageDataUrl, input.outline);
+  const subject = await checkPhoto(photo.thumbnail, input.entityId === null ? 'private' : 'public');
+  const entry = input.entityId === null && !input.privateName && subject ? { ...input, privateName: subject } : input;
+  return withSavedMedia(store, photo, save => saveEncounter(store, userId, entry, new Date().toISOString(), () => {
     const mediaId = save();
     if (!mediaId) throw new DomainError('INTERNAL_ERROR', '相遇照片保存失败');
     return mediaId;

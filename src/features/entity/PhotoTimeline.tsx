@@ -1,13 +1,14 @@
-import { useCallback, useState } from 'react';
-import Link from 'next/link';
+import { Author } from '@/features/harbor/Author';
+import { TurningPhoto } from '@/ui/TurningPhoto';
+import { useCallback, useRef, useState } from 'react';
 import { Bell, BellRing, ChevronLeft, ChevronRight, Columns2, ChevronsLeftRight, Maximize2 } from 'lucide-react';
 import type { Contribution, EntityDetailResponse } from '@/contracts/types';
-import { message, preview, server } from '@/client/api';
+import { message, server } from '@/client/api';
 import { useResource } from '@/client/useResource';
-import { dateText, Photo, Sheet } from '@/ui/common';
+import { dateText, Photo, PhotoMat, Sheet } from '@/ui/common';
 import Squeeze, { ToyButton } from './Squeeze';
 
-function Subscription({ id, displayed, show, revision }: {
+export function Subscription({ id, displayed, show, revision }: {
   id: string;
   displayed?: string;
   show: (id: string) => void;
@@ -64,38 +65,63 @@ function Subscription({ id, displayed, show, revision }: {
   );
 }
 
-function Frame({ photo, loaded, onLoad }: {
+function Frame({ photo, loaded, onLoad, photos, index, turn }: {
+  photos: Contribution[];
   photo: Contribution;
+  index: number;
+  turn: (id: string) => void;
   loaded: boolean;
   onLoad: (ok: boolean) => void;
 }) {
   const [open, setOpen] = useState<'zoom' | 'toy'>();
-  const [broken, fail] = useState(false);
+  const [broken, fail] = useState('');
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const swiped = useRef(false);
   const close = () => setOpen(undefined);
   return (
     <div className="entityHero storyFrame">
-      {broken ? (
-        <button className="textBtn" onClick={() => fail(false)}>
+      {broken === photo.contributionId ? (
+        <button className="textBtn" onClick={() => fail('')}>
           照片暂不可见，点此重试
         </button>
       ) : (
-        <button className="storyZoom" aria-label="查看完整公开照片" disabled={!loaded} onClick={() => setOpen('zoom')}>
-          <img alt={photo.authorNickname + ' 公开的照片'} src={photo.media.originalUrl}
-            onLoad={() => onLoad(true)} onError={() => { onLoad(false); fail(true); }} />
+        <button className="storyZoom" aria-label="查看完整公开照片" disabled={!loaded}
+          onClick={event => { if (!swiped.current || !event.detail) setOpen('zoom'); }}
+          onPointerDown={e => {
+            swiped.current = false;
+            if (e.isPrimary) {
+              e.currentTarget.setPointerCapture(e.pointerId);
+              start.current = { x: e.clientX, y: e.clientY };
+            }
+          }}
+          onPointerCancel={() => { start.current = null; }}
+          onPointerUp={e => {
+            if (!e.isPrimary || !start.current) return;
+            const dx = e.clientX - start.current.x, dy = e.clientY - start.current.y;
+            start.current = null;
+            if (Math.abs(dx) < Math.max(42, Math.abs(dy) * 1.5)) return;
+            swiped.current = true;
+            const other = photos[index - Math.sign(dx)];
+            if (other) turn(other.contributionId);
+          }}>
+          <PhotoMat thumb={photo.media.thumbUrl} />
+          <TurningPhoto alt={photo.authorNickname + ' 公开的照片'} src={photo.media.originalUrl} index={index}
+            sources={photos.map(p => p.media.originalUrl)}
+            onLoad={ok => { onLoad(ok); if (!ok) fail(photo.contributionId); }} />
           <Maximize2 size={17} />
         </button>
       )}
-      {loaded && !preview && (
+      {loaded && (
         <ToyButton onClick={() => setOpen('toy')} />
       )}
       {open === 'zoom' && (
         <Sheet title="查看公开照片" close={close}><Photo className="expanded" src={photo.media.originalUrl} /></Sheet>
       )}
       {open === 'toy' && (
-        <Sheet title="捏捏乐" close={close}>
+        <Sheet title="捏一捏" close={close}>
           <Squeeze contributionId={photo.contributionId} />
           <div className="storyToyFooter">
-            <small>用这张公开照片玩一会儿，免费。</small>
+            <small>按住照片拉一拉，松手看它弹回来。</small>
             <button className="basic" onClick={close}>返回照片</button>
           </div>
         </Sheet>
@@ -115,9 +141,11 @@ function Comparison({ earlier, later }: { earlier: Contribution; later: Contribu
     <div className="storyPair" role="group" aria-label="两次相遇">
       <div className="storySplit">
         <div style={{ clipPath: 'inset(0 ' + (100 - split) + '% 0 0)' }}>
+          <PhotoMat thumb={earlier.media.thumbUrl} />
           <Photo src={earlier.media.originalUrl} alt={dateText(earlier.takenAt) + '的照片'} />
         </div>
         <div style={{ clipPath: 'inset(0 0 0 ' + split + '%)' }}>
+          <PhotoMat thumb={later.media.thumbUrl} />
           <Photo src={later.media.originalUrl} alt={dateText(later.takenAt) + '的照片'} />
         </div>
         <span aria-hidden="true" style={{ left: split + '%' }}><ChevronsLeftRight /></span>
@@ -129,11 +157,11 @@ function Comparison({ earlier, later }: { earlier: Contribution; later: Contribu
         {[earlier, later].map((photo) => (
           <div key={photo.contributionId}>
             <time dateTime={photo.takenAt}>{dateText(photo.takenAt)}</time>
-            <small>{photo.authorNickname}</small>
+            <small><Author user={photo} /></small>
           </div>
         ))}
       </div>
-      <small>{elapsed(earlier, later)} · 左右拖动，看两次相遇的变化</small>
+      <small>{elapsed(earlier, later)}</small>
     </div>
   );
 }
@@ -143,7 +171,7 @@ export function PhotoTimeline({ detail, selected, select }: {
   selected: string | null;
   select: (id: string) => void;
 }) {
-  const { entity, viewerPersonal } = detail;
+  const { crownHistory } = detail;
   const [compare, setCompare] = useState(false);
   const [loaded, setLoaded] = useState('');
   const photos = detail.contributions.filter((c) => c.status === 'ACTIVE')
@@ -159,55 +187,57 @@ export function PhotoTimeline({ detail, selected, select }: {
     setLoaded('');
     select(id);
   }
+  const then = current && crownHistory.find(c => c.crownedAt <= current.takenAt && (!c.supersededAt || current.takenAt < c.supersededAt));
+  // 缩略胶片只取均匀分布的少数帧，滑杆仍能停在每一张照片上。
+  const count = Math.min(photos.length, 6);
+  const strip = count < 2 ? [] : Array.from({ length: count }, (_, pos) =>
+    photos[Math.round(pos * (photos.length - 1) / (count - 1))]);
   const visible = current && current.contributionId === loaded;
   return (
     <section className="publicStory" aria-label="公开照片时间线">
       {selected && found < 0 && <p className="muted" role="status">原来那张照片已不可见。</p>}
       {current ? (
         <>
+          {compare && photos.length > 1 ? <Comparison key={current.contributionId} earlier={earlier} later={later} /> : <>
           <div className="storyPrint">
-            <Frame key={current.contributionId} photo={current} loaded={visible}
+            <Frame photo={current} index={index} photos={photos} turn={show} loaded={visible}
               onLoad={(ok) => setLoaded(ok ? current.contributionId : '')} />
             {visible && <span className="storyStamp">
               {photos.length === 1 ? '影像记录' : index === 0 ? '最早的照片' : index === photos.length - 1 ? '最近的照片' : '那天的照片'}
-              {index > 0 && ' · 与上一张' + elapsed(photos[index - 1], current)}
+              {then && ' · 那时叫「' + then.name + '」'}
             </span>}
           </div>
           <div key={current.contributionId + '-caption'} className="storyCaption" aria-live="polite">
             <div><time dateTime={current.takenAt}>{dateText(current.takenAt)}</time>
               <span>{index + 1} / {photos.length}</span>
             </div>
-            <small>{current.authorNickname} · {dateText(current.createdAt)} 公开</small>
+            <small><Author user={current} /></small>
             {current.caption && <p>{current.caption}</p>}
           </div>
+          </>}
           {photos.length > 1 && (
             <>
               <div className="storyTrack">
                 <button className="circle" disabled={index === 0} aria-label="上一张" onClick={() => show(photos[index - 1].contributionId)}><ChevronLeft /></button>
-                <input aria-label="按相遇日期翻看" type="range" min={0} max={photos.length - 1} value={index}
-                  aria-valuetext={dateText(current.takenAt)} onChange={(e) => show(photos[e.target.valueAsNumber].contributionId)} />
+                <div className="contactFilm">
+                  <div className="filmImages" aria-hidden="true">
+                    {strip.map(photo => <img key={photo.contributionId} src={photo.media.thumbUrl} alt="" />)}
+                  </div>
+                  <input aria-label="按相遇日期翻看" type="range" min={0} max={photos.length - 1} value={index}
+                    aria-valuetext={dateText(current.takenAt)} onChange={(e) => show(photos[e.target.valueAsNumber].contributionId)} />
+                </div>
                 <button className="circle" disabled={index === photos.length - 1} aria-label="下一张" onClick={() => show(photos[index + 1].contributionId)}><ChevronRight /></button>
                 <button className="textBtn" aria-pressed={compare} onClick={() => setCompare(!compare)}>
                   <Columns2 size={16} />{compare ? '收起对照' : '今昔对照'}
                 </button>
               </div>
-              <div className="storyDates">
-                <time dateTime={earlier.takenAt}>{dateText(earlier.takenAt)}</time>
-                <time dateTime={latest.takenAt}>{dateText(latest.takenAt)}</time>
-              </div>
-              {compare && <Comparison key={current.contributionId} earlier={earlier} later={later} />}
+
             </>
           )}
         </>
       ) : (
         <div className="emptyStory"><p>还没有公开照片。</p>
-          <Link className="basic" href={'/capture?entity=' + encodeURIComponent(entity.entityId)}>留一页</Link>
         </div>
-      )}
-      {!preview && (
-        <Subscription id={entity.entityId} revision={entity.updatedAt}
-          displayed={visible && current.authorUserId !== viewerPersonal?.personalEntity.ownerUserId ? loaded : undefined}
-          show={show} />
       )}
     </section>
   );

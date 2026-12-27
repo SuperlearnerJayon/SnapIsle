@@ -33,7 +33,7 @@ export async function identify(server: DemoServer, model: Awaited<ReturnType<typ
   assert.equal(ambiguous.canCreatePublicEntity, false);
   assert.deepEqual(ambiguous.candidates.map(c => c.entityId).sort(), ['E17', 'E18']);
   assert.ok(ambiguous.candidates.every(c => c.reason.length > 0));
-  assert.ok(ambiguous.candidates.every(c => c.distanceMeters === null), '手选片区不能冒充实测距离');
+  assert.ok(ambiguous.candidates.every(c => c.distanceMeters !== null && c.distanceMeters < 5000), '地图选点也按距离筛选');
   assert.ok(model.requests.some(r => r.includes(orange)), '选定裁片应送到模型');
   model.use('MATCHED');
   const matched = await recognize();
@@ -69,7 +69,7 @@ export async function identifyStream(server: DemoServer, model: Awaited<ReturnTy
   await user.session();
   await registerCats(user, model);
   const path = '/api/ai/identify';
-  const request: IdentifyRequest = { cropImageDataUrl: orange, areaHint: '中心草坪' };
+  const request: IdentifyRequest = { cropImageDataUrl: orange, location: { lat: 30.5362, lng: 114.3641, zoneLabel: '校门', source: 'GPS' } };
   const recognize = () => user.json<IdentifyResult>(path, 'POST', request);
   model.use('MATCHED');
   const result = await recognize();
@@ -77,6 +77,7 @@ export async function identifyStream(server: DemoServer, model: Awaited<ReturnTy
   assert.equal(result.visualSummary, '橘白猫');
   assert.equal(result.candidates[0].entityId, 'E18');
   assert.equal(result.candidates[0].reason, '前爪白袜');
+  await user.error(path, 400, 'VALIDATION_ERROR', 'POST', { cropImageDataUrl: orange });
   model.use('TRUNCATED');
   await user.error(path, 502, 'IDENTIFY_PARSE_FAILED', 'POST', request);
   model.use('TIMEOUT');

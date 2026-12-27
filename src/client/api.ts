@@ -2,12 +2,11 @@ import type {
   ApiError,
   ArchiveSubscription,
   UpdateQqGroupResponse,
-  CreateStickerRequest,
-  StickerResponse,
   EntityModelResponse,
-  LinkCollectionResponse,
+  PrivateModelResponse,
   IdentifyRequest,
   IdentifyResult,
+  SubjectOutline,
   ListMyCollectionsResponse,
   ListMyMemoriesResponse,
   UpdateCollectionRequest,
@@ -38,11 +37,8 @@ import type {
   AiSuggestResponse,
 } from '@/contracts/types';
 
-export const preview = process.env.NEXT_PUBLIC_SNAPISLE_FIXTURES === '1';
-
 let current: SessionResponse | undefined, starting: Promise<SessionResponse> | undefined;
 export function session(refresh = false) {
-  if (preview) throw new Error('本机样例不使用真实会话');
   if (!starting && current && !refresh) return Promise.resolve(current);
   if (!starting)
     starting = request<SessionResponse>('/session', 'POST')
@@ -113,7 +109,8 @@ const remote = {
   save: (body: SaveToIslandRequest) => request<SaveToIslandResponse>('/me/collections', 'POST', body),
   create: (body: CreatePublicEntityRequest) => request<CreatePublicEntityResponse>('/entities', 'POST', body),
   memory: (id: string) => request<GetMemoryResponse>('/me/memories/' + encodeURIComponent(id)),
-  detail: (id: string) => request<EntityDetailResponse>('/entities/' + encodeURIComponent(id)),
+  detail: (id: string, signal?: AbortSignal) =>
+    request<EntityDetailResponse>('/entities/' + encodeURIComponent(id), 'GET', undefined, {}, true, signal),
   publish: (id: string, body: PublishContributionRequest) =>
     request<PublishContributionResponse>(
       '/entities/' + encodeURIComponent(id) + '/contributions',
@@ -141,7 +138,6 @@ const remote = {
 };
 export type IslandApi = typeof remote;
 export async function api(): Promise<IslandApi> {
-  if (process.env.NEXT_PUBLIC_SNAPISLE_FIXTURES === '1') return (await import('./fixtures')).local;
   return remote;
 }
 export function message(err: unknown) {
@@ -151,7 +147,17 @@ export function newId() {
   return crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
 }
 
+import type { Creation, Harbor, GuestIsland, Sailor } from '@/contracts/harbor';
+const visitPath = (host: string) => '/visits/' + encodeURIComponent(host);
 export const server = {
+  harbor: () => request<Harbor>('/me/harbor'),
+  setOpen: (open: boolean) => request<{ open: boolean }>('/me/harbor', 'PUT', { open }),
+  visit: (host: string) => request<GuestIsland>(visitPath(host)),
+  follow: (host: string, following: boolean) => request<Sailor>(visitPath(host), 'PUT', { following }),
+  common: (host: string) => request<MapResponse>(visitPath(host) + '?common'),
+  keep: (id: string) => request<UpdateCollectionResponse>('/entities/' + encodeURIComponent(id) + '/keep', 'PUT'),
+  studio: () => request<Creation[]>('/studio'),
+  publish: (entityId: string, published: boolean) => request<Creation[]>('/studio', 'PUT', { entityId, published }),
   subscriptions: () => request<{ items: ArchiveSubscription[] }>('/me/subscriptions'),
   subscribe: (id: string, subscribed: boolean) =>
     request<{ subscribed: boolean }>('/me/subscriptions/' + encodeURIComponent(id), 'PUT', { subscribed }),
@@ -159,20 +165,19 @@ export const server = {
     request<{ unreadCount: number }>('/me/subscriptions/' + encodeURIComponent(id) + '/read', 'POST', { contributionId }),
   updateGroup: (id: string, qqGroupNumber: string | null) =>
     request<UpdateQqGroupResponse>('/entities/' + encodeURIComponent(id) + '/qq-group', 'PATCH', { qqGroupNumber }),
-  sticker: (body: CreateStickerRequest) => request<StickerResponse>('/ai/sticker', 'POST', body),
-  model: (id: string, start = false) =>
-    request<EntityModelResponse>('/entities/' + encodeURIComponent(id) + '/model', start ? 'POST' : 'GET'),
-  link: (id: string, entityId: string, idempotencyKey: string) =>
-    request<LinkCollectionResponse>('/me/collections/' + encodeURIComponent(id) + '/link', 'POST', {
-      entityId,
-      idempotencyKey,
-    }),
+  model: (id: string, start = false, signal?: AbortSignal) =>
+    request<EntityModelResponse>('/entities/' + encodeURIComponent(id) + '/model', start ? 'POST' : 'GET', undefined, {}, true, signal),
+  trace: (cropImageDataUrl: string, signal: AbortSignal) =>
+    request<{ outline: SubjectOutline }>('/ai/outline', 'POST', { cropImageDataUrl }, {}, true, signal),
+  privateModel: (id: string, start = false, signal?: AbortSignal) =>
+    request<PrivateModelResponse>('/me/collections/' + encodeURIComponent(id) + '/model', start ? 'POST' : 'GET', undefined, {}, true, signal),
   world: () => request<World>('/me/world'),
   saveWorld: (layout: World) => request<World>('/me/world', 'PUT', layout),
   flash: (entity?: string) =>
     request<FlashMeet[]>('/flash-meets' + (entity ? '?entityId=' + encodeURIComponent(entity) : '')),
   act: (cmd: FlashCommand) => request<FlashMeet>('/flash-meets', 'POST', cmd),
   share: (entityIds: string[]) => request<MapShareResponse>('/map/shares', 'POST', { entityIds }),
+  shareExpiry: () => request<{ expiresAt: string | null }>('/map/shares/current'),
   unshare: () => request<void>('/map/shares/current', 'DELETE'),
   suggest: (body: AiSuggestRequest) => request<AiSuggestResponse>('/ai/suggest', 'POST', body),
   wishes: (id?: string) =>

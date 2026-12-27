@@ -12,11 +12,12 @@ export class DemoServer {
   private origin = '';
   private readonly env: NodeJS.ProcessEnv;
 
-  constructor(modelUrl: string, provider: 'deepseek' | 'openai' = 'deepseek', slowModel?: string) {
+  constructor(modelUrl: string, provider: 'deepseek' | 'openai' = 'deepseek', slowModel?: string, checkSubject = false) {
     const dir = mkdtempSync(join(tmpdir(), 'snapisle-api-'));
     this.env = {
       ...process.env,
       NODE_ENV: 'production',
+      SNAPISLE_SUBJECT_CHECK: checkSubject ? 'on' : 'off',
       SNAPISLE_DB_PATH: join(dir, 'api.sqlite'),
       SNAPISLE_UPLOAD_DIR: join(dir, 'uploads'),
       SNAPISLE_IDENTIFY_PROVIDER: provider,
@@ -30,13 +31,6 @@ export class DemoServer {
         SNAPISLE_MODEL3D_TIMEOUT_MS: '45000',
       }),
     };
-  }
-
-  configureImageStub(url: string, timeoutMs: number) {
-    this.env.IMAGE_API_BASE_URL = url;
-    this.env.IMAGE_API_KEY = 'local-image-test';
-    this.env.OPENAI_IMAGE_MODEL = 'stub-image';
-    this.env.SNAPISLE_STICKER_TIMEOUT_MS = String(timeoutMs);
   }
 
   browser() {
@@ -60,7 +54,7 @@ export class DemoServer {
   }
 
   seed() {
-    execFileSync(process.execPath, ['--import', 'tsx', 'scripts/seed.ts'], { env: this.env, stdio: 'inherit' });
+    execFileSync(process.execPath, ['--import', 'tsx', 'tests/fixtures/seed.ts'], { env: this.env, stdio: 'inherit' });
   }
 
   async start() {

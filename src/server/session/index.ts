@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import type { User } from '@/contracts/types';
 import type { Store } from '@/server/db';
 import { grantSignupBonus } from '@/server/ledger';
-import { recoverExpiredStickers } from '@/server/stickers';
 
 export function findUser({ db }: Store, sessionId: string | undefined): User | undefined {
   if (!sessionId) return;
@@ -14,8 +13,7 @@ export function findUser({ db }: Store, sessionId: string | undefined): User | u
 export function enterIsland(store: Store, sessionId?: string) {
   const existing = findUser(store, sessionId);
   if (existing && sessionId) {
-    const refunded = existing.coinsFrozen > 0 && recoverExpiredStickers(store, existing.userId);
-    return { user: refunded ? findUser(store, sessionId)! : existing, sessionId };
+    return { user: existing, sessionId };
   }
   const token = randomUUID();
   const userId = randomUUID();

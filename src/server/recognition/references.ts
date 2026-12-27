@@ -1,3 +1,4 @@
+import { nearbyMeters } from '@/contracts/nearby';
 import type { IdentifyCandidate, IdentifyRequest } from '@/contracts/types';
 import type { Store } from '@/server/db';
 import { DomainError } from '@/server/errors';
@@ -33,15 +34,16 @@ function manualHits(db: Store['db'], terms: string[]): Set<string> {
 }
 
 function publicReferences(db: Store['db'], request: IdentifyRequest, limit = -1): PublicRow[] {
-  const gps = request.location?.source === 'GPS' ? request.location : null;
-  const params = { lat: gps?.lat ?? null, lng: gps?.lng ?? null, limit };
+  const { lat, lng } = request.location;
+  const params = { lat, lng, limit, nearbyMeters };
   return db.prepare<typeof params, PublicRow>(`
     SELECT r.entityId, r.mediaId, r.zoneLabel, e.modelHint,
       round(6371000 * acos(max(-1, min(1,
         sin(radians(@lat)) * sin(radians(r.lat)) +
         cos(radians(@lat)) * cos(radians(r.lat)) * cos(radians(r.lng - @lng))
       )))) AS distanceMeters
-    FROM publicReferences r JOIN entities e ON e.entityId = r.entityId ORDER BY r.entityId LIMIT @limit
+    FROM publicReferences r JOIN entities e ON e.entityId = r.entityId
+    WHERE distanceMeters <= @nearbyMeters ORDER BY distanceMeters, r.entityId LIMIT @limit
   `).all(params);
 }
 
@@ -54,10 +56,11 @@ export function recall(
   db: Store['db'], request: IdentifyRequest, query: VisualFeatures, modelHint: string,
 ) {
   const publicRows = publicReferences(db, request);
-  const sources = db.prepare<[], { entityId: string; contributionId: string; features: string }>(`
+  const sources = db.prepare<[string], { entityId: string; contributionId: string; features: string }>(`
     SELECT c.entityId, c.contributionId, v.features FROM contributionVisualFeatures v
     JOIN contributions c ON c.contributionId = v.contributionId WHERE c.status = 'ACTIVE'
-  `).all();
+      AND c.entityId IN (SELECT value FROM json_each(?))
+  `).all(JSON.stringify(publicRows.map(row => row.entityId)));
   const profiles = new Map<string, (VisualFeatures & { contributionId: string })[]>();
   for (const source of sources) {
     const profile = { ...visualFeatures.parse(JSON.parse(source.features)), contributionId: source.contributionId };
@@ -68,7 +71,7 @@ export function recall(
 
   const generic = manualHits(db, [query.category, ...query.colors, ...query.patterns]);
   const manualMarks = manualHits(db, query.marks);
-  const area = [request.areaHint ?? '', request.location?.source !== 'NONE' ? request.location?.zoneLabel ?? '' : ''];
+  const area = [request.location.zoneLabel];
   const candidates = publicRows.map(ref => {
     const profilesForEntity = profiles.get(ref.entityId) ?? [];
     const marks = query.marks.filter(term => profilesForEntity.some(profile => profile.marks.some(mark => overlaps(term, mark))));
@@ -90,7 +93,7 @@ export function recall(
     ...candidate, distinct: candidate.marks.some(mark => markFrequency.get(mark) === 1),
   })).sort((a, b) =>
     b.score - a.score || Number(b.distinct) - Number(a.distinct) || b.locality - a.locality ||
-    (query.mobility === 'FIXED' && request.location?.source === 'GPS'
+    (query.mobility === 'FIXED'
       ? (a.ref.distanceMeters ?? 0) - (b.ref.distanceMeters ?? 0) : 0) ||
     a.ref.entityId.localeCompare(b.ref.entityId),
   );

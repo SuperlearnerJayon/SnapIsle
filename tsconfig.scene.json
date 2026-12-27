@@ -8,6 +8,6 @@
   },
   "include": [
     "src/features/island/scene/three.js",
-    "src/features/island/scene/atmosphere.js"
+    "src/features/island/scene/atmosphere.ts"
   ]
 }

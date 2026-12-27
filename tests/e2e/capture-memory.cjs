@@ -1,13 +1,12 @@
 // 仅对独立、未播种的本机服务运行：TEST_ORIGIN=http://127.0.0.1:3237 node tests/e2e/capture-memory.cjs
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
-const { join } = require('node:path');
+const sample = require('./sample.cjs');
 const base = process.env.TEST_ORIGIN;
 if (!base || new URL(base).hostname !== '127.0.0.1') throw Error('TEST_ORIGIN 必须指向独立的本机空库服务');
 
 const memories = '/api/me/memories';
 const collections = '/api/me/collections';
-const photo = join(__dirname, '../../scripts/fixtures/E19.webp');
 const renamed = '窗边的银杏';
 
 (async () => {
@@ -40,12 +39,31 @@ const renamed = '窗边的银杏';
       }, name);
       assert.equal(state, 'denied', name);
     }
+    step = '空库拒绝定位，可校对拍摄坐标，修改后清除旧选点';
+    await page.getByRole('button', { name: /^在附近遇见/ }).click();
+    await button('地图选点').click();
+    const coords = page.getByRole('searchbox', { name: /坐标/ });
+    const confirm = button('确认拍摄地点');
+    await coords.fill('30.5362，114.3641');
+    await page.getByRole('button', { name: /^定位到/ }).click();
+    assert.ok(await confirm.isEnabled());
+    await coords.fill('91, 114.3641');
+    assert.ok(await confirm.isDisabled());
+    assert.equal(await page.getByRole('button', { name: /^定位到/ }).count(), 0);
+    await coords.fill('30.5362, 114.3641');
+    await coords.press('Enter');
+    await confirm.click();
+    await button('从相册选择').waitFor();
+    await page.goto('/capture');
+    step = '拒绝相机与定位权限后，从相册选图';
+    await page.getByRole('button', { name: /^只留给自己/ }).click();
+    assert.equal(await button('使用当前位置').count(), 0);
     await button('拍一张').click();
     await page.getByText('相机暂不可用').waitFor();
     step = '从相册选择照片并检查预览';
     const [chooser] = await Promise.all([page.waitForEvent('filechooser'), button('从相册选择').click()]);
-    await chooser.setFiles(photo);
-    await button('只记住这次').waitFor();
+    await chooser.setFiles(await sample('E19'));
+    await button('只记下这一次').waitFor();
     if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/preview.png', animations: 'disabled' });
     const category = /分类|类别|岛上外观|实体类型|^(猫|狗|树|小店|建筑)$/;
     assert.equal(await page.getByLabel(category).count(), 0, '不应出现类别选择控件');
@@ -62,7 +80,7 @@ const renamed = '窗边的银杏';
       assert.deepEqual(errors, []);
       return response.json();
     }
-    const { memory, personalEntity } = await write('只记住这次', 'POST', collections);
+    const { memory, personalEntity } = await write('只记下这一次', 'POST', collections);
     assert.equal(memory.location, null);
     assert.equal(memory.entityId, null);
     assert.equal(memory.activeContributionId, null);
@@ -77,12 +95,17 @@ const renamed = '窗边的银杏';
       if (collected) assert.equal(items[0].onIsland, onIsland);
     }
     await check(personalEntity, false, false);
-    await page.waitForURL(url => url.pathname === '/me' && url.searchParams.get('memory') === memory.memoryId);
+    await page.waitForURL(url => url.pathname === '/memory/' + memory.memoryId);
+    await button('查看完整原片').waitFor();
+
+    await page.goto('/capture');
+    await page.getByRole('region', { name: '最近的相遇' }).getByRole('link').first().click();
+    await page.waitForURL(url => url.pathname === '/memory/' + memory.memoryId);
     await button('查看完整原片').waitFor();
 
     async function review(name) {
-      step = `刷新 /me 后回看「${name}」原片`;
-      await page.goto('/me');
+      step = `刷新 /archive 后回看「${name}」原片`;
+      await page.goto('/archive?tab=history');
       const entry = page.locator('.encounterRow').filter({ hasText: name });
       await entry.waitFor();
       await page.reload();
@@ -103,13 +126,17 @@ const renamed = '窗边的银杏';
       return item;
     };
     await update('加入收藏', true, false);
-    const placed = await update('放上岛', true, true);
-    await update('收起', true, false);
-    const restored = await update('放上岛', true, true);
-    assert.deepEqual(restored.placement, placed.placement, '再次上岛应保留原位置');
+    assert.equal(await button('放上岛').count(), 0);
+    await button('3D 造型').click();
+    await button('生成 3D 模型').waitFor();
+    await button('关闭').click();
+    assert.equal(await page.getByRole('button', { name: /分享|订阅|公开|起新名|心愿|留言/ }).count(), 0);
+    const blocked = await page.request.patch(collections + '/' + id, { data: { onIsland: true } });
+    assert.equal(blocked.status(), 409);
     step = '修改私名';
+    await button('改爱称').click();
     await page.getByLabel('我的爱称').fill(renamed);
-    assert.equal((await update('保存私名', true, true)).privateName, renamed);
+    assert.equal((await update('保存私名', true, false)).privateName, renamed);
     page.once('dialog', (dialog) => dialog.accept());
     await update('取消收藏', false, false);
     await review(renamed);
@@ -123,7 +150,7 @@ const renamed = '窗边的银杏';
       assert.equal((await other.request.get(path)).status(), 404, path);
     }
     assert.deepEqual(errors, []);
-    console.log('通过：空库免定位私存、相遇回看、收藏与摆放、改名、取消及跨会话隔离');
+    console.log('通过：空库免定位私存、相遇回看、无模型禁止摆放、改名、取消及跨会话隔离');
   } catch (error) {
     console.error(`失败动作：${step}`);
     throw error;

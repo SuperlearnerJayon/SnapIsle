@@ -1,13 +1,13 @@
 # 小岛实体外观：异步 Three.js 模型
 
-先[建立会话](../session/backend.md)。按公共 `entityId` 请求 `/api/entities/[entityId]/model`，同一实体可共用外观；纯私存没有公共 `entityId`，可继续使用本人记忆的即时外观。猫、狗、树、咖啡馆、建筑五类预制槽使用 `GET /api/me/memories/[memoryId]/keepsake?part=model`；通用照片（`object`）和额外槽位使用不带查询参数的 `keepsake` 网格与 `surfaceUrl` 贴图。
+先[建立会话](../session/backend.md)。公共模型按 `entityId` 请求 `/api/entities/:entityId/model`，同一档案共用外观。私人模型按本人私藏 ID 请求 `/api/me/collections/:personalEntityId/model`，响应以 `personalEntityId` 代替 `entityId`。两者都只能在模型就绪后上岛。捏一捏使用照片生成的表面网格，独立于建模工作。
 
 | 方法 | 行为 |
 | --- | --- |
 | `POST`，无正文 | 仅建档人或已收藏该实体的用户可以触发，且必须有有效公开图。新建或已有进行中任务返回 `202`；进行中复用原 `jobId`。已就绪返回 `200` 和现有产物；失败后可再次 POST 重试。 |
 | `GET` | `200`，只读当前状态；未申请时为 `IDLE`。轮询不会创建任务。 |
 
-两种成功响应都是 `EntityModelResponse`：`{ entityId, status, jobId: string | null, spec: EntityThreeModelSpec | null, errorCode: string | null }`。状态为 `IDLE / PENDING / GENERATING / READY / FAILED`，仅 `READY` 携带 `spec`；`FAILED` 时检查 `errorCode`：`MODEL_TIMEOUT`（模型超时）、`MODEL_PARSE_FAILED`（几何输出无效）、`MODEL_REQUEST_FAILED`（请求失败）或 `MODEL_SOURCE_FAILED`（来源不可用）。HTTP 非成功响应另读顶层 `ApiError.code`。`Entity.modelStatus?` 和 `PersonalEntity.modelStatus?` 可用于概览，详情和收藏列表不内嵌几何；缺字段时仍可用 `modelHint`。
+两种成功响应都是 `EntityModelResponse`：`{ entityId, status, jobId: string | null, spec: EntityThreeModelSpec | null, errorCode: string | null }`。状态为 `IDLE / PENDING / GENERATING / READY / FAILED`，仅 `READY` 携带 `spec`；`FAILED` 时检查 `errorCode`：`MODEL_TIMEOUT`（模型超时）、`MODEL_PARSE_FAILED`（几何输出无效）、`MODEL_REQUEST_FAILED`（请求失败）或 `MODEL_SOURCE_FAILED`（来源不可用）。HTTP 非成功响应另读顶层 `ApiError.code`。`Entity.modelStatus?` 和 `PersonalEntity.modelStatus?` 可用于概览，详情和收藏列表不内嵌几何；`modelHint` 不能用于替代模型摆放。
 
 缺会话为 `401 UNAUTHORIZED`，实体不存在为 `404 NOT_FOUND`，无权触发为 `403 FORBIDDEN`，无有效公开图时 POST 返回 `409 CONFLICT`。HTTP 失败读取顶层 `ApiError`；不要按轮询次数自动 POST。网络中断后先 GET，若为 `PENDING` 或 `GENERATING` 就继续轮询；`FAILED` 让用户手动重试。
 
@@ -24,7 +24,7 @@ export async function fetchModel(entityId: string, method: 'GET' | 'POST' = 'GET
 }
 ```
 
-点击「生成」用 `fetchModel(entityId, 'POST')`；`PENDING` 或 `GENERATING` 每隔几秒调用 `fetchModel(entityId)`，到其他状态或视图卸载时停。只有 `READY` 且 `spec` 有值才替换渲染；其他状态继续展示本人 `keepsake` 或预制件。替换时沿用 `personalEntityId`、`primaryMemoryId`、`placement`，拾取保持定位本人收藏、找回本人原片。
+点击「生成」用 `fetchModel(entityId, 'POST')`；`PENDING` 或 `GENERATING` 每隔几秒调用 `fetchModel(entityId)`，到其他状态或视图卸载时停。只有 `READY` 且 `spec` 有值才替换渲染；其他状态保留收藏和照片。公共模型的任务发起人可主动在橱窗展出；私藏不进入作品列表。
 
 ## v1 几何
 
@@ -52,4 +52,4 @@ type EntityThreeModelSpec = {
 
 在服务端项目根目录用 `pnpm exec tsx scripts/model-worker.ts` 启动独立 worker；它与 Web 服务指向同一个 SQLite 数据库。该命令读取进程环境变量；用 `.env.local` 管理配置时可用 `pnpm exec tsx --env-file=.env.local scripts/model-worker.ts` 显式加载。任务持久保存，worker 启动时继续待办并恢复中断任务，慢任务最多并行 2 个。部署时把模型配置给 worker：`SNAPISLE_MODEL3D_PROVIDER=openai` 使用 `OPENAI_BASE_URL` / `OPENAI_API_KEY`，`deepseek` 使用 `DEEPSEEK_BASE_URL` / `DEEPSEEK_API_KEY`；`SNAPISLE_MODEL3D_MODEL` 指定支持看图的慢模型，`SNAPISLE_MODEL3D_TIMEOUT_MS` 设置毫秒超时（默认 `180000`；慢模型演示实测接近此时限，建议显式配置 `240000`）。基础地址上会追加 `/chat/completions`。模型名与超时独立于实时识图配置，凭据不进浏览器。
 
-生成仅使用当前有效的公开缩略图；不发送私人收藏原片、回信或贴纸。来源公开图撤回后，对应产物立即停用，迟到的任务结果也作废；刷新 GET 的状态后若无 `spec`，应移除旧的生成外观并回到本人 `keepsake` 或 `modelHint`。
+公共任务使用有效公开缩略图，私人任务使用申请人私藏的缩略图。不发送私人原片、备注或回信。公开图撤回后，相关模型失效，旧摆放收起，迟到的生成结果作废。返回内容只解析为几何描述；校验失败时附上错误反馈，在同一超时预算内允许一次修正。不会运行模型生成的脚本。

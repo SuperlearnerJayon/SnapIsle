@@ -2,26 +2,22 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type {
   ActionView, CreatePublicEntityResponse, EntityDetailResponse, IdentifyResult, ListMyCollectionsResponse,
-  ListMyStickersResponse, MapResponse, MapShareResponse, PublishContributionResponse, SaveToIslandResponse,
-  StickerResponse, VoteEntityNameResponse,
+  MapResponse, MapShareResponse, PublishContributionResponse, SaveToIslandResponse,
+  VoteEntityNameResponse,
 } from '../../src/contracts/types';
 import type { Keepsake } from '../../src/contracts/keepsake';
 import type { IslandModel } from '../../src/shared/island-model';
 import { startModels } from './empty/models';
 import { model, until } from './models/http';
 import { slowModel } from './models/stub';
-import { startImageStub } from './stickers/upstream';
 import { green, orange } from './support/photos';
 import { DemoServer } from './support/server';
 
-test('空库：两人从初见钟楼到分享、履约、生成模型与贴纸，重启后读回', { timeout: 90_000 }, async t => {
+test('空库：两人从初见钟楼到分享、履约、生成模型，重启后读回', { timeout: 90_000 }, async t => {
   const models = await startModels();
   t.after(() => models.close());
-  const images = await startImageStub();
-  t.after(() => images.close());
   const server = new DemoServer(models.url, 'deepseek', slowModel);
   t.after(() => server.stop());
-  server.configureImageStub(images.url, 8_000);
   await server.start();
   const owner = server.browser(), visitor = server.browser();
   const a = await owner.session(), b = await visitor.session();
@@ -45,9 +41,9 @@ test('空库：两人从初见钟楼到分享、履约、生成模型与贴纸�
   const path = '/api/entities/' + entityId;
   const detail = () => owner.json<EntityDetailResponse>(path);
   const { personalEntity, memory } = await visitor.json<SaveToIslandResponse>(collections, 'POST', {
-    intent: 'BRING_HOME', entityId: null, privateName: '初见', originalImageDataUrl: orange, location, idempotencyKey: 'sunset',
+    intent: 'BRING_HOME', entityId, privateName: '初见', originalImageDataUrl: orange, location, idempotencyKey: 'sunset',
   });
-  assert.equal(memory.entityId, null);
+  assert.equal(memory.entityId, entityId);
   // 钟楼走建筑模板；未选类别的私人照片展示本人纪念章。
   const template = '/api/me/memories/' + towerMemory.memoryId + '/keepsake?part=model';
   assert.ok((await owner.json<IslandModel>(template)).parts.length > 0);
@@ -61,7 +57,6 @@ test('空库：两人从初见钟楼到分享、履约、生成模型与贴纸�
   await owner.error(keepsake.surfaceUrl, 404, 'NOT_FOUND');
   const card = collections + '/' + personalEntity.personalEntityId;
   const privateName = '我的晚钟';
-  await visitor.json(card + '/link', 'POST', { entityId, idempotencyKey: 'confirm' });
   await visitor.json(card, 'PATCH', { privateName });
   assert.equal((await detail()).entity.publicPhotoCount, 1);
   const { contribution } = await visitor.json<PublishContributionResponse>(path + '/contributions', 'POST', {
@@ -99,17 +94,12 @@ test('空库：两人从初见钟楼到分享、履约、生成模型与贴纸�
   const ready = await until(owner, entityId, 'READY');
   assert.equal((await detail()).entity.modelStatus, 'READY');
   assert.equal((await visitor.json<ListMyCollectionsResponse>(collections)).items[0].modelStatus, 'READY');
-  const sticker = await visitor.json<StickerResponse>('/api/ai/sticker', 'POST', {
-    entityId, caption: '准时见', idempotencyKey: 'clock',
-  });
-  assert.equal(sticker.scope, 'PRIVATE');
-  assert.equal(images.requests.length, 1);
 
   await server.stop();
   await server.start();
   const payer = await owner.session(), payee = await visitor.session();
   assert.deepEqual([payer.coinsAvailable, payer.coinsFrozen], [a.coinsAvailable - 20, 0]);
-  assert.deepEqual([payee.coinsAvailable, payee.coinsFrozen], [b.coinsAvailable + 20 - 10, 0]);
+  assert.deepEqual([payee.coinsAvailable, payee.coinsFrozen], [b.coinsAvailable + 20, 0]);
   const restored = await visitor.json<EntityDetailResponse>(path);
   assert.equal(restored.entity.currentName, newName);
   assert.equal(restored.entity.qqGroupNumber, '123456');
@@ -119,7 +109,4 @@ test('空库：两人从初见钟楼到分享、履约、生成模型与贴纸�
   assert.deepEqual((await detail()).comments.map(c => c.body), [body]);
   await visitor.image(memory.media.originalUrl);
   assert.deepEqual(await model(visitor, entityId), ready);
-  assert.deepEqual((await visitor.json<ListMyStickersResponse>('/api/me/stickers')).items, [sticker]);
-  await visitor.image(sticker.media.originalUrl);
-  await owner.error(sticker.media.originalUrl, 404, 'NOT_FOUND');
 });

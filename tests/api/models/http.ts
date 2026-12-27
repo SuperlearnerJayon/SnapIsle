@@ -17,7 +17,7 @@ export function archive(owner: Browser, key: string) {
 
 export function collect(user: Browser, entityId: string, key: string) {
   return user.json<SaveToIslandResponse>('/api/me/collections', 'POST', {
-    intent: 'BRING_HOME', entityId, originalImageDataUrl: blue, privateName: '私人蓝钟', note: '私人纪念日', idempotencyKey: key,
+    intent: 'BRING_HOME', entityId, location: { lat: 30.5362, lng: 114.3641, zoneLabel: '校门', source: 'GPS' }, originalImageDataUrl: blue, privateName: '私人蓝钟', note: '私人纪念日', idempotencyKey: key,
   });
 }
 

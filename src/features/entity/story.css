@@ -26,7 +26,7 @@
 .publicStory {
   margin-top: 6px;
   padding: 7px;
-  border-radius: 21px 21px 12px 12px;
+  border-radius: 25px 25px 20px 20px;
   border: 1px solid #ebe1cd;
   background: linear-gradient(155deg, white, var(--paper) 65%, #fbf5e9);
   box-shadow: 0 11px 26px #69390910, 0 2px 3px #6939090e;
@@ -50,7 +50,7 @@
 .storyStamp {
   position: absolute; top: 13px; left: 13px; pointer-events: none;
   font-size: 12px; letter-spacing: .04em; color: white;
-  background: #251d17a3; border-radius: 6px; padding: 6px 9px;
+  background: #251d17a3; border-radius: var(--round-pill); padding: 6px 11px;
 }
 .storyZoom { position: absolute; inset: 0; width: 100%; height: 100%; }
 .storyZoom img { width: 100%; height: 100%; object-position: center; }
@@ -143,7 +143,8 @@
   row-gap: 2px;
   margin: 7px 1px 1px;
   padding: 6px 10px 6px 17px;
-  border-radius: 5px;
+  border-radius: 14px;
+  overflow: hidden;
   background: linear-gradient(105deg, #f6e2b9, #fff1d4 72%, #f8e5c0);
   box-shadow: inset 0 1px #fff8, 0 2px 4px #65371516;
 }
@@ -155,14 +156,7 @@
 .storyIdentity p { grid-column: 1 / -1; }
 .storyIdentity > div { grid-row: 1; grid-column: 2; }
 .storyIdentity .textBtn { white-space: nowrap; background: #e4eddf; }
-.stickerDesk, .storyGroup { margin-top: 14px; padding: 15px; border-radius: 18px; }
-.stickerDesk { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; background: #f7e9df; }
-.stickerDesk strong { font-size: 15px; }
-.stickerDesk small { margin-top: 3px; color: #77533c; }
-.stickerDesk .storySticker { color: #86351e; background: var(--paper); min-height: 44px; font-size: 13px; padding: 9px 12px; box-shadow: 0 3px 0 #e7c6b2; }
-.stickerSheet h2 { margin-right: 30px; }
-.stickerSheet img { width: 100%; border-radius: 16px; }
-.stickerSheet [role='alert'] { color: #9c482f; }
+.storyGroup { margin-top: 14px; padding: 15px; border-radius: 18px; }
 .storyGroup { background: linear-gradient(115deg, #e3ecdf, #f1f3e9); color: var(--leaf); }
 .storyGroup h2 { font-size: 17px; margin: 0 0 6px; }
 .storyGroup > div { flex-wrap: wrap; row-gap: 0; }
@@ -183,11 +177,10 @@
 @media (max-width: 370px) {
   .storyTrack { gap: 4px; padding-inline: 0; }
   .storyTrack .circle { width: 36px; height: 36px; }
-  .stickerDesk .storySticker { width: 100%; }
   .storyCaption time { font-size: 17px; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .storyStamp, .storyZoom img, .storyPair, .storyCaption, .storyGroup form, .stickerSheet img { animation: storyReveal 260ms ease-out; }
+  .storyStamp, .storyZoom img, .storyPair, .storyCaption, .storyGroup form { animation: storyReveal 260ms ease-out; }
   .storyToy { animation: storyPress 320ms ease-out; transition: transform 220ms cubic-bezier(.2,.9,.3,1.45); }
   .storyToy:active { transform: scale(1.08, .8); }
   .storyUpdates strong, .storyUpdates small { animation: storyReveal 220ms ease-out; }
@@ -198,3 +191,10 @@
   :is(.entityPage, .privateFrame) :is(button, a) { transition: none; }
   :is(.entityPage, .privateFrame) :is(button, a):active { transform: none; }
 }
+
+.modelStep { margin: 4px 0 16px; display:grid; gap:6px; }
+.modelStep > button { width:100%; min-height:48px; }
+.modelStep > small { display:block; text-align:center; line-height:1.55; }
+.modelStep [role=alert] { color:#aa392c; }
+.privateSettings { margin:16px 0; padding-block:12px; border-bottom:1px solid var(--border-warm); }
+.privateSettings summary { cursor:pointer; color:var(--leaf); }

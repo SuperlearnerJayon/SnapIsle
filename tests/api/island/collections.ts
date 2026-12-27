@@ -11,11 +11,11 @@ export async function recoverOriginal(server: DemoServer) {
   const me = server.browser();
   await me.error(collections, 401, 'UNAUTHORIZED');
   const { userId, coinsAvailable, coinsFrozen } = await me.session();
-  assert.equal(coinsAvailable, 100);
+  assert.equal(coinsAvailable, 100_000);
   assert.equal(coinsFrozen, 0);
   const empty = await me.json<ListMyCollectionsResponse>(collections);
   assert.deepEqual(empty.items, []);
-  if (empty.guestVisitor) assert.equal(empty.guestVisitor.isNearby, false);
+  assert.deepEqual(empty.otherPhotos, []);
 
   const request: SaveToIslandRequest = {
     intent: 'BRING_HOME', entityId: null, originalImageDataUrl: orange, idempotencyKey: 'first',
@@ -36,7 +36,7 @@ export async function recoverOriginal(server: DemoServer) {
   await server.start();
   const returned = await me.session();
   assert.equal(returned.userId, userId);
-  assert.equal(returned.coinsAvailable, 100, '重新进岛不能重复领币');
+  assert.equal(returned.coinsAvailable, 100_000, '重新进岛不能重复领币');
   const { items } = await me.json<ListMyCollectionsResponse>(collections);
   assert.equal(items.length, 2);
   const card = items.find(item => item.personalEntityId === saved.personalEntity.personalEntityId);
@@ -52,11 +52,11 @@ export async function anotherEncounter(server: DemoServer) {
   const user = server.browser();
   await user.session();
   const first: SaveToIslandRequest = {
-    intent: 'BRING_HOME', entityId: 'E17', privateName: '南门那只', originalImageDataUrl: orange, idempotencyKey: 'first',
+    intent: 'BRING_HOME', entityId: 'E17', location: { lat: 30.5362, lng: 114.3641, zoneLabel: '校门', source: 'GPS' }, privateName: '南门那只', originalImageDataUrl: orange, idempotencyKey: 'first',
   };
   const { personalEntity: card } = await user.json<SaveToIslandResponse>(collections, 'POST', first);
   const again = await user.json<SaveToIslandResponse>(collections, 'POST', {
-    intent: 'BRING_HOME', entityId: 'E17', originalImageDataUrl: blue, idempotencyKey: 'again',
+    intent: 'BRING_HOME', entityId: 'E17', location: { lat: 30.5362, lng: 114.3641, zoneLabel: '校门', source: 'GPS' }, originalImageDataUrl: blue, idempotencyKey: 'again',
   });
   assert.equal(again.reusedPersonalEntity, true);
   assert.equal(again.personalEntity.personalEntityId, card.personalEntityId);

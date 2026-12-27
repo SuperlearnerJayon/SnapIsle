@@ -29,6 +29,14 @@ export function createMapShare(
   }).immediate();
 }
 
+// 重新打开面板时只查询有效期，不返回分享码和选择范围。
+export function mapShareExpiry({ db }: Store, userId: string): string | null {
+  const row = db.prepare<[string, number], { expiresAt: number }>(
+    'SELECT expiresAt FROM mapShares WHERE ownerUserId = ? AND expiresAt > ?',
+  ).get(userId, Date.now());
+  return row ? new Date(row.expiresAt).toISOString() : null;
+}
+
 export function revokeMapShare({ db }: Store, userId: string): void {
   db.prepare('DELETE FROM mapShares WHERE ownerUserId = ?').run(userId);
 }

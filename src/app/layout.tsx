@@ -2,10 +2,13 @@ import type { Metadata } from 'next';
 import { NavigationMotion } from '@/ui/common';
 import '@/styles/globals.css';
 import '@/styles/motion.css';
+import '@/styles/seasons.css';
+import { SkyProvider } from '@/features/island/Lighting';
+import { Voyage } from '@/ui/Voyage';
 
 export const metadata: Metadata = {
   title: '拍拍岛 SnapIsle',
-  description: '拍下你偏爱的现实一角，带回你的小岛，遇见同样在意它的人。',
+  description: '拍下现实里喜欢的事物，放进你的 3D 小岛，和同样喜欢它的人产生连接。',
   icons: { icon: '/favicon.svg' },
 };
 
@@ -17,7 +20,10 @@ export default function RootLayout({
   return (
     <html lang="zh-CN">
       <body>
-        <NavigationMotion>{children}</NavigationMotion>
+        <SkyProvider>
+          <Voyage />
+          <NavigationMotion>{children}</NavigationMotion>
+        </SkyProvider>
       </body>
     </html>
   );

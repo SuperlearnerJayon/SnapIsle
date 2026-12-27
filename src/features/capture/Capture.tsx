@@ -1,21 +1,33 @@
 'use client';
-import { ArrowLeft, Camera, ImagePlus, LockKeyhole, RotateCcw, Scan, X } from 'lucide-react';
+import { Aperture, ArrowLeft, Camera, ImagePlus, LockKeyhole, MapPinned, ArrowRight, Ellipsis, Scan, X } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { message, newId, preview } from '@/client/api';
-import { Nav, Photo } from '@/ui/common';
+import { message, newId } from '@/client/api';
+import { Nav } from '@/ui/common';
 import { original } from './image';
-import { Shore } from './Shore';
+import { CaptureHistory } from './CaptureHistory';
 import { Draft, type Shot, type SaveAction } from './Draft';
+import type { GeoPoint } from '@/contracts/types';
+import { SearchLocation } from './SearchLocation';
+import { PrivateDraft } from './PrivateDraft';
 import './capture.css';
+import './pocket.css';
 
-export default function Capture({ enabled }: { enabled: boolean }) {
+function Lens() {
+  return <span className="optics" aria-hidden="true"><i /></span>;
+}
+
+export default function Capture({ enabled, checkSubject }: { enabled: boolean; checkSubject: boolean }) {
   const router = useRouter();
   const target = useSearchParams().get('entity');
+  const [mode, choose] = useState<'nearby' | 'private' | null>(target ? 'nearby' : null);
+  const [point, locate] = useState<GeoPoint | null>(null);
+  const ready = mode === 'private' || (mode === 'nearby' && !!point);
   const native = useRef<HTMLInputElement>(null);
   const album = useRef<HTMLInputElement>(null);
   const [shot, setShot] = useState<Shot>();
   const [camera, setCamera] = useState(false);
+  const [options, showOptions] = useState(false);
   const [reading, setReading] = useState(false);
   const [action, setAction] = useState<SaveAction | null>(null);
   const saving = action !== null;
@@ -23,10 +35,11 @@ export default function Capture({ enabled }: { enabled: boolean }) {
   const reset = useCallback(() => {
     setCamera(false);
     setShot(undefined);
+    showOptions(false);
     setError('');
   }, []);
   async function read(file?: File) {
-    if (!file || reading || saving) return;
+    if (!ready || !file || reading || saving) return;
     reset();
     setReading(true);
     try {
@@ -39,8 +52,15 @@ export default function Capture({ enabled }: { enabled: boolean }) {
       setReading(false);
     }
   }
+  function openCamera() {
+    reset();
+    if (typeof navigator.mediaDevices?.getUserMedia === 'function') setCamera(true);
+    else native.current?.click();
+  }
   function back() {
-    if (camera) reset();
+    if (shot && options) showOptions(false);
+    else if (camera || shot) reset();
+    else if (mode && !target) { choose(null); locate(null); setError(''); }
     else if (window.history.length > 1) router.back();
     else router.replace(target ? '/e/' + encodeURIComponent(target) : '/');
   }
@@ -50,51 +70,67 @@ export default function Capture({ enabled }: { enabled: boolean }) {
       if (!shot) void read(e.dataTransfer.files[0]);
     }}>
       <header className="top">
-        <button className="circle" aria-label="返回" disabled={saving} onClick={back}><ArrowLeft /></button>
-        <strong>拍一拍</strong>
-        {shot ? (
-          <button className="topTag" disabled={saving} onClick={reset}><RotateCcw size={15} /> 重选</button>
-        ) : <span className="topTag">{preview ? '本机样例' : '拍拍岛'}</span>}
+        <button className="circle" aria-label="返回" disabled={saving || reading} onClick={back}><ArrowLeft /></button>
+        <strong>{mode === 'private' ? '只留给自己' : mode === 'nearby' ? '在附近遇见' : '拍一拍'}</strong>
+        {shot && mode === 'nearby' ? (
+          <button className="circle" aria-label="更多选项" aria-expanded={options} disabled={saving}
+            onClick={() => showOptions(!options)}>{options ? <X /> : <Ellipsis />}</button>
+        ) : null}
       </header>
-      <input hidden ref={native} type="file" accept="image/*" capture="environment" aria-label="相机拍摄"
+      {ready && <><input hidden ref={native} type="file" accept="image/*" capture="environment" aria-label="相机拍摄"
         onChange={(e) => { void read(e.target.files?.[0]); e.target.value = ''; }} />
       <input hidden ref={album} type="file" accept="image/*" aria-label="从相册选一张"
         onChange={(e) => { void read(e.target.files?.[0]); e.target.value = ''; }} />
-      {shot ? (
-        <Draft key={shot.id} shot={shot} enabled={enabled} target={target} action={action} setAction={setAction} />
+      </>}
+      {shot && mode === 'private' ? (
+        <PrivateDraft key={shot.id} shot={shot} enabled={enabled} checkSubject={checkSubject} action={action} setAction={setAction} />
+      ) : shot && point ? (
+        <Draft key={shot.id} point={point} shot={shot} enabled={enabled} target={target} action={action} setAction={setAction}
+          options={options} closeOptions={() => showOptions(false)} retake={openCamera} />
       ) : (
-        <section className="start">
-          {camera ? (
+        <section className="start" data-camera={camera}>
+          {!mode ? (
+            <div className="crossroads">
+              <Lens />
+              <div className="choiceTickets">
+                <button onClick={() => choose('nearby')}>
+                  <MapPinned /><span><b>在附近遇见</b><small>带上地点，找找还有谁喜欢它</small></span><ArrowRight />
+                </button>
+                <button onClick={() => choose('private')}>
+                  <LockKeyhole /><span><b>只留给自己</b><small>随身的宝贝，不定位，不公开</small></span><ArrowRight />
+                </button>
+              </div>
+            </div>
+          ) : !ready ? (
+            <div className="whereFirst"><Lens />
+              <SearchLocation targetId={target} point={point} change={locate} />
+              <p>搜索拍摄地周围 5 公里。旧照片请在地图上选点。</p>
+            </div>
+          ) : camera ? (
             <Viewfinder close={reset} take={(src) => {
               setCamera(false);
               setShot({ src, id: newId(), takenAt: new Date().toISOString() });
             }} />
           ) : (
-            <>
-              <div className="polaroids" aria-hidden="true">
-                {['autumn', 'gate', 'cafe'].map((s) => <span key={s}><Photo src={'/demo/' + s + '.webp'} /></span>)}
-                <Shore />
-              </div>
-              <h1>今天，想带谁回家？</h1>
-              <p>一扇开着灯的窗，一棵等你路过的树。<br />把这一刻，留给以后的自己。</p>
-              <button className="primary" disabled={reading} onClick={() => {
-                setError('');
-                if (typeof navigator.mediaDevices?.getUserMedia === 'function') setCamera(true);
-                else native.current?.click();
-              }}><Camera />拍一张</button>
-            </>
+            <button className="openLens" disabled={reading} onClick={openCamera}>
+              <Lens />
+              <span className="takeShot"><Aperture size={32} />拍一张</span>
+            </button>
           )}
-          <button className="basic" disabled={reading} onClick={() => album.current?.click()}>
+          {ready && <><button className="basic" disabled={reading} onClick={() => album.current?.click()}>
             <ImagePlus />从相册选择
           </button>
           {camera && <button className="textBtn" onClick={() => { reset(); native.current?.click(); }}>使用系统相机</button>}
           {reading && <p role="status">正在展开照片…</p>}
           {error && <p role="alert">{error}</p>}
-          {!camera && <small className="dropTip">也可以把照片拖到这里</small>}
-          <small><LockKeyhole size={14} />{preview ? '样例模式 · 仅保存在本浏览器' : '选图后先在本机预览，随时可以重选'}</small>
+          <small><LockKeyhole size={14} />{mode === 'private' ? '只在你的岛上出现，访客看不见。' : enabled ? '选图后会发送裁片比对，原片默认仅自己可见。' : '仅在本机比对附近的照片。'}</small>
+          {point && !camera && <button className="textBtn" disabled={reading} onClick={() => locate(null)}>更换拍摄地点</button>}</>}
         </section>
       )}
-      {!camera && !shot && <Nav active="capture" />}
+      {!camera && !shot && <>
+        {!mode && <CaptureHistory />}
+        <Nav active="capture" />
+      </>}
     </main>
   );
 }
@@ -155,7 +191,7 @@ function Viewfinder({ close, take }: { close: () => void; take: (src: string) =>
         <div className="shotGrid" aria-hidden="true" />
         <Scan size={130} strokeWidth={0.5} aria-hidden="true" />
         <button className="circle" onClick={close} aria-label="关闭相机"><X /></button>
-        <span role="status">{ready ? '靠近一点，让它留在画面中间' : error ? '相机暂不可用' : '等待相机权限…'}</span>
+        <span role="status">{!ready && (error ? '相机暂不可用' : '等待相机权限…')}</span>
       </div>
       {error ? <p role="alert">{error}</p> : <button className="primary shotShutter" disabled={!ready} onClick={shutter}><Camera />按下快门</button>}
     </>

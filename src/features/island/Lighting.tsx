@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { createContext, useContext, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { Check, Clock3, MoonStar, Sun, Sunset } from 'lucide-react';
 import styles from './Lighting.module.css';
 
@@ -18,7 +18,7 @@ function period(hour: number): [Daylight, number] {
   return ['night', 30]; // 本地时间次日 06:00
 }
 
-export function useDaylight() {
+function useClock() {
   const [mode, setMode] = useState<Mode>('auto');
   const [local, setLocal] = useState<Daylight>('day');
 
@@ -63,6 +63,17 @@ export function useDaylight() {
   return { light: mode === 'auto' ? local : mode, mode, select };
 }
 
+const Sky = createContext<ReturnType<typeof useClock> | null>(null);
+export function SkyProvider({ children }: { children: React.ReactNode }) {
+  const clock = useClock();
+  useEffect(() => { document.documentElement.dataset.sky = clock.light; }, [clock.light]);
+  return <Sky.Provider value={clock}>{children}</Sky.Provider>;
+}
+export function useDaylight() {
+  const sky = useContext(Sky);
+  if (!sky) throw Error('需要全局天空');
+  return sky;
+}
 export default function Lighting({ light, mode, select }: ReturnType<typeof useDaylight>) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);

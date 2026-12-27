@@ -40,7 +40,7 @@ test('相遇、收藏和摆放分别管理', async t => {
     const patch = async (body: object) => (await a.json<UpdateCollectionResponse>(path, 'PATCH', body)).personalEntity;
     const collected = await patch({ collected: true });
     assert.ok(collected.collected && !collected.onIsland);
-    assert.ok((await patch({ onIsland: true })).onIsland);
+    await a.error(path, 409, 'CONFLICT', 'PATCH', { onIsland: true });
     const stored = await patch({ onIsland: false });
     assert.ok(stored.collected && !stored.onIsland);
     const gone = await patch({ collected: false });
@@ -50,13 +50,13 @@ test('相遇、收藏和摆放分别管理', async t => {
   });
 
   await t.test('再遇保留私名和收起状态，取消收藏使旧码失去该交集', async () => {
-    const first = { intent: 'BRING_HOME', entityId: 'E17', originalImageDataUrl: orange, idempotencyKey: 'cat', privateName: '屋檐' };
+    const first = { intent: 'BRING_HOME', entityId: 'E17', location: { lat: 30.5362, lng: 114.3641, zoneLabel: '校门', source: 'GPS' }, originalImageDataUrl: orange, idempotencyKey: 'cat', privateName: '屋檐' };
     const { personalEntity: p, memory } = await a.json<SaveToIslandResponse>(collections, 'POST', first);
     await b.json(collections, 'POST', first);
     const path = collections + '/' + p.personalEntityId;
     await a.json(path, 'PATCH', { onIsland: false });
     const next = await a.json<SaveToIslandResponse>(collections, 'POST', {
-      ...photo, entityId: 'E17', privateName: '新称呼', originalImageDataUrl: green, idempotencyKey: 'again',
+      ...photo, entityId: 'E17', location: { lat: 30.5362, lng: 114.3641, zoneLabel: '校门', source: 'GPS' }, privateName: '新称呼', originalImageDataUrl: green, idempotencyKey: 'again',
     });
     assert.equal(next.personalEntity.personalEntityId, p.personalEntityId);
     assert.equal(next.personalEntity.privateName, '屋檐');
@@ -86,8 +86,10 @@ test('相遇、收藏和摆放分别管理', async t => {
     await a.error(collections, 400, 'VALIDATION_ERROR', 'POST', { ...photo, intent: 'PUBLIC', idempotencyKey: 'bad' });
   });
 
-  await t.test('未提供任何位置不发起识图', async () => {
-    await a.error('/api/ai/identify', 400, 'VALIDATION_ERROR', 'POST', { cropImageDataUrl: orange });
+  await t.test('公共查找不能提交无效坐标', async () => {
+    await a.error('/api/ai/identify', 400, 'VALIDATION_ERROR', 'POST', {
+      cropImageDataUrl: orange, location: { lat: 100, lng: 114, zoneLabel: '中心草坪', source: 'GPS' },
+    });
   });
 
   await t.test('公共投票只返回名称、排名和历史', async () => {

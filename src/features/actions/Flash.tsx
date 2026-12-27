@@ -2,8 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Zap, Plus, MapPin } from 'lucide-react';
 import type { FlashMeet, FlashCommand } from '@/contracts/flash';
-import { server, preview, message, newId } from '@/client/api';
-import { Sheet } from '@/ui/common';
+import { server, message, newId } from '@/client/api';
 import './actions.css';
 
 export function useFlash(id?: string) {
@@ -13,7 +12,6 @@ export function useFlash(id?: string) {
   const serial = useRef(0);
   const pending = useRef(false);
   const refresh = useCallback(async () => {
-    if (preview) return;
     const n = ++serial.current;
     pending.current = true;
     try {
@@ -226,7 +224,7 @@ export function FlashPanel({ id, name, changed }: { id: string; name: string; ch
                   </button>
                 )}
               </div>
-              {!m.joined && live(m) && <small>免费 · 点「我也想」就加入，结束前可退出。</small>}
+              {!m.joined && live(m) && <small>免费 · 结束前可退出</small>}
               {m.joined && live(m) && (
                 <small>
                   {m.mine ? '我发起的' : '已加入'} ·{' '}
@@ -240,25 +238,5 @@ export function FlashPanel({ id, name, changed }: { id: string; name: string; ch
       {err && <p role="alert">{err}</p>}
       {error && <p role="alert">人数更新失败：{error}<button className="textBtn" onClick={refresh}>重新获取</button></p>}
     </section>
-  );
-}
-export function FlashSheet({
-  id,
-  name,
-  close,
-  changed,
-}: {
-  id: string;
-  name: string;
-  close: () => void;
-  changed: () => void;
-}) {
-  return (
-    <Sheet title="此刻闪聚" close={close}>
-      <div className="cardText meetSheet">
-        <h2>{name}</h2>
-        <FlashPanel id={id} name={name} changed={changed} />
-      </div>
-    </Sheet>
   );
 }

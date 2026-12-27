@@ -27,8 +27,11 @@ export function requestModel(store: Store, userId: string, entityId: string): En
       'SELECT mediaId FROM publicReferences WHERE entityId = ?',
     ).get(entityId);
     if (!source) throw new DomainError('CONFLICT', '请先公开一张照片');
+    const jobId = randomUUID();
     db.prepare(`INSERT OR REPLACE INTO entityModels(entityId, jobId, mediaId, status)
-      VALUES (?, ?, ?, 'PENDING')`).run(entityId, randomUUID(), source.mediaId);
+      VALUES (?, ?, ?, 'PENDING')`).run(entityId, jobId, source.mediaId);
+    // 只有真正发起该次建模的人拥有发布权，复用结果不会改变归属。
+    db.prepare('INSERT INTO modelAuthors(jobId,creator) VALUES (?,?)').run(jobId,userId);
     return getModel(store, entityId);
   }).immediate();
 }

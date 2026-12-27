@@ -5,7 +5,8 @@ import { readThumbnail } from '@/server/media';
 import { generateModel, type ModelSettings, type Outcome } from './provider';
 
 const concurrency = 2;
-type Job = { jobId: string; mediaId: string };
+const queues = ['entityModels', 'privateModels'] as const;
+type Job = { kind: typeof queues[number]; jobId: string; mediaId: string };
 type Claim = Job & { token: string };
 
 function processGone(pid: number) {
@@ -30,13 +31,16 @@ function claim({ db }: Store, timeoutMs: number): Claim | undefined {
         continue;
       }
       db.prepare('DELETE FROM modelClaims WHERE jobId = ?').run(jobId);
-      db.prepare("UPDATE entityModels SET status = 'PENDING' WHERE jobId = ? AND status = 'GENERATING'").run(jobId);
+      for (const table of queues) {
+        db.prepare(`UPDATE ${table} SET status = 'PENDING' WHERE jobId = ? AND status = 'GENERATING'`).run(jobId);
+      }
     }
     if (active >= concurrency) return;
-    const job = db.prepare<[], Job>(`UPDATE entityModels SET status = 'GENERATING'
-      WHERE rowid = (SELECT rowid FROM entityModels WHERE status = 'PENDING' ORDER BY rowid LIMIT 1)
-      RETURNING jobId, mediaId`).get();
+    const job = db.prepare<[], Job>(
+      "SELECT jobId, mediaId, kind FROM authorizedJobs WHERE status='PENDING' ORDER BY sequence LIMIT 1",
+    ).get();
     if (!job) return;
+    db.prepare(`UPDATE ${job.kind} SET status='GENERATING' WHERE jobId=?`).run(job.jobId);
     const token = randomUUID();
     db.prepare('INSERT INTO modelClaims(jobId, token, pid, expiresAt) VALUES (?, ?, ?, ?)')
       .run(job.jobId, token, process.pid, Date.now() + timeoutMs + 10_000);
@@ -44,15 +48,14 @@ function claim({ db }: Store, timeoutMs: number): Claim | undefined {
   }).immediate();
 }
 
-function finish({ db }: Store, { jobId, mediaId, token }: Claim, outcome: Outcome) {
+function finish({ db }: Store, { jobId, mediaId, token, kind }: Claim, outcome: Outcome) {
   db.transaction(() => {
     const released = db.prepare('DELETE FROM modelClaims WHERE jobId = ? AND token = ?').run(jobId, token);
     if (!released.changes) return;
     const ready = 'spec' in outcome;
-    db.prepare(`UPDATE entityModels SET status = ?, spec = ?, errorCode = ?
+    db.prepare(`UPDATE ${kind} SET status = ?, spec = ?, errorCode = ?
       WHERE jobId = ? AND mediaId = ? AND status = 'GENERATING'
-      AND EXISTS (SELECT 1 FROM contributions c WHERE c.entityId = entityModels.entityId
-        AND c.mediaId = entityModels.mediaId AND c.status = 'ACTIVE')`)
+      AND jobId IN (SELECT jobId FROM authorizedJobs)`)
       .run(ready ? 'READY' : 'FAILED', ready ? JSON.stringify(outcome.spec) : null,
         ready ? null : outcome.errorCode, jobId, mediaId);
   }).immediate();
@@ -72,14 +75,10 @@ async function consume(store: Store, settings: ModelSettings) {
       finish(store, job, { errorCode: 'MODEL_SOURCE_FAILED' });
       continue;
     }
-    const active = store.db.prepare(`SELECT 1 FROM entityModels m JOIN modelClaims k USING(jobId)
-      JOIN contributions c ON c.mediaId = m.mediaId AND c.entityId = m.entityId
-      WHERE k.token = ? AND m.mediaId = ? AND c.status = 'ACTIVE'`).get(job.token, job.mediaId);
-    if (!active) {
-      finish(store, job, { errorCode: 'MODEL_SOURCE_FAILED' });
-      continue;
-    }
-    finish(store, job, await generateModel(settings, thumbnail));
+    const source = store.db.prepare(`SELECT 1 FROM authorizedJobs m JOIN modelClaims k USING(jobId)
+      WHERE k.token = ? AND m.mediaId = ? AND m.status = 'GENERATING'`);
+    const authorized = () => !!source.get(job.token, job.mediaId);
+    finish(store, job, await generateModel(settings, thumbnail, authorized));
   }
 }
 

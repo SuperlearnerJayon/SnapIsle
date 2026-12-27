@@ -1,41 +1,20 @@
 'use client';
-import { Suspense, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
-import Link from 'next/link';
-import { BookOpen, RefreshCw } from 'lucide-react';
-import { preview } from '@/client/api';
+import { Suspense, useEffect, useState } from 'react';
+import { travel } from '@/ui/travel';
+import { archiveUrl } from '@/features/entity/route';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { ArrowLeft, Images, History, LockKeyhole, Mail, RefreshCw, UsersRound } from 'lucide-react';
+import { api } from '@/client/api';
 import { useResource } from '@/client/useResource';
 import type { GetMemoryResponse } from '@/contracts/types';
 import { dateText, Loading, Nav } from '@/ui/common';
-import { EntityCard } from '@/features/entity/EntityCard';
-import { EncounterRow, FirstPhoto, isFavorite, loadMemories, matches } from '@/features/archive/Encounters';
+import { EncounterRow, FirstPhoto, type BookEntry, loadMemories, matches } from '@/features/archive/Encounters';
 import { PictureBook, SearchField } from '@/features/archive/PictureBook';
 import { loadUpdates, PaperTab } from '@/features/archive/Updates';
 import './archive.css';
 
-const tabs = { updates: '有了后来', book: '我的珍藏', history: '相遇记录' } as const;
-const loadSlips = () => preview ? Promise.resolve([]) : loadUpdates();
-
-function Keepsake() {
-  return (
-    <svg className="archiveSketch" viewBox="0 0 200 130" aria-hidden="true">
-      <g transform="rotate(9 108 64)">
-        <rect x="53" y="11" width="119" height="105" rx="3" fill="#e5cb98" />
-        <rect x="59" y="17" width="107" height="92" fill="none" stroke="#fff1cf" strokeDasharray="4 3" />
-      </g>
-      <g transform="rotate(-7 95 68)">
-        <rect x="29" y="16" width="125" height="104" rx="2" fill="#fffefa" />
-        <path fill="#fce3bb" d="M36 23h111v79H36z" />
-        <circle cx="111" cy="51" r="16" fill="#ec9461" />
-        <path fill="#9fbeb1" d="M36 72Q63 66 96 72T147 70V102H36Z" />
-        <path fill="#638577" d="M36 78Q64 46 98 78Z" />
-        <path d="M63 66Q64 47 55 40M55 40q-11-5-15 5m15-5q-3-10-12-9m12 9q9-10 17-4m-17 4q13 0 15 8" fill="none" stroke="#31584a" strokeLinecap="round" />
-        <path d="M99 79h22m-13 5h21m-33 6h17m-66-4h10" stroke="#fff6d5" strokeLinecap="round" />
-        <path fill="#e5b765" opacity=".7" d="M66 8h48v16H66z" />
-      </g>
-    </svg>
-  );
-}
+const tabs = { updates: '最新动态', book: '我的收藏', history: '拍摄记录' } as const;
+const loadCollection = async () => (await api()).island();
 
 function Timeline({ entries, open }: { entries: GetMemoryResponse[]; open: (entry: GetMemoryResponse) => void }) {
   const [term, search] = useState('');
@@ -58,43 +37,80 @@ function Timeline({ entries, open }: { entries: GetMemoryResponse[]; open: (entr
   );
 }
 
+// 入库顺序独立于拍摄时间，补记一张旧照片也会有提示。浏览全部拍摄记录才消除。
+function useNewShots(latest: GetMemoryResponse | undefined, reading: boolean) {
+  const [unread, mark] = useState(false);
+  const owner = latest?.memory.ownerUserId;
+  const id = latest?.memory.memoryId;
+  useEffect(() => {
+    if (!owner || !id) return;
+    const key = 'snap:history-seen:' + owner;
+    try {
+      if (reading) localStorage.setItem(key, id);
+      mark(localStorage.getItem(key) !== id);
+    } catch {
+      mark(false);
+    }
+  }, [owner, id, reading]);
+  return !!id && unread;
+}
+
 function Archive() {
   const params = useSearchParams();
   const section = params.get('tab');
   const tab = section === 'updates' || section === 'history' ? section : 'book';
   const records = useResource(loadMemories);
-  const slips = useResource(loadSlips);
-  const [selected, open] = useState<GetMemoryResponse>();
+  const slips = useResource(loadUpdates);
+  const router = useRouter();
   const entries = records.data?.items ?? [];
-  const pages = entries.filter(isFavorite)
-    .sort((a, b) => Date.parse(b.memory.takenAt) - Date.parse(a.memory.takenAt));
+  function open(entry: BookEntry) {
+    const url = archiveUrl(entry.personalEntity, tab === 'history' || !entry.personalEntity.entityId ? entry.memory?.memoryId : null);
+    travel(() => router.push(url), '.storyZoom, .privateFrame, .emptyStory');
+  }
+  const album = useResource(loadCollection);
+  const shelf = params.get('shelf');
+  const items = album.data?.items ?? [];
+  const pocket = shelf === 'private' || (shelf !== 'public' && items.length > 0 && items.every(p => !p.entityId));
+  const own = new Map(entries.map(entry => [entry.memory.memoryId, entry.memory]));
+  const shared = new Map(album.data?.otherPhotos.map(photo => [photo.entityId, photo]));
+  const pages: BookEntry[] = items.filter(p => (p.entityId === null) === pocket)
+    .map(personalEntity => ({ personalEntity, memory: own.get(personalEntity.primaryMemoryId ?? ''),
+      other: personalEntity.entityId ? shared.get(personalEntity.entityId) : undefined }))
+    .sort((a, b) => Date.parse(b.memory?.takenAt ?? b.personalEntity.createdAt) - Date.parse(a.memory?.takenAt ?? a.personalEntity.createdAt));
+  const newShots = useNewShots(entries[0], tab === 'history');
   const unread = slips.data?.reduce((sum, item) => sum + item.unreadCount, 0);
-  const first = slips.data?.find(item => item.unreadCount > 0);
+  useEffect(() => {
+    const refresh = () => { if (!document.hidden) slips.reload(); };
+    document.addEventListener('visibilitychange', refresh);
+    const timer = window.setInterval(refresh, 30000);
+    return () => { document.removeEventListener('visibilitychange', refresh); clearInterval(timer); };
+  }, [slips.reload]);
 
-  function select(key: 'tab' | 'page', value: string) {
+  function select(key: 'tab' | 'page' | 'shelf', value: string) {
     const query = new URLSearchParams(params);
-    query.set(key, value);
-    window.history.replaceState(null, '', '/archive?' + query);
-    if (key === 'tab') window.scrollTo(0, 0);
+    if (key === 'shelf') query.delete('page');
+    if (key === 'tab' && value === 'book') query.delete('tab');
+    else query.set(key, value);
+    window.history.replaceState(null, '', query.size ? '/archive?' + query : '/archive');
+    if (key !== 'page') window.scrollTo(0, 0);
   }
   return (
     <>
-      <header>
-        <div>
-          <small><BookOpen size={17} />{preview ? '本机样例' : '我的相遇绘本'}</small>
-          <h1>档案馆</h1>
-        </div>
-        <button className="circle" aria-label="刷新档案馆" onClick={() => { slips.reload(); records.reload(); }}>
-          <RefreshCw size={18} />
-        </button>
-      </header>
-      <div className="archiveTabs" role="group" aria-label="档案馆分册">
-        {Object.entries(tabs).map(([key, label]) => (
-          <button key={key} aria-pressed={tab === key} onClick={() => select('tab', key)}>
-            {label}{key === 'updates' && !!unread && <b>{unread > 99 ? '99+' : unread}</b>}
+      <header className="albumHeader">
+        {tab === 'book' ? null : (
+          <button className="bookBack" aria-label="我的收藏" onClick={() => select('tab', 'book')}><ArrowLeft /></button>
+        )}
+        <h1>{tabs[tab]}</h1>
+        {tab === 'book' ? <div className="paperTools">
+          <button aria-label="最新动态" data-new={!!unread} title={unread ? `${unread} 张未读照片` : '最新动态'}
+            onClick={() => select('tab', 'updates')}><Mail size={22} /><span>动态</span></button>
+          <button aria-label="拍摄记录" data-new={newShots} onClick={() => select('tab', 'history')}>
+            <History size={22} /><span>记录</span>
           </button>
-        ))}
-      </div>
+        </div> : <button className="bookBack" aria-label="刷新档案馆" onClick={tab === 'updates' ? slips.reload : records.reload}>
+          <RefreshCw size={19} />
+        </button>}
+      </header>
       <div className="archiveChapter" key={tab}>
         {tab === 'updates' ? (
           <section aria-label="订阅纸签">
@@ -102,33 +118,30 @@ function Archive() {
               slips.data.map(item => <PaperTab item={item} key={item.entityId} />)
             ) : (
               <div className="archiveBlank">
-                <Keepsake />
-                <h2>想知道它的后来？</h2>
-                <p>{preview ? '本机样例不支持订阅。' : '在公共档案里开启订阅。有人留下新照片时，这里会多一张纸签。'}</p>
-                <Link className="basic" href="/map">去地图上看看</Link>
+                <span className="emptyOrbit" aria-hidden="true"><Images size={38} /></span>
+                <h2>还没有订阅</h2>
+                <p>在公共档案里点「订阅后来」，有人分享新照片时就会出现在这里。</p>
               </div>
             )}
           </section>
         ) : !records.data ? <Loading error={records.error} retry={records.reload} /> : tab === 'history' ? (
-          entries.length ? <Timeline entries={entries} open={open} /> : <FirstPhoto artwork={<Keepsake />} />
+          entries.length ? <Timeline entries={entries} open={open} /> : <FirstPhoto artwork={<span className="emptyOrbit" aria-hidden="true"><Images size={38} /></span>} />
         ) : (
           <>
-            {first && <PaperTab item={first} />}
-            {pages.length ? (
-              <PictureBook entries={pages} page={params.get('page')} turn={id => select('page', id)} open={open} />
-            ) : entries.length ? (
-              <div className="archiveBlank">
-                <Keepsake />
-                <h2>把喜欢的那一刻放进绘本</h2>
-                <p>打开一张相遇照片，点「加入收藏」，就能在这里翻到它。</p>
-                <button className="basic" onClick={() => select('tab', 'history')}>挑一张相遇照片</button>
-              </div>
-            ) : <FirstPhoto artwork={<Keepsake />} />}
+            <div className="shelfChoice" role="group" aria-label="我的收藏">
+              <button aria-pressed={!pocket} onClick={() => select('shelf', 'public')}><UsersRound size={16} />大家也见过</button>
+              <button aria-pressed={pocket} onClick={() => select('shelf', 'private')}><LockKeyhole size={15} />只留给自己</button>
+            </div>
+            {!album.data ? <Loading error={album.error} retry={album.reload} /> : pages.length ? (
+              <PictureBook key={String(pocket)} entries={pages} page={params.get('page')} turn={id => select('page', id)} open={open} />
+            ) : <div className="archiveBlank">
+              <span className="emptyOrbit" aria-hidden="true"><Images size={38} /></span>
+              <h2>{pocket ? '还没有私藏' : '还没有收藏公共档案'}</h2>
+              <p>{pocket ? '拍下想留在身边的东西，只有你能翻看。' : '拍下你喜欢的东西，看看还有谁也见过它。'}</p>
+            </div>}
           </>
         )}
       </div>
-      {selected && <EntityCard item={selected.personalEntity} memoryId={selected.memory.memoryId} fromBook
-        close={changed => { open(undefined); if (changed) records.reload(); }} />}
     </>
   );
 }

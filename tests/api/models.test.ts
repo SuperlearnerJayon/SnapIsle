@@ -49,20 +49,26 @@ test('异步实体外观：生产 HTTP 与独立 worker', { timeout: 120_000 }, 
   await collect(viewer, 'E17', 'while-generating');
   await summary(viewer, id, saved.personalEntity, 'GENERATING');
   held.reply(invalid[0]);
+  const correction = await slow.next();
+  assert.match(correction.body, /primitives\.0\.size/);
+  assert.equal(correction.body.match(/data:image\//g)?.length, 1);
+  correction.reply(invalid[0]);
   await until(owner, id, 'FAILED');
   for (const bad of invalid.slice(1)) {
     await model(viewer, id, 202);
     (await slow.next()).reply(bad);
+    (await slow.next()).reply(bad);
     await until(viewer, id, 'FAILED');
   }
   await model(viewer, id, 202);
+  (await slow.next()).reply(invalid[0]);
   (await slow.next()).reply(draft);
   const ready = await until(owner, id, 'READY');
   assert.ok(ready.spec);
   verifyGeometry(ready.spec);
   await summary(viewer, id, saved.personalEntity, 'READY');
   assert.deepEqual(await model(viewer, id, 200), ready);
-  assert.equal(slow.count, invalid.length + 1);
+  assert.equal(slow.count, 2 * (invalid.length + 1));
   await owner.json(`/api/contributions/${first.contribution.contributionId}`, 'DELETE');
   assert.equal((await model(viewer, id)).spec, null);
   await viewer.error(path(id), 409, 'CONFLICT', 'POST');
@@ -75,7 +81,7 @@ test('异步实体外观：生产 HTTP 与独立 worker', { timeout: 120_000 }, 
   const obsolete = await slow.next();
   await owner.json(`/api/contributions/${late.contribution.contributionId}`, 'DELETE');
   await owner.error(path(lateId), 409, 'CONFLICT', 'POST');
-  obsolete.reply(draft);
+  obsolete.reply(invalid[0]);
 
   const batch = ['E17', 'E20', 'E18'];
   const before = slow.count;

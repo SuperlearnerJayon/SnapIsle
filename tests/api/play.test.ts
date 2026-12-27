@@ -40,7 +40,7 @@ test('免费闪聚去重、达标、退出与私有布局', async (t) => {
   await a.json(flash, 'POST', { id, op: 'cancel' });
   await b.error(flash, 409, 'INVALID_STATE_TRANSITION', 'POST', { id, op: 'join' });
   assert.deepEqual(await b.json(flash), []);
-  assert.equal((await a.session()).coinsAvailable, 100);
+  assert.equal((await a.session()).coinsAvailable, 100_000);
   const { personalEntity } = await collect(a, 'E17', 'save');
   const world: World = {
     version: 0,
@@ -52,7 +52,18 @@ test('免费闪聚去重、达标、退出与私有布局', async (t) => {
     ...world,
     places: [{ ...world.places[0], x: 32 }],
   });
-  const saved = await a.json<World>(layout, 'PUT', world);
+  await a.error(layout, 400, 'VALIDATION_ERROR', 'PUT', world);
+  const pine = { kind: 'pine' as const, index: 0, x: -6, z: 2, rotationY: 0 };
+  const cottage = { kind: 'cottage' as const, index: 1, x: 6, z: -2, rotationY: 1.5 };
+  for (const presets of [[pine, pine], [{ ...cottage, index: 2 }], [{ ...pine, z: 30 }], [{ ...pine, rotationY: 4 }]]) {
+    await a.error(layout, 400, 'VALIDATION_ERROR', 'PUT', {
+      ...world, islands: [{ ...world.islands[0], presets }], places: [],
+    });
+  }
+  const islands = [{ ...world.islands[0], presets: [pine, cottage] }, { ...world.islands[1], presets: [pine] }];
+  const saved = await a.json<World>(layout, 'PUT', { ...world, islands, places: [] });
+  assert.deepEqual(saved.islands, islands);
+  assert.deepEqual(saved.places, []);
   assert.equal(saved.version, 1);
   await a.error(layout, 409, 'CONFLICT', 'PUT', world);
   await server.stop();

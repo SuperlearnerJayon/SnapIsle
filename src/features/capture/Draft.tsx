@@ -1,21 +1,26 @@
-import { useRef, useState } from 'react';
-import { House, LockKeyhole, NotebookPen, ScanLine } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { SubjectCut } from './SubjectCut';
+import type { GeoPoint, SubjectOutline } from '@/contracts/types';
 import { useRouter } from 'next/navigation';
 import type { CreatePublicEntityRequest, SaveToIslandRequest, SaveToIslandResponse } from '@/contracts/types';
-import { api, message, preview, server } from '@/client/api';
+import { api, message, server } from '@/client/api';
 import { Photo, Sheet } from '@/ui/common';
 import { bounds, type Crop } from './image';
-import { Shore } from './Shore';
-import { Compare } from './Compare';
+import { archiveUrl } from '../entity/route';
+import { candidate, type Candidate } from './lookup';
+import { Compare, Picker } from './Compare';
 import { useDiscovery } from './useDiscovery';
-import { coordinates, SearchLocation } from './SearchLocation';
 
 export type Shot = { id: string; src: string; takenAt: string };
 export type SaveAction = SaveToIslandRequest['intent'] | 'CREATE';
 type Props = {
   shot: Shot;
+  point: GeoPoint;
   enabled: boolean;
   target: string | null;
+  options: boolean;
+  closeOptions: () => void;
+  retake: () => void;
   action: SaveAction | null;
   setAction: (action: SaveAction | null) => void;
 };
@@ -25,22 +30,7 @@ function localDay(when: string) {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 }
 
-async function placeOnActiveIsland(id: string) {
-  if (preview) return;
-  try {
-    const island = localStorage.getItem('snap:active');
-    if (!island || island === 'home') return;
-    const world = await server.world();
-    if (world.islands.some((i) => i.id === island) && !world.places.some((p) => p.id === id)) {
-      await server.saveWorld({ ...world, places: [...world.places, { id, island }] });
-    }
-  } catch {
-    // A layout or browser storage failure must not trigger a second upload.
-    try { sessionStorage.setItem('snap:arrived-home', '1'); } catch { /* Storage is optional. */ }
-  }
-}
-
-export function Draft({ shot, enabled, target, action, setAction }: Props) {
+export function Draft({ shot, point, enabled, target, options, closeOptions, retake, action, setAction }: Props) {
   const saving = action !== null;
   const router = useRouter();
   const photo = useRef<HTMLImageElement>(null);
@@ -53,16 +43,26 @@ export function Draft({ shot, enabled, target, action, setAction }: Props) {
   const [creating, create] = useState(false);
   const [title, label] = useState('');
   const [zone, setZone] = useState('');
+  const [showNotes, setShowNotes] = useState(false);
   const [error, warn] = useState('');
   const lock = useRef(false);
-  const d = useDiscovery(photo, crop, enabled, target);
-  const { selected, scope, result, reason } = d;
-  const point = scope?.point;
+  const d = useDiscovery(photo, crop, enabled, target, point);
+  const { result, reason } = d;
+  const [outline, trace] = useState<SubjectOutline>();
   const blocked = result?.status === 'REJECTED_NON_PHYSICAL';
+  const [manual, browse] = useState(false);
+  const [picked, pick] = useState<Candidate>();
+  function startArchive() {
+    warn('');
+    create(true);
+  }
+  useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }); }, [options]);
   const [revision, setRevision] = useState(0);
-  function change(next: typeof d.search) {
+  function change() {
     if (lock.current) return;
-    d.restart(next);
+    pick(undefined);
+    browse(false);
+    d.restart();
     setRevision((n) => n + 1);
     warn('');
     label('');
@@ -70,12 +70,12 @@ export function Draft({ shot, enabled, target, action, setAction }: Props) {
   }
   function adjust(next: Crop) {
     setCrop(next);
-    change(d.search);
+    change();
   }
-  async function save(action: SaveAction) {
+  async function save(action: SaveAction, selected?: Candidate) {
     if (lock.current || blocked) return;
     const common = {
-      originalImageDataUrl: shot.src,
+      originalImageDataUrl: shot.src, outline,
       privateName: selected?.viewerPersonal ? undefined : name.trim() || undefined,
       modelHint: selected ? undefined : result?.suggestedModelHint,
       takenAt,
@@ -88,8 +88,11 @@ export function Draft({ shot, enabled, target, action, setAction }: Props) {
     try {
       const client = await api();
       const references = selected ? [selected] : action === 'CREATE' ? d.data?.candidates ?? [] : [];
-      if (references.length && !preview) {
+      if (references.length) {
         // A public cover can be withdrawn while the user compares two photos.
+        for (const { entity, compared } of references) {
+          if (compared) await candidate(entity.entityId, '', entity.coverMedia?.mediaId, compared.mediaId);
+        }
         const { markers } = await client.map('PUBLIC');
         if (references.some(({ entity }) => !markers.some((m) =>
           m.entityId === entity.entityId && m.photoMedia.mediaId === entity.coverMedia?.mediaId))) {
@@ -101,33 +104,25 @@ export function Draft({ shot, enabled, target, action, setAction }: Props) {
         }
       }
       let saved: Pick<SaveToIslandResponse, 'memory' | 'personalEntity'>;
-      let reused = false;
       if (action === 'CREATE') {
-        if (!point || !reason || !result || !title.trim()) throw new Error('请确认拍摄地和公开名称。');
+        if (!point || !reason || !title.trim()) throw new Error('请确认拍摄地和公开名称。');
         const body: CreatePublicEntityRequest = {
           ...common, creationReason: reason, initialPublicName: title.trim(),
-          location: { ...point, zoneLabel: zone.trim() || point.zoneLabel }, summary: result.visualSummary,
+          location: { ...point, zoneLabel: zone.trim() || point.zoneLabel }, summary: result?.visualSummary || title.trim(),
         };
         saved = await client.create(body);
       } else {
+        if (!selected) throw new Error('请先选一个档案。');
         const response = await client.save({
-          ...common, intent: action, entityId: selected?.entity.entityId ?? null,
-          note: note.trim(), location: selected ? point ?? null : null,
+          ...common, intent: action, entityId: selected.entity.entityId,
+          note: note.trim(), location: point,
         });
         saved = response;
-        reused = response.reusedPersonalEntity;
       }
-      const memory = saved.memory.memoryId;
-      if (action === 'RECORD' || !saved.personalEntity.onIsland) {
-        router.replace('/me?' + new URLSearchParams({ memory }));
-        return;
-      }
-      const open = saved.personalEntity.personalEntityId;
-      if (!reused) await placeOnActiveIsland(open);
-      router.replace('/?' + new URLSearchParams({ open, memory }));
+      router.replace(archiveUrl(saved.personalEntity, saved.memory.memoryId, 'capture'));
     } catch (e) {
       lock.current = false;
-      if (d.state.status === 'pending' || d.state.status === 'idle') change(null);
+      if (d.state.status === 'pending' || d.state.status === 'idle') change();
       warn(message(e));
       setAction(null);
     }
@@ -135,7 +130,7 @@ export function Draft({ shot, enabled, target, action, setAction }: Props) {
   return (
     <>
       <fieldset className="shotDraft" disabled={saving}>
-        <div className="shotPrint" data-searching={d.searching && !saving}>
+        <div className="shotPrint" hidden={!options} data-searching={d.searching && !saving}>
           <div className="cropArea">
             <button className="crop" aria-label="点选识别主体" onClick={(e) => {
               const box = e.currentTarget.getBoundingClientRect();
@@ -150,68 +145,70 @@ export function Draft({ shot, enabled, target, action, setAction }: Props) {
               </span>
             </button>
           </div>
-          <label className="slider">轻点选主体
+          <label className="slider">
+            <span>主体范围</span>
             <input aria-label="识别范围" type="range" min={0.25} max={1} step={0.01} value={crop.scale}
-              onChange={(e) => adjust({ ...crop, scale: Number(e.target.value) })} />裁片大小
+              onChange={(e) => adjust({ ...crop, scale: Number(e.target.value) })} />
           </label>
         </div>
-        {!d.search || d.search.kind === 'target' ? (
-          <button className="shotSearch" aria-label="公共查找" onClick={() => change({ kind: 'nearby', scope: { area: '', point: null } })}>
-            <ScanLine size={19} />公共查找 <small>看看谁也遇见过它</small>
-          </button>
-        ) : (
-          <SearchLocation enabled={enabled} scope={d.search.scope}
-            change={(scope) => change({ kind: 'nearby', scope })} cancel={() => change(null)} />
+        {!options && (
+          <Compare key={revision} discovery={d} src={shot.src} retake={retake}
+            confirm={item => save('BRING_HOME', item)}
+            create={reason ? startArchive : undefined} />
         )}
-        {d.search && <Compare key={revision + ':' + d.state.status} discovery={d} src={shot.src} date={takenAt} />}
-        {reason && !preview && (point ? (
-          <button className="textBtn" onClick={() => { warn(''); create(true); }}>用这张照片新建公共档案</button>
-        ) : <p className="shotHint">片区只能查找。新建公共档案前，请在上方用定位或地图确认真实拍摄点，再比对一次。</p>)}
-        {!blocked && (
+        {options && !blocked && (
           <>
-            <div className="shotNotes">
-              {selected?.viewerPersonal ? <small>沿用私名 · {selected.viewerPersonal.personalEntity.privateName}</small> : (
+            <SubjectCut enabled={enabled} src={shot.src} value={outline} change={trace} />
+            <button className="textBtn" aria-expanded={manual} onClick={() => browse(!manual)}>从公共档案手选</button>
+            {manual && <Picker point={point} pick={item => { pick(item); browse(false); }} />}
+            <button
+              type="button"
+              className="shotNoteToggle"
+              aria-expanded={showNotes}
+              onClick={() => setShowNotes((v) => !v)}
+            >
+              <span>{showNotes ? '收起爱称与手记' : name || note ? `已写：${name || note.slice(0, 14)}` : '+ 写下我的爱称、手记或日期（选填）'}</span>
+            </button>
+            {showNotes && (
+              <div className="shotNotes">
                 <input aria-label="我的爱称" maxLength={32} placeholder="只有我知道的爱称（选填）"
                   value={name} onChange={(e) => rename(e.target.value)} />
-              )}
-              {result?.visualSummary && !selected?.viewerPersonal && !preview && (
-                <Suggestions key={revision} summary={result.visualSummary} rename={rename} />
-              )}
-              <textarea aria-label="记忆" rows={2} maxLength={500} placeholder="这一天，想记住什么？（选填）"
-                value={note} onChange={(e) => write(e.target.value)} />
-              <label className="shotDay">相遇日期
-                <input type="date" aria-label="相遇日期" value={localDay(takenAt)} max={localDay(new Date().toISOString())}
-                  onChange={(e) => {
-                    if (e.target.value && e.target.validity.valid) date(new Date(e.target.value + 'T12:00:00').toISOString());
-                  }} />
-              </label>
-            </div>
-            <small><LockKeyhole size={14} />{selected
-              ? `关联「${selected.entity.currentName}」，原片${point ? '与拍摄点' : ''}仅自己可见。`
-              : '只保存完整原片和你写下的回忆，不需要位置。'}</small>
-            {!creating && error && <p role="alert">{error}</p>}
-            <div className="line shotActions">
-              <button className="basic" onClick={() => save('RECORD')}><NotebookPen size={17} />只记住这次</button>
-              <button className="primary" onClick={() => save('BRING_HOME')}><House size={17} />带你回家</button>
-            </div>
+                {result?.visualSummary && (
+                  <Suggestions key={revision} summary={result.visualSummary} rename={rename} />
+                )}
+                <textarea aria-label="记忆" rows={2} maxLength={500} placeholder="这一天，想记住什么？（选填）"
+                  value={note} onChange={(e) => write(e.target.value)} />
+                <label className="shotDay">相遇日期
+                  <input type="date" aria-label="相遇日期" value={localDay(takenAt)} max={localDay(new Date().toISOString())}
+                    onChange={(e) => {
+                      if (e.target.value && e.target.validity.valid) date(new Date(e.target.value + 'T12:00:00').toISOString());
+                    }} />
+                </label>
+              </div>
+            )}
+            {picked ? (
+              <button className="primary" onClick={() => save('BRING_HOME', picked)}>收藏并打开「{picked.entity.currentName}」</button>
+            ) : <button className="primary" onClick={closeOptions}>回到识别结果</button>}
           </>
         )}
+        {!creating && error && <p role="alert">{error}</p>}
       </fieldset>
       {action === 'BRING_HOME' && <Departure src={shot.src} />}
-      {action === 'RECORD' && <small className="shotSaving" role="status">正在收好这次相遇…</small>}
-      {creating && point && reason && result && (
+      {action === 'RECORD' && <small className="shotSaving" role="status">正在保存记录…</small>}
+      {creating && reason && (
         <Sheet title="公开建档" close={() => { if (!saving) create(false); }}>
           <fieldset className="cardText shotPublish" disabled={saving}>
             <h2>为它建一份公共档案？</h2>
             <Photo src={shot.src} alt="公开照片预览" />
-            <p>{result.visualSummary}</p>
+            {result?.visualSummary && <p>{result.visualSummary}</p>}
             <input aria-label="公开名称" placeholder="公开名称" maxLength={32} value={title} onChange={(e) => label(e.target.value)} />
-            <input aria-label="公开地点名称" maxLength={80} placeholder="公开地点名称（选填）" value={zone} onChange={(e) => setZone(e.target.value)} />
-            <small>拍摄点 · {coordinates(point)}（公开时约至百米）</small>
-            <small>完整照片副本、名称、描述、日期 {localDay(takenAt)} 和大致地点将公开，同时带回小岛。私名仅自己可见。{note.trim() && '本次建档不保存私人备注。'}</small>
+            <small>拍摄地 · {point.lat.toFixed(4)}, {point.lng.toFixed(4)}</small>
+            <SubjectCut enabled={enabled} src={shot.src} value={outline} change={trace} />
+            {point && <input aria-label="公开地点名称" maxLength={80} placeholder="公开地点名称（选填）" value={zone} onChange={(e) => setZone(e.target.value)} />}
+            <small>即便已抠图，完整照片副本、名称、描述、日期 {localDay(takenAt)} 和约百米范围的地点将公开，同时加入收藏。私名仅自己可见。{note.trim() && '本次建档不保存私人备注。'}</small>
             {error && <p role="alert">{error}</p>}
             {action === 'CREATE' && <Departure src={shot.src} />}
-            <button className="primary" disabled={!title.trim()} onClick={() => save('CREATE')}>确认公开这张照片</button>
+            {point && title.trim() && <button className="primary" onClick={() => save('CREATE')}>确认公开这张照片</button>}
           </fieldset>
         </Sheet>
       )}
@@ -222,8 +219,8 @@ export function Draft({ shot, enabled, target, action, setAction }: Props) {
 function Departure({ src }: { src: string }) {
   return (
     <div className="shotDeparture" role="status">
-      <div aria-hidden="true"><img src={src} alt="" /><Shore /></div>
-      正在收好这次相遇，带你回家…
+      <div aria-hidden="true"><img src={src} alt="" /></div>
+      正在保存…
     </div>
   );
 }

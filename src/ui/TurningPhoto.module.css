@@ -1,0 +1,4 @@
+.print { position: relative; display: grid; place-items: center; width: 100%; height: 100%; overflow: hidden; }
+.print > img, .print > canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.print > canvas { pointer-events: none; filter: drop-shadow(5px 2px 7px #311e167a); }
+.print > canvas[hidden] { display: none; }

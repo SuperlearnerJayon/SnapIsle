@@ -18,11 +18,11 @@ export async function sharedEntity(server: DemoServer) {
   const b = server.browser();
   assert.notEqual((await a.session()).userId, (await b.session()).userId);
   const first = await a.json<SaveToIslandResponse>('/api/me/collections', 'POST', {
-    intent: 'BRING_HOME', entityId: 'E17', originalImageDataUrl: orange, privateName: '石墩上的小阿橘',
+    intent: 'BRING_HOME', entityId: 'E17', location: { lat: 30.5362, lng: 114.3641, zoneLabel: '校门', source: 'GPS' }, originalImageDataUrl: orange, privateName: '石墩上的小阿橘',
     note: '只有我知道的毕业纪念', takenAt: '2024-06-18T09:30:00.000Z', idempotencyKey: 'graduation',
   });
   const second = await b.json<SaveToIslandResponse>('/api/me/collections', 'POST', {
-    intent: 'BRING_HOME', entityId: 'E17', originalImageDataUrl: blue, note: '私人雪天笔记', idempotencyKey: 'snow',
+    intent: 'BRING_HOME', entityId: 'E17', location: { lat: 30.5362, lng: 114.3641, zoneLabel: '校门', source: 'GPS' }, originalImageDataUrl: blue, note: '私人雪天笔记', idempotencyKey: 'snow',
   });
   const m1 = first.memory;
   const m2 = second.memory;
@@ -34,7 +34,11 @@ export async function sharedEntity(server: DemoServer) {
   });
   assert.notEqual(contribution.media.mediaId, m2.media.mediaId);
   const id = contribution.contributionId;
-  const { items } = await a.json<ListMyCollectionsResponse>('/api/me/collections');
+  const { items, otherPhotos } = await a.json<ListMyCollectionsResponse>('/api/me/collections');
+  const paired = otherPhotos.find(row => row.entityId === 'E17');
+  assert.equal(paired?.media.mediaId, contribution.media.mediaId);
+  assert.equal(paired?.caption, contribution.caption);
+  assert.ok(!JSON.stringify(otherPhotos).includes(m2.note));
   assert.ok(items.find(card => card.entityId === 'E17')?.pendingHints.some(h => h.kind === 'NEW_PUBLIC_PHOTO'));
   const alpha = await a.json<EntityDetailResponse>(detailPath);
   assert.equal(alpha.viewerPersonal?.personalEntity.privateName, '石墩上的小阿橘');
@@ -58,6 +62,8 @@ export async function sharedEntity(server: DemoServer) {
   assert.equal(result.status, 'REVOKED');
   assert.equal(result.memoryPreserved, true);
   await inaccessible(a, contribution.media);
+  const album = await a.json<ListMyCollectionsResponse>('/api/me/collections');
+  assert.ok(!album.otherPhotos.some(row => row.media.mediaId === contribution.media.mediaId));
   const after = await a.json<EntityDetailResponse>(detailPath);
   assert.ok(!after.contributions.some(c => c.contributionId === id));
   assert.ok(after.entity.coverMedia && after.entity.coverMedia.mediaId !== contribution.media.mediaId);

@@ -42,7 +42,7 @@ async function campus(t: TestContext, count: number, marked?: number) {
   assert.equal(model.archived.size, count, '建档后应自动提取每张公开图的特征');
   for (const image of model.archived.values()) checkThumb(image, thumbs);
   const cropImageDataUrl = await photo(crop);
-  async function identify(scenario: Scenario, hints: object = { areaHint: school }) {
+  async function identify(scenario: Scenario, hints: object = { location: { ...center, source: 'MANUAL_ZONE' } }) {
     model.use(scenario);
     const response = await viewer.send('/api/ai/identify', 'POST', { cropImageDataUrl, ...hints });
     model.verify();
@@ -77,7 +77,7 @@ test('百猫：唯一鼻斑仅见于自动提取，最远且粗排漏选仍保�
       return { status: 'MATCHED', candidates: [{ number: target.number, confidence: 0.99, reason: '鼻尖黑斑一致' }] };
     },
   };
-  for (const hints of [{ location: center }, { areaHint: school }]) {
+  for (const hints of [{ location: center }, { location: { ...center, source: 'MANUAL_ZONE' } }]) {
     const response = await identify(scenario, hints);
     assert.deepEqual(calls, stages);
     assert.equal(response.status, 200);
@@ -86,8 +86,7 @@ test('百猫：唯一鼻斑仅见于自动提取，最远且粗排漏选仍保�
     assert.equal(result.canCreatePublicEntity, false);
     const [first] = result.candidates;
     assert.equal(first.entityId, cats[marked].entity.entityId);
-    if (hints.location) assert.ok(first.distanceMeters !== null && first.distanceMeters > 3000);
-    else assert.ok(result.candidates.every(c => c.distanceMeters === null));
+    assert.ok(first.distanceMeters !== null && first.distanceMeters > 3000);
   }
   assert.deepEqual((await viewer.json<ListMyCollectionsResponse>('/api/me/collections')).items, []);
 });
@@ -115,14 +114,14 @@ test('二十只同分橘猫：拼图、精排编号、保守结论与授权', { 
         return { number: entry.number, confidence: 0.65 - i * 0.05, reason: '同为橘色，鼻尖细节不清' };
       });
       return { status: 'AMBIGUOUS', candidates };
-    } }, { areaHint: school });
+    } }, { location: { ...center, source: 'MANUAL_ZONE' } });
     assert.deepEqual(calls, stages);
     assert.equal(response.status, 200);
     const result: IdentifyResult = await response.json();
     assert.equal(result.status, 'AMBIGUOUS');
     assert.equal(result.canCreatePublicEntity, false);
     assert.deepEqual(new Set(result.candidates.map(c => c.entityId)), new Set(selected.slice(0, 2).map(id => cats[id].entity.entityId)));
-    assert.ok(result.candidates.every(c => c.reason.trim() && c.distanceMeters === null));
+    assert.ok(result.candidates.every(c => c.reason.trim() && c.distanceMeters !== null));
   });
   for (const bad of [[1, 33], [2, 2], [1, 21], [], [1, 2, 3, 4, 5]]) {
     await t.test(`拒绝粗排名单 ${JSON.stringify(bad)}，不发精排`, async () => {

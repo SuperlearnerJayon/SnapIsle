@@ -1,9 +1,9 @@
+import { harborSchema } from '@/server/harbor/schema';
 import { playSchema } from '@/server/play/schema';
 import Database from 'better-sqlite3';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { entityModelSchema } from '@/server/entity-models/schema';
-import { stickerSchema } from '@/server/stickers/schema';
 import { islandSchema } from '@/server/island';
 import { namingSchema } from '@/server/naming';
 import { archiveSchema, contributionSchema } from '@/server/archive/schema';
@@ -19,9 +19,10 @@ export interface Store {
 }
 
 export function storagePaths() {
+  // 早期库要求每份收藏都绑定原片。新库允许直接收藏公共档案，保留原有数据目录。
   return {
-    dbPath: resolve(process.env.SNAPISLE_DB_PATH || '.local/snapisle.sqlite'),
-    uploadDir: resolve(process.env.SNAPISLE_UPLOAD_DIR || '.local/uploads'),
+    dbPath: resolve(process.env.SNAPISLE_DB_PATH || '.local/live/snapisle.sqlite'),
+    uploadDir: resolve(process.env.SNAPISLE_UPLOAD_DIR || '.local/live/uploads'),
   };
 }
 
@@ -44,7 +45,6 @@ function openStore(): Store {
     `);
     db.exec(archiveSchema);
     db.exec(islandSchema);
-    db.exec(stickerSchema);
     db.exec(contributionSchema);
     db.exec(entityModelSchema);
     db.exec(subscriptionSchema);
@@ -53,6 +53,7 @@ function openStore(): Store {
     db.exec(actionSchema);
     db.exec(mapSchema);
     db.exec(playSchema);
+    db.exec(harborSchema);
     db.exec(ledgerSchema);
   }).immediate();
   return { db, uploadDir };

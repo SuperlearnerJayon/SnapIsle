@@ -1,0 +1,108 @@
+@import '../../styles/centered-dialogs.css';
+
+.world .stage { transition: transform .4s ease, filter .4s ease; }
+.distantName {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  pointer-events: none;
+  max-width: 82px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 700;
+  color: white;
+  text-shadow: 0 1px 3px #122442, 0 0 5px #18234d;
+}
+.world:has(.arch) .distantName { visibility: hidden; }
+.boatMarker:not([hidden]) {
+  position: absolute;
+  z-index: 1;
+  left: var(--mast-x);
+  top: var(--label-y);
+  translate: -50% -100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 44px;
+  padding-inline: 6px;
+  white-space: nowrap;
+  color: white;
+  font-size: 13px;
+  font-weight: 600;
+  text-shadow: 0 1px 3px #122442, 0 0 5px #18234d;
+}
+.boatMarker svg { filter: drop-shadow(0 1px 2px #122442); }
+.world:has(.arch) .stage { transform: translateY(-7%) scale(1.15); transform-origin: 50% 63%; filter: saturate(.87); }
+.world:has(.arch) .toolbox { visibility: hidden; }
+.world .isleSheet:has(.arch) {
+  background: var(--paper);
+  color: #192650;
+  box-shadow: inset 0 1px white, 0 18px 56px #080a29b3;
+}
+.world .arch { padding: 0 21px 21px; gap: 7px; }
+.world .arch::before {
+  content: '';
+  margin-inline: -21px;
+  height: clamp(68px, 11dvh, 94px);
+  background: url('/illustrations/passage.svg') center bottom / cover no-repeat;
+}
+.world .isleSheet:has(.arch) .sheet > .close { top: 24px; right: 21px; }
+.world .arch header { display:flex; gap:10px; align-items:center; min-height:38px; padding-right:36px; }
+.world .arch header button { width:40px; height:40px; display:grid; place-items:center; border-radius:50%; background:var(--bg-soft); }
+.world .arch h2 { font: bold 20px 'Songti SC','Noto Serif CJK SC',serif; }
+.world .sailRoutes { position:relative; isolation:isolate; }
+.world .sailRoutes::before { content:''; position:absolute; inset:24px auto 25px 18px; border-left:2px dashed #7684b2; z-index:-1; }
+.world .isleRow { padding: 0; }
+.world .isleRow > button:first-child, .world .sailRoutes .basic {
+  background:none; min-height:56px; gap:16px; padding:4px 0; color:#18254b; justify-content:flex-start;
+}
+.world .isleRow > button .crest, .world .sailRoutes .basic svg {
+  height:38px; width:38px; border:2px solid #fffdf5; box-shadow:0 2px 6px #2452421c;
+}
+.world .sailRoutes .basic svg { background:#dfe6ff; padding:8px; border-radius:50%; }
+.world .isleRow > button > svg { color:#67709a; }
+.world .arch .themeOptions { flex-wrap:wrap; }
+.world .arch .themeOptions button { min-width:45px; }
+.world .crossingSea {
+  position:absolute; inset:0; z-index:12; display:grid; place-content:center; justify-items:center;
+  background:linear-gradient(#192559,#fd876b 48%,#4352b5 48%,#131637); color:white;
+  font-weight:650; letter-spacing:.08em; padding:0 20px;
+}
+.world.night .crossingSea { background:linear-gradient(#16315c,#9178a4 48%,#3d7896 48%,#1c3e60); color:white; }
+.world .crossingSea svg { width:110px; margin-bottom:16px; }
+@media (prefers-reduced-motion: no-preference) {
+  .world .crossingSea { animation: seaCover .2s ease-out; }
+  .world .crossingSea svg g { animation: sailSwell 1.4s ease-in-out infinite alternate; transform-origin:50% 80%; }
+  .world .crossingSea[data-arrived=true] { animation: landfall .5s .22s ease-in both; }
+  .world .arch[data-step=new] { animation: drawRoute .32s var(--isle-out); }
+  .world .isleRow { animation: drawRoute .28s var(--isle-out) both; }
+  .world .isleRow:nth-child(n+2) { animation-delay:.055s; }
+  .world .isleRow:nth-child(n+3) { animation-delay:.095s; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .world .stage, .world:has(.arch) .stage { transition:none; transform:none; }
+}
+@keyframes drawRoute { from { opacity:0; transform:translateX(22px); } }
+@keyframes seaCover { from { opacity:.6; } }
+@keyframes sailSwell { from { transform:rotate(-5deg); } to { transform:rotate(5deg) translateY(-4px); } }
+@keyframes landfall { from { opacity:1; } to { opacity:0; transform:scale(1.15); } }
+
+.world.night .sky .islandName {
+  background: #19374aee; color: #fff6df; border-color: #b4dfff42;
+  box-shadow: inset 0 2px #ffffff15, inset 0 -3px #0c1b3647, 0 6px 14px #10244045;
+}
+.world .sky button.circle, .world .toolbox button.circle {
+  background: linear-gradient(#fffefa, #fff7dc); color: var(--leaf);
+  border-radius: var(--round-pill); box-shadow: var(--float-lift);
+}
+.world .toolbox { justify-items: end; }
+.world .toolbox button.arrange {
+  display: flex; align-items: center; gap: 6px; width: auto; padding: 0 12px;
+  font-size: 14px; font-weight: 700;
+}
+.world .arch .themeOptions button[aria-pressed=true] { background: #e2f3d9; color: var(--leaf); }
+.world .arch .sailRoutes .crest { border-radius: 50%; }

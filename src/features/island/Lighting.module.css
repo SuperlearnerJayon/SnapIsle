@@ -2,10 +2,10 @@
   position: relative;
   z-index: 7;
   flex: none;
-  color: var(--leaf);
+  color: #693927;
 }
 
-.control [data-light='day'] svg:first-child { color: #af690c; }
+.control [data-light='day'] svg:first-child { color: #ce431c; }
 .control [data-light='sunset'] svg:first-child { color: #be4c2a; }
 .control [data-light='night'] svg:first-child { color: #53528c; }
 
@@ -19,7 +19,7 @@
   overscroll-behavior: contain;
   padding: 6px;
   border: 1px solid var(--border-warm);
-  border-radius: 21px 14px 21px 21px;
+  border-radius: 23px;
   background: var(--paper);
   box-shadow: var(--lift), 0 10px 30px #4931131f;
   transform-origin: top right;
@@ -33,15 +33,15 @@
   width: 100%;
   min-height: 44px;
   padding: 5px 10px;
-  border-radius: 14px;
+  border-radius: var(--round-pill);
   text-align: left;
   font-size: 14px;
   font-weight: 600;
 }
 
 .options button:focus-visible { outline-offset: -3px; }
-.options button:hover { background: var(--bg-soft); }
-.options button[aria-pressed='true'] { background: #f9e8c9; }
+.options button:hover { background: #f2ebdd; }
+.options button[aria-pressed='true'] { background: #ffdfbc; }
 
 @media (prefers-reduced-motion: no-preference) {
   .options { animation: unfold 160ms ease-out; }

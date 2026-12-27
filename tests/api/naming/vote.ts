@@ -11,7 +11,7 @@ export async function voteAndRename(server: DemoServer) {
   await first.session();
   await second.session();
   const { personalEntity } = await first.json<SaveToIslandResponse>('/api/me/collections', 'POST', {
-    intent: 'BRING_HOME', entityId: 'E18', originalImageDataUrl: blue, privateName: '我的棉袜', idempotencyKey: 'private',
+    intent: 'BRING_HOME', entityId: 'E18', location: { lat: 30.5362, lng: 114.3641, zoneLabel: '校门', source: 'GPS' }, originalImageDataUrl: blue, privateName: '我的棉袜', idempotencyKey: 'private',
   });
   const path = '/api/entities/E18';
   const vote = (body: VoteEntityNameRequest) => first.json<VoteEntityNameResponse>(`${path}/vote`, 'PUT', body);

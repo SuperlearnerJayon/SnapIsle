@@ -47,11 +47,11 @@ export async function verifyWishes(server: DemoServer) {
   assert.equal(action.creatorUserId, owner.userId);
   assert.equal(action.status, 'OPEN');
   assert.equal((await post(a, actions, request)).action.actionId, id, '重复发布应返回同一单');
-  await balance(a, 80, 20);
+  await balance(a, 99_980, 20);
 
-  await a.error(actions, 409, 'INSUFFICIENT_COINS', 'POST', { ...request, coinAmount: 81, idempotencyKey: 'over' });
+  await a.error(actions, 409, 'INSUFFICIENT_COINS', 'POST', { ...request, coinAmount: 99_981, idempotencyKey: 'over' });
   assert.deepEqual((await a.json<ListActionsResponse>(mine)).items.map(v => v.action.actionId), [id]);
-  await balance(a, 80, 20);
+  await balance(a, 99_980, 20);
 
   const path = `${actions}/${id}`;
   const replies = `${path}/replies`;
@@ -91,18 +91,18 @@ export async function verifyWishes(server: DemoServer) {
   const choice = { replyId: photo.replyId, idempotencyKey: 'pick' };
   await b.error(accept, 403, 'FORBIDDEN', 'POST', choice);
   await c.error(`${path}/cancel`, 403, 'FORBIDDEN', 'POST', { idempotencyKey: 'stop' });
-  await balance(a, 80, 20);
-  await balance(b, 100, 0);
+  await balance(a, 99_980, 20);
+  await balance(b, 100_000, 0);
   assert.equal((await post(a, accept, choice)).action.status, 'COMPLETED');
-  await balance(a, 80, 0);
-  await balance(b, 120, 0);
+  await balance(a, 99_980, 0);
+  await balance(b, 100_020, 0);
   const retry = await post(a, accept, { ...choice, idempotencyKey: 'retry' });
   assert.equal(retry.action.status, 'COMPLETED');
   await conflict(a, accept, { replyId: note.replyId, idempotencyKey: 'change' });
   await conflict(a, `${path}/cancel`, { idempotencyKey: 'late' });
-  await balance(a, 80, 0);
-  await balance(b, 120, 0);
-  await balance(c, 100, 0);
+  await balance(a, 99_980, 0);
+  await balance(b, 100_020, 0);
+  await balance(c, 100_000, 0);
   const done = await findWish(a, mine, id);
   assert.equal(done.action.status, 'COMPLETED');
   assert.deepEqual(done.replies.filter(r => r.accepted).map(r => r.replyId), [photo.replyId]);
@@ -116,18 +116,18 @@ export async function verifyWishes(server: DemoServer) {
   const next = await post(c, actions, { ...request, title: '猫咪回来了吗？' });
   const nextId = next.action.actionId;
   assert.notEqual(nextId, id);
-  await balance(c, 80, 20);
+  await balance(c, 99_980, 20);
   const nextPath = `${actions}/${nextId}`;
   const reply = await post(b, `${nextPath}/replies`, { text: '回来了。', idempotencyKey: 'back' });
   await c.error(`${nextPath}/accept`, 404, 'NOT_FOUND', 'POST', choice);
-  await balance(c, 80, 20);
+  await balance(c, 99_980, 20);
   const cancel = { idempotencyKey: 'refund' };
   assert.equal((await post(c, `${nextPath}/cancel`, cancel)).action.status, 'CANCELLED');
   await post(c, `${nextPath}/cancel`, cancel);
   await conflict(c, `${nextPath}/accept`, { replyId: reply.replies[0].replyId, idempotencyKey: 'late-pick' });
   await conflict(b, `${nextPath}/replies`, { text: '又出门了。', idempotencyKey: 'late-note' });
-  await balance(c, 100, 0);
-  await balance(b, 120, 0);
+  await balance(c, 100_000, 0);
+  await balance(b, 100_020, 0);
   for (const user of [b, c]) assert.equal((await findWish(user, mine, nextId)).action.status, 'CANCELLED');
 
   const free = await post(b, actions, { ...request, coinAmount: 0, idempotencyKey: 'free' });
@@ -138,6 +138,6 @@ export async function verifyWishes(server: DemoServer) {
     replyId: message.replies[0].replyId, idempotencyKey: 'free-accept',
   });
   assert.equal(accepted.action.status, 'COMPLETED');
-  await balance(b, 120, 0);
-  await balance(c, 100, 0);
+  await balance(b, 100_020, 0);
+  await balance(c, 100_000, 0);
 }

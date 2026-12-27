@@ -1,3 +1,4 @@
+import { checkPhoto } from '@/server/recognition/check-photo';
 import { randomUUID } from 'node:crypto';
 import type {
   CreatePublicEntityRequest, CreatePublicEntityResponse, Entity, EntityDetailResponse,
@@ -79,7 +80,8 @@ export async function createEntity(
   const existing = existingCreation(store, userId, idempotencyKey);
   if (existing) return existing;
   checkSubject(input);
-  const photo = await prepareImage(input.originalImageDataUrl);
+  const photo = await prepareImage(input.originalImageDataUrl, input.outline);
+  await checkPhoto(photo.thumbnail, 'public');
   const copy = await publicCopy(photo);
   return db.transaction(() => {
     // 图片解码期间，同一个操作可能已经在另一个请求中完成。

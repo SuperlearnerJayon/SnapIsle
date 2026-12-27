@@ -1,4 +1,4 @@
-// 隔离生产服务；从真实屏幕像素核对三种光照，并覆盖三岛初始化和点桥。
+// 隔离生产服务；从真实屏幕像素核对三种光照，并覆盖码头靠近及乘船。
 const { chromium } = require('playwright');
 const { getSharp } = require('next/dist/server/image-optimizer');
 const assert = require('node:assert/strict');
@@ -8,6 +8,7 @@ assert.equal(new URL(baseURL).hostname, '127.0.0.1');
   const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN, args: ['--enable-unsafe-swiftshader'] });
   try {
     const page = await browser.newPage({ baseURL, viewport: { width: 390, height: 844 }, hasTouch: true });
+    page.setDefaultTimeout(14000);
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
@@ -52,29 +53,54 @@ assert.equal(new URL(baseURL).hostname, '127.0.0.1');
     const restored = await photograph('restored');
     assert.ok(sunset.slice(0, 3).every((v, i) => Math.abs(v - restored[i]) < 14));
     console.log('PASS WebGL2、晴日/落日/星夜与刷新读回 RGB', day, sunset, night, restored);
+    assert.equal(await button('我的群岛').count(), 0);
+    assert.equal(await button('群岛全景').count(), 0);
+    assert.equal(await page.locator('.islandHint').count(), 0);
+    const island = page.locator('h1.islandName');
+    const marker = button('前往其他岛屿');
+    const sail = async (useMarker = false) => {
+      await ready();
+      await marker.waitFor();
+      if (useMarker) await marker.tap();
+      else await page.touchscreen.tap(75, 612);
+      assert.equal(await page.getByRole('dialog').count(), 0);
+      try { await page.locator('canvas[data-at-pier="true"]').waitFor(); }
+      finally { await photograph('pier'); }
+      if (useMarker) await marker.tap();
+      else await page.touchscreen.tap(188, 516);
+      await page.getByRole('dialog', { name:'前往其他岛屿' }).waitFor();
+      await marker.waitFor({ state: 'hidden' });
+    };
     for (const name of ['宠物岛', '植物岛']) {
-      await button('我的群岛').tap();
+      await sail(name === '宠物岛');
       await button('新建主题岛').tap();
       await button(name).tap();
       await button('建岛并前往').tap();
-      await page.locator('.islandSelect').filter({ hasText: name }).waitFor();
+      await island.filter({ hasText: name }).waitFor();
       await ready();
+      await photograph(name);
     }
-    await button('群岛全景').tap();
-    await button('过桥去我的岛').waitFor();
-    await button('过桥去宠物岛').waitFor();
-    await photograph('triangle');
-    // 此视口中左上岛屿通向主岛；直接点画布，防止只修好了按钮。
-    await page.touchscreen.tap(82, 327);
-    if (process.env.SHOTS) {
-      // 越过桥头后截取途中画面，验收镜头是否跟随及水面是否连续。
-      await page.waitForTimeout(1500);
-      await page.screenshot({ path: process.env.SHOTS + '/crossing.png' });
-    }
-    await page.locator('.islandSelect').filter({ hasText: '我的岛' }).waitFor({ timeout: 10000 });
+    await sail(true);
+    await button('我的岛').waitFor();
+    await button('宠物岛').waitFor();
+    assert.equal(await button('植物岛').count(), 0);
+    await photograph('sailing');
+    const routes = await page.getByRole('dialog').boundingBox();
+    assert.ok(Math.abs(routes.y + routes.height / 2 - 422) < 2, '航线应居中');
+    await button('我的岛').tap();
+    await island.filter({ hasText:'我的岛' }).waitFor();
     await ready();
     await photograph('arrival');
+    for (const name of ['宠物岛', '植物岛']) {
+      await page.locator('.stage').getByText(name, { exact: true }).waitFor();
+    }
+    await page.mouse.move(190, 270);
+    await page.mouse.down();
+    await page.mouse.move(320, 580, { steps: 5 });
+    await page.mouse.up();
+    await page.mouse.wheel(0, 500);
+    await photograph('overhead');
     assert.deepEqual(errors, []);
-    console.log('PASS 三岛同屏、点击三维目标过桥');
+    console.log('PASS 远处点船走到码头、近处点船建岛或切换、当前岛不在列表');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

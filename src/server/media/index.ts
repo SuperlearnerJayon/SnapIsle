@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { closeSync, openSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import NodeModule from 'node:module';
-import type { MediaUrls } from '@/contracts/types';
+import type { MediaUrls, SubjectOutline } from '@/contracts/types';
 import type { Store } from '@/server/db';
 import { DomainError } from '@/server/errors';
 
@@ -19,10 +19,28 @@ export interface PreparedImage {
   mime: string;
 }
 
-export async function prepareImage(dataUrl: string): Promise<PreparedImage> {
+/** 只重建受控缩略图。按照片方向归一化，再用实拍像素和轮廓生成透明底 WebP。 */
+async function subjectThumbnail(original: Buffer, contour: SubjectOutline) {
+  const sharp = getSharp(1);
+  const { data, info } = await sharp(original).rotate()
+    .resize({ width: 2048, height: 2048, fit: 'inside', withoutEnlargement: true })
+    .png().toBuffer({ resolveWithObject: true });
+  const { width, height } = info;
+  const xs = contour.map(([x]) => x * width / 1000), ys = contour.map(([, y]) => y * height / 1000);
+  const left = Math.floor(Math.min(...xs)), top = Math.floor(Math.min(...ys));
+  const w = Math.ceil(Math.max(...xs)) - left, h = Math.ceil(Math.max(...ys)) - top;
+  const polygon = xs.map((x, i) => `${x - left},${ys[i] - top}`).join(' ');
+  const mask = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><polygon points="${polygon}" fill="white"/></svg>`);
+  const foreground = await sharp(data).extract({ left, top, width: w, height: h }).ensureAlpha()
+    .composite([{ input: mask, blend: 'dest-in' }]).png().toBuffer();
+  return sharp(foreground).resize(384, 384, { fit: 'contain', background: '#00000000' }).webp({ quality: 91 }).toBuffer();
+}
+export async function prepareImage(dataUrl: string, outline?: SubjectOutline): Promise<PreparedImage> {
   const match = imageDataUrl.exec(dataUrl);
   if (!match) throw new DomainError('VALIDATION_ERROR', '需要 PNG、JPEG 或 WebP 图片');
-  return prepareImageBytes(Buffer.from(match[2], 'base64'), match[1]);
+  const photo = await prepareImageBytes(Buffer.from(match[2], 'base64'), match[1]);
+  if (!outline) return photo;
+  return { ...photo, thumbnail: await subjectThumbnail(photo.original, outline) };
 }
 
 export async function prepareImageBytes(original: Buffer, expectedFormat?: string): Promise<PreparedImage> {
@@ -130,7 +148,6 @@ export function readMedia(store: Store, userId: string, mediaId: string, variant
   const row = store.db.prepare<{ mediaId: string; userId: string }, { mime: string }>(`
     SELECT mime FROM media m WHERE m.mediaId = @mediaId AND (
       EXISTS (SELECT 1 FROM memories WHERE mediaId = m.mediaId AND ownerUserId = @userId)
-      OR EXISTS (SELECT 1 FROM stickers WHERE mediaId = m.mediaId AND ownerUserId = @userId)
       OR EXISTS (SELECT 1 FROM contributions WHERE mediaId = m.mediaId AND status = 'ACTIVE')
       OR EXISTS (
         SELECT 1 FROM action_replies r JOIN entity_actions a ON a.actionId = r.actionId

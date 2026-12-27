@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { api, message, preview } from '@/client/api';
+import { api, message, server } from '@/client/api';
 import { z } from 'zod';
 import type { MapMarker } from '@/contracts/types';
 import type { View } from './leaflet';
 
-export type Scope = { mode: 'PUBLIC' | 'PERSONAL' } | { mode: 'OVERLAP'; share?: { ids: string[]; code: string } };
+export type Scope = { mode: 'PUBLIC' | 'PERSONAL' } | { mode: 'OVERLAP'; host?: string; share?: { ids: string[]; code: string } };
 const bookmark = z.object({
   mode: z.enum(['PUBLIC', 'PERSONAL', 'OVERLAP']),
   view: z.object({
@@ -37,14 +37,16 @@ export function usePins(scope: Scope) {
   const [retry, bump] = useState(0);
   useEffect(() => {
     const overlap = scope.mode === 'OVERLAP';
-    if (overlap && !scope.share && !preview) return;
+    if (overlap && !scope.share && !scope.host) return;
     let stopped = false;
     let loading = false;
     async function load() {
       if (stopped || loading) return;
       loading = true;
       try {
-        const { markers } = await (await api()).map(scope.mode, scope.mode === 'OVERLAP' ? scope.share : undefined);
+        const { markers } = overlap && scope.host
+          ? await server.common(scope.host)
+          : await (await api()).map(scope.mode, overlap ? scope.share : undefined);
         if (!stopped) set({ scope, pins: markers });
       } catch (e) {
         if (stopped) return;

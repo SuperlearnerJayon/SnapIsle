@@ -32,7 +32,7 @@ function personalMarkers({ db }: Store, userId: string): MarkerRow[] {
         AND source IN ('GPS', 'MANUAL_ZONE') AND lat IS NOT NULL AND lng IS NOT NULL AND zoneLabel IS NOT NULL
       ORDER BY julianday(takenAt) DESC, rowid DESC LIMIT 1
     )
-    WHERE p.ownerUserId = ? AND p.collected = 1 ORDER BY p.slotIndex
+    WHERE p.ownerUserId = ? AND p.entityId IS NOT NULL AND p.collected = 1 ORDER BY p.slotIndex
   `).all(userId);
 }
 

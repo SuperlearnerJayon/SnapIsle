@@ -6,8 +6,8 @@ type Source = { memoryId: string } | { contributionId: string };
 
 export function ToyButton({ onClick }: { onClick: () => void }) {
   return (
-    <button className="storyToy" aria-label="捏捏乐" onClick={onClick}>
-      <Hand size={23} />捏捏乐
+    <button className="storyToy" aria-label="捏一捏" onClick={onClick}>
+      <Hand size={23} />捏一捏
     </button>
   );
 }
@@ -185,12 +185,10 @@ export default function Squeeze(source: Source) {
         role="button"
         aria-label="按住揉捏纪念章"
       />
-      {phase === 'ready' ? (
-        <small>按住拖一拖，松手让它弹回来</small>
-      ) : (
+      {phase !== 'ready' && (
         <Loading
           error={phase === 'error'
-            ? isPublic ? '捏捏乐暂时打不开，照片可能已撤回。' : '这枚纪念章暂时打不开，原片仍在。'
+            ? isPublic ? '捏一捏暂时打不开，照片可能已撤回。' : '这枚纪念章暂时打不开，原片仍在。'
             : undefined}
           retry={() => retry((n) => n + 1)}
         />

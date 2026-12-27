@@ -15,8 +15,6 @@
 .flashPanel .meetReady strong { color: var(--leaf); }
 .flashPanel :is(article, form) small { margin: 0; }
 .flashPanel [role=alert], .wishes [role=alert] { color: #9e3920; font-size: 13px; margin: 8px 0; }
-.actionPreview p { display: flex; align-items: center; gap: 6px; margin: 6px 0; font-size: 14px; }
-.actionPreview svg { color: var(--spice); }
 .wishes .coinPill { font-size: 12px; padding: 9px 12px; }
 .wishes .wallet .basic { width: auto; margin-left: auto; }
 .wishes .wish { background: #fffef9; border-radius: 20px; }

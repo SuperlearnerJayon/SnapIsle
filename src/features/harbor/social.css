@@ -44,7 +44,7 @@
 .guestPrints button, .workShelf button { overflow-wrap: anywhere; padding: 7px; font-size: 13px; }
 .guestPrints img, .workShelf img { width: 100%; aspect-ratio: 1.2; border-radius: 16px; margin-bottom: 5px; }
 body:has(.page.studio) {
-  background: radial-gradient(ellipse at 50% 14%, var(--lens-sky), #9b5059 56%, #271d36 100%) fixed;
+  background: var(--horizon) fixed;
 }
 .page.studio { padding-inline: 15px; padding-bottom: calc(28px + var(--safe)); max-width: 540px; min-height:100dvh; }
 @media (min-width: 860px) {

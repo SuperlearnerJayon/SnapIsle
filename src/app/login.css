@@ -1,27 +1,25 @@
 .loginSky {
   min-height:100dvh; padding:max(28px,env(safe-area-inset-top)) 22px max(28px,env(safe-area-inset-bottom));
   display:flex; flex-direction:column; align-items:center; justify-content:center; gap:clamp(28px,6dvh,72px);
-  color:#4f2830; background:
-    radial-gradient(ellipse at 50% 0%,#fff6d8 0%,#ffce9c88 44%,transparent 72%),
-    linear-gradient(155deg,#ffb68e 14%,#e38973 55%,#753e56 86%,#39233f);
+  color:var(--pine); background:radial-gradient(ellipse at 32% 25%,#fff3cd30,transparent 56%),var(--horizon);
 }
-.loginSky h1 { display:flex; align-items:center; gap:10px; margin:0; font-size:clamp(30px,5vw,54px); letter-spacing:.02em; }
-.loginSky h1 svg { width:1.1em; height:1.1em; }
-.loginSky h1 small { font-size:.45em; font-weight:550; letter-spacing:.02em; align-self:flex-end; margin-bottom:.38em; }
-.loginSky header p { margin:12px 0 0; font-size:clamp(17px,2.1vw,28px); line-height:1.6; letter-spacing:.1em; text-align:center; }
+.loginSky h1 { display:flex; justify-content:center; margin:0; }
+.loginSky .isleSignature { gap:14px; }
+.loginSky .isleSignature img { width:clamp(64px,7vw,88px); height:auto; }
+.loginSky .isleSignature > span { font:700 clamp(30px,4vw,44px)/1.15 var(--title); }
+.loginSky .isleSignature small { font-size:12px; letter-spacing:.32em; }
+.loginSky header p { margin:18px 0 0; font-size:clamp(14px,1.6vw,19px); line-height:1.6; letter-spacing:.05em; text-align:center; }
 .loginForm {
   width:min(100%,402px); display:grid; gap:18px; border-radius:30px; padding:clamp(24px,5vw,38px) clamp(22px,5vw,36px) 16px;
-  background:#fff9f0f5; box-shadow:0 24px 70px #51203338, inset 0 1px 0 #fff;
+  background:var(--vellum); box-shadow:0 24px 70px #51203338, inset 0 1px 0 #fff5;
 }
-.loginForm h2 { margin:0 0 4px; font-size:23px; }
+.loginForm h2 { margin:0 0 4px; font:600 23px var(--title); }
 .loginForm label { display:grid; gap:8px; font-size:14px; font-weight:550; }
-.loginForm input:not([type='range']) { font-weight:400; outline-color:#b15242; }
-.loginForm .primary { background:#8b3d36; font-size:16px; margin-top:6px; }
-.loginForm .textBtn { margin-top:-10px; }
-.loginForm [role=alert] { color:#a32b23; margin:0; font-size:14px; }
+.loginForm input:not([type='range']) { font-weight:400; background:#fffdf7; color:#352d28; outline-color:var(--seal); }
+.loginForm .primary { background:var(--pine); color:var(--sunlit); font-size:16px; margin-top:6px; }
+.loginForm .textBtn { margin-top:-10px; color:var(--pine); }
+.loginForm [role=alert] { color:var(--seal); margin:0; font-size:14px; }
 @media (min-width:840px) {
-  .loginSky { flex-direction:row; gap:clamp(60px,11vw,194px); background:
-    radial-gradient(circle at 29% 37%,#fff6db 0%,#ffcf9e 14%,transparent 49%),
-    linear-gradient(162deg,#ffbc9c 12%,#e79280 49%,#814559 75%,#34213b); }
-  .loginSky header p { text-align:left; }
+  .loginSky { flex-direction:row; gap:clamp(60px,11vw,194px); }
+  .loginSky h1 { justify-content:flex-start; }
 }

@@ -42,11 +42,11 @@ if (!base || new URL(base).hostname !== '127.0.0.1') throw Error('Use disposable
   try {
     await a.goto('/capture');
     await a.getByRole('button', {name:/^在附近遇见/}).click();
-    await btn('使用当前位置').click();
     const [chooser] = await Promise.all([a.waitForEvent('filechooser'), btn('从相册选择').click()]);
     await shot('lens');
     const identified = a.waitForResponse(r => r.url().endsWith('/api/ai/identify'));
     await chooser.setFiles(await require('./sample.cjs')('E18'));
+    await btn('使用当前位置').click();
     const res = await identified;
     const sent = res.request().postDataJSON();
     assert.deepEqual(Object.keys(sent).sort(), ['cropImageDataUrl', 'location']);
@@ -74,6 +74,8 @@ if (!base || new URL(base).hostname !== '127.0.0.1') throw Error('Use disposable
     await canvas.waitFor();
     await shot('landed');
     await a.mouse.click(195, 426);
+    // 点模型后先出现实体名牌，只有确认查看才进入档案。
+    await btn('查看档案').click();
     await btn('从岛上收起').waitFor();
     assert.equal(new URL(a.url()).pathname, entity);
     await a.getByRole('link', { name:'返回' }).click();

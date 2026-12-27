@@ -42,6 +42,7 @@ const renamed = '窗边的银杏';
     }
     step = '空库拒绝定位，可校对拍摄坐标，修改后清除旧选点';
     await page.getByRole('button', { name: /^在附近遇见/ }).click();
+    await page.getByLabel('从相册选一张').setInputFiles(await sample('E19'));
     await button('使用当前位置').click();
     await page.getByRole('alert').filter({ hasText: '没有获取到位置' }).waitFor();
     await button('地图选点').click();
@@ -55,8 +56,11 @@ const renamed = '窗边的银杏';
     assert.equal(await page.getByRole('button', { name: /^定位到/ }).count(), 0);
     await coords.fill('30.5362, 114.3641');
     await coords.press('Enter');
+    // 公开照片确认地点后即可发起比对，私藏流程依旧禁止发起识图请求。
+    await page.route('**/api/ai/identify', route => route.fulfill({ status:502,
+      json: { code:'IDENTIFY_PARSE_FAILED', message:'测试定位完成' } }), { times:1 });
     await confirm.click();
-    await button('从相册选择').waitFor();
+    await page.getByText('这次没看清').waitFor();
     await page.goto('/capture');
     step = '拒绝相机与定位权限后，从相册选图';
     await page.getByRole('button', { name: /^只留给自己/ }).click();

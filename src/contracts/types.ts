@@ -65,6 +65,7 @@ export interface User {
   userId: string;
   nickname: string;
   avatarColor: string;
+  avatarUrl?: string | null;
   coinsAvailable: number;
   coinsFrozen: number;
   createdAt: string;
@@ -375,6 +376,7 @@ export interface EntityDetailResponse {
 }
 
 export interface EntityComment {
+  avatarUrl?: string | null;
   commentId: string;
   entityId: string;
   authorUserId: string;

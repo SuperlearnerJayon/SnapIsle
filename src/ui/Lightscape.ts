@@ -17,7 +17,7 @@ export function lightscape(renderer: T.WebGLRenderer) {
       void main(){ st = uv; gl_Position = vec4(position.xy, 0., 1.); }`,
     fragmentShader: `varying vec2 st;
       uniform vec3 mixSky;
-      uniform float aspect, sunset, night;
+      uniform float aspect, sunset, night, clock;
       float rand(vec2 p){
         vec3 p3 = fract(vec3(p.xyx)*.1031);
         p3 += dot(p3, p3.yzx+33.33);
@@ -32,35 +32,41 @@ export function lightscape(renderer: T.WebGLRenderer) {
         float a = dot(mixSky,vec3(1.));
         vec3 weights = mixSky / max(.001,a);
         float dust = rand(gl_FragCoord.xy)-.5;
-        vec3 col=vec3(0.);
-        if(weights.x>0.) {
-          vec2 uv=p*vec2(3.,4.)+10.;
-          float cloud=noise(uv)*.55+noise(uv*2.31)*.26+noise(uv*5.1)*.13+noise(uv*11.)*.06;
-          float veil=p.y-.45*p.x-.23*(cloud-.5);
-          float band=exp(-veil*veil*12.);
-          vec3 dusk=vec3(.53,.26,.19)+sunset*vec3(.16,.015,.02)-night*vec3(.17,.04,.015);
-          vec3 stars=vec3(.055,.056,.12)+vec3(.11,.10,.19)*(1.-st.y);
-          stars+=band*(vec3(.052,.026,.076)+pow(cloud,2.)*dusk*.8);
-          stars+=dusk*.45*exp(-length((p-vec2(-.25,-.24))*vec2(2.,3.)));
-          col+=stars*weights.x;
+        // The horizon, sunlight and reflected path belong to the island, even in the album.
+        float h=.245-.10*weights.z;
+        vec2 sun=vec2(.76-.26*weights.y,.735+.03*weights.x);
+        float distanceToSun=length((st-sun)*vec2(aspect,1.));
+        vec3 top=mix(vec3(.946,.743,.575),vec3(.92,.48,.41),sunset);
+        top=mix(top,vec3(.056,.068,.16),night);
+        vec3 mist=mix(vec3(1.,.964,.824),vec3(1.,.846,.655),sunset);
+        mist=mix(mist,vec3(.42,.30,.39),night);
+        vec3 col=mix(mist,top,smoothstep(h,1.12,st.y));
+        vec2 uv=st*vec2(aspect*4.,14.)+vec2(clock*.007,0.);
+        float cloud=noise(uv)*.6+noise(uv*1.9)*.25+noise(uv*4.1)*.15;
+        col+=.095*(1.-night*.7)*smoothstep(.44,.74,cloud);
+        // A soft diagonal ribbon of dusk stays behind the album at night.
+        float ribbon=p.y-.37*p.x+.07*(cloud-.5);
+        col+=night*vec3(.15,.065,.12)*exp(-ribbon*ribbon*14.)*(cloud+.32);
+        vec3 sunshine=mix(vec3(1.,.89,.61),vec3(1.,.79,.64),night);
+        col+=sunshine*exp(-8.*distanceToSun)*.39;
+        col=mix(col,vec3(1.,.994,.89),(1.-weights.y)*(1.-smoothstep(.037,.039,distanceToSun)));
+        float distant=.018+noise(vec2(4.*p.x+1.7,1.))*.071+noise(vec2(28.*p.x,1.))*.009;
+        col=mix(col,mix(mist,top,.32)-.025,1.-smoothstep(h+distant,h+distant+.005,st.y));
+        float ridge=noise(vec2(5.*p.x,0.))*.045+noise(vec2(32.*p.x,2.))*.008;
+        col=mix(col,mix(mist,top,.56)-.05,1.-smoothstep(h+ridge,h+ridge+.003,st.y));
+        if(st.y<h) {
+          float d=(h-st.y)/h;
+          vec3 sea=mix(vec3(.975,.701,.523),vec3(.83,.416,.397),sunset);
+          sea=mix(sea,vec3(.135,.153,.26),night);
+          float wave=noise(vec2(p.x*40.+clock*.12,st.y*460.+sin(p.x*9.+clock*.51)*.63));
+          float glow=exp(-abs(st.x-sun.x)*aspect*8.);
+          col=mix(mist,sea,.44+.56*sqrt(d));
+          col+=sunshine*(.04+.15*glow+smoothstep(.70,.94,wave)*(.10+.44*glow));
         }
-        if(weights.y>0.) {
-          vec2 eye=vec2(-.05,.22)+(1.-weights.y)*vec2(.48,-.28);
-          float r=length(p-eye);
-          vec3 ink=vec3(.12,.085,.16)-night*.04;
-          vec3 light=vec3(.91,.48,.33)+sunset*vec3(.06,-.1,0.)-night*vec3(.29,.14,-.02);
-          vec3 halo=mix(light,ink,smoothstep(.025,.57,r));
-          halo+=vec3(.18,.13,.17)*exp(-15.*abs(length(p-vec2(.07,.14))-.23));
-          halo+=vec3(.06,.04,.07)*exp(-45.*abs(r-.36));
-          col+=weights.y*halo;
-        }
-        if(weights.z>0.) {
-          float rise=smoothstep(.26,1.1,st.y-.125*sin(p.x*4.+(1.-weights.z)*4.));
-          vec3 blush=mix(vec3(1.,.96,.91),vec3(.96,.58,.40)+sunset*vec3(.0,-.1,.035),rise);
-          vec3 plum=mix(vec3(.12,.095,.16),vec3(.54,.32,.37),rise);
-          col+=weights.z*(mix(blush,plum,night)+vec3(.16,.12,.075)*exp(-7.*length(p-vec2(-.16,.28))));
-        }
-        gl_FragColor=vec4(col+dust*.017,a);
+        // Keep the lens in a pool of reflected light rather than changing scenes.
+        col += weights.y*vec3(.08,.042,.015)*exp(-4.*length(p-vec2(0.,.24)));
+        col *= 1.-.11*pow(length(st-.5)*1.3,2.);
+        gl_FragColor=vec4(col+dust*.021,a);
       }`,
   }));
   backdrop.frustumCulled = false;
@@ -71,7 +77,7 @@ export function lightscape(renderer: T.WebGLRenderer) {
   const coords = [], power = [];
   let seed = 13671;
   const next = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-  for (let i = 0; i < 2400; i++) {
+  for (let i = 0; i < 1050; i++) {
     const distance = 3 + next() * 40;
     coords.push((next() - .5) * distance * 2.6, (next() - .5) * distance * 1.6, -distance);
     power.push(next() ** 5);
@@ -88,14 +94,14 @@ export function lightscape(renderer: T.WebGLRenderer) {
         vec4 local=modelViewMatrix*vec4(position,1.);
         gl_Position=projectionMatrix*local;
         strength=power;
-        glow=(.33+.6*power)*(.83+.17*sin(clock*1.4+position.x*5.))*mixSky.x;
+        glow=(.23+.56*power)*(.83+.17*sin(clock*1.4+position.x*5.))*(mixSky.x+mixSky.y*.55);
         gl_PointSize=density*(2.8+power*6.+power*20./max(1.,-local.z));
       }`,
     fragmentShader: `varying float glow, strength;
       void main(){
         float r=length(gl_PointCoord-.5);
         float a=(1.-smoothstep(.025,.16,r))+.32*(1.-smoothstep(0.,.5,r));
-        gl_FragColor=vec4(mix(vec3(.86,.89,1.),vec3(1.,.79,.56),strength),glow*a);
+        gl_FragColor=vec4(mix(vec3(1.,.92,.65),vec3(1.,.79,.56),strength),glow*a);
       }`,
   }));
   sky.add(points);
@@ -111,7 +117,7 @@ export function lightscape(renderer: T.WebGLRenderer) {
       uniforms.aspect.value = lens.aspect = aspect;
       lens.updateProjectionMatrix();
     }
-    points.visible = archive > 0;
+    points.visible = archive + capture > 0;
     lens.position.set(.13 * Math.sin(seconds * .16), (archive - 1) * 3, 10 * (1 - archive));
     lens.rotation.x = -.26 * (1 - archive) + .006 * Math.sin(seconds * .1);
     lens.rotation.z = .12 * (archive - 1) + seconds * .0018;

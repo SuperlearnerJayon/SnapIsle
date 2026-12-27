@@ -7,6 +7,7 @@ import { NavigationMotion } from '@/ui/common';
 import '@/styles/globals.css';
 import '@/styles/motion.css';
 import '@/styles/seasons.css';
+import '@/styles/lantern.css';
 import { SkyProvider } from '@/features/island/Lighting';
 import { Voyage } from '@/ui/Voyage';
 
@@ -27,10 +28,12 @@ export default async function RootLayout({
     <html lang="zh-CN">
       <body>
         <SessionSync />
-        {signedIn ? <SkyProvider>
-          <Voyage />
-          <NavigationMotion>{children}</NavigationMotion>
-        </SkyProvider> : <Login />}
+        <SkyProvider>
+          {signedIn ? <>
+            <Voyage />
+            <NavigationMotion>{children}</NavigationMotion>
+          </> : <Login />}
+        </SkyProvider>
       </body>
     </html>
   );

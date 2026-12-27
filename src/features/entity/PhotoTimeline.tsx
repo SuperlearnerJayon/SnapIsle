@@ -1,8 +1,9 @@
 import { Author } from '@/features/harbor/Author';
+import { PageArrows } from '@/ui/PageArrows';
 import { TurningPhoto } from '@/ui/TurningPhoto';
 import { useCallback, useRef, useState } from 'react';
-import { Bell, BellRing, ChevronLeft, ChevronRight, Columns2, ChevronsLeftRight, Maximize2 } from 'lucide-react';
-import type { Contribution, EntityDetailResponse, PrivatePhoto } from '@/contracts/types';
+import { Bell, BellRing, Columns2, ChevronsLeftRight, Maximize2 } from 'lucide-react';
+import type { PrivatePhoto, Contribution, EntityDetailResponse } from '@/contracts/types';
 import { message, server } from '@/client/api';
 import { useResource } from '@/client/useResource';
 import { dateText, Photo, PhotoMat, Sheet } from '@/ui/common';
@@ -39,9 +40,18 @@ export function Subscription({ id, displayed, show, revision }: {
       wait(false);
     }
   }
+  const [settings, manage] = useState(false);
   const latest = data?.latest?.contributionId;
   return (
     <div className="storyUpdates">
+      <button className="textBtn" aria-label={data ? '管理订阅' : '订阅后来'} aria-pressed={!!data}
+        onClick={() => manage(true)}>
+        {data ? <BellRing size={15}/> : <Bell size={15}/>}
+        {data?.unreadCount ? data.unreadCount + ' 张新照片' : data ? '已订阅' : '订阅后来'}
+      </button>
+      {settings && <Sheet title="订阅后来" close={() => manage(false)}>
+        <div className="cardText subscriptionPrefs">
+        <h2>订阅后来</h2><p>有了新照片，就在档案馆里提醒你。</p>
       {error ? <button className="textBtn" onClick={reload}>重试读取订阅</button> : (
         <button className="textBtn" disabled={pending || data === undefined}
           aria-pressed={!!data} onClick={() => update('toggle')}>
@@ -53,7 +63,7 @@ export function Subscription({ id, displayed, show, revision }: {
         <>
           <strong>{data.unreadCount} 张未读</strong>
           {latest && latest !== displayed && (
-            <button className="textBtn" onClick={() => show(latest)}>看最新发布</button>
+            <button className="textBtn" onClick={() => { show(latest); manage(false); }}>看最新发布</button>
           )}
           {displayed && (
             <button className="textBtn" disabled={pending} onClick={() => update('read')}>确认已读至此</button>
@@ -61,6 +71,8 @@ export function Subscription({ id, displayed, show, revision }: {
         </>
       )}
       {feedback && <small role="status">{feedback}</small>}
+        </div>
+      </Sheet>}
     </div>
   );
 }
@@ -123,7 +135,7 @@ function Frame({ photo, alt, loaded, onLoad, photos, index, turn }: {
         <Sheet title="捏一捏" close={close}>
           {published ? <Squeeze contributionId={photo.contributionId} /> : <Squeeze memoryId={photo.memoryId} />}
           <div className="storyToyFooter">
-            <small>按住照片拉一拉，松手看它弹回来。</small>
+            <small>轻点一下，拖着拉长，或用两根手指挤一挤。</small>
             <button className="basic" onClick={close}>返回照片</button>
           </div>
         </Sheet>
@@ -171,12 +183,13 @@ function Comparison({ earlier, later }: { earlier: AlbumPhoto; later: AlbumPhoto
 type AlbumPhoto = Contribution | PrivatePhoto;
 
 /** 公开与私藏共用翻页、拖动和照片对照；仅公开照片带作者和访岛入口。 */
-export function PhotoReel({ photos, index, turn, privateName, pastName }: {
+export function PhotoReel({ photos, index, turn, privateName, pastName, paging }: {
   photos: AlbumPhoto[];
   index: number;
   turn: (index: number) => void;
   privateName?: string;
   pastName?: string;
+  paging?: { index: number; count: number; go: (next: number) => void };
 }) {
   const [compare, setCompare] = useState(false);
   const [loaded, setLoaded] = useState('');
@@ -185,38 +198,27 @@ export function PhotoReel({ photos, index, turn, privateName, pastName }: {
   const later = index === 0 ? photos[photos.length - 1] : current;
   const visible = current.media.mediaId === loaded;
   const published = 'contributionId' in current;
-  const count = Math.min(photos.length, 6);
-  const strip = count < 2 ? [] : Array.from({ length: count }, (_, pos) =>
-    photos[Math.round(pos * (photos.length - 1) / (count - 1))]);
   return <>
-    {compare && photos.length > 1 ? <Comparison key={current.media.mediaId} earlier={earlier} later={later} /> : <>
-      <div className="storyPrint">
-        <Frame photo={current} index={index} photos={photos} turn={turn} loaded={visible}
-          alt={published ? current.authorNickname + ' 公开的照片' : privateName ?? '我的原片'}
-          onLoad={ok => setLoaded(ok ? current.media.mediaId : '')} />
-        {visible && <span className="storyStamp">
-          {photos.length === 1 ? (published ? '影像记录' : '我的原片') : index === 0 ? '最早的照片' : index === photos.length - 1 ? '最近的照片' : '那天的照片'}
-          {pastName && ' · 那时叫「' + pastName + '」'}
-        </span>}
-      </div>
-      <div key={current.media.mediaId} className="storyCaption" aria-live="polite">
-        <div><time dateTime={current.takenAt}>{dateText(current.takenAt)}</time>
-          <span>{index + 1} / {photos.length}</span>
-        </div>
-        {published && <small><Author user={current} /></small>}
-        {published && current.caption && <p>{current.caption}</p>}
-      </div>
-    </>}
+    <div className="turnStage photoStage">
+      {compare && photos.length > 1 ? <Comparison key={current.media.mediaId} earlier={earlier} later={later} /> :
+        <div className="storyPrint">
+          <Frame photo={current} index={index} photos={photos} turn={turn} loaded={visible}
+            alt={published ? current.authorNickname + ' 公开的照片' : privateName ?? '我的原片'}
+            onLoad={ok => setLoaded(ok ? current.media.mediaId : '')} />
+          {visible && <span className="storyStamp">
+            <time dateTime={current.takenAt}>{dateText(current.takenAt)}</time>
+            {pastName && ' · 那时叫「' + pastName + '」'}
+          </span>}
+        </div>}
+      {photos.length > 1 ? <PageArrows index={index} count={photos.length} go={turn} /> :
+        paging && <PageArrows {...paging} previous="上一份私藏" next="下一份私藏" />}
+    </div>
+    {published && !compare && <div key={current.media.mediaId} className="storyCaption" aria-live="polite">
+      <small><Author user={current} /></small>
+      {current.caption && <p>{current.caption}</p>}
+    </div>}
     {photos.length > 1 && <div className="storyTrack">
-      <button className="circle" disabled={index === 0} aria-label="上一张" onClick={() => turn(index - 1)}><ChevronLeft /></button>
-      <div className="contactFilm">
-        <div className="filmImages" aria-hidden="true">
-          {strip.map(photo => <img key={photo.media.mediaId} src={photo.media.thumbUrl} alt="" />)}
-        </div>
-        <input aria-label="按相遇日期翻看" type="range" min={0} max={photos.length - 1} value={index}
-          aria-valuetext={dateText(current.takenAt)} onChange={e => turn(e.target.valueAsNumber)} />
-      </div>
-      <button className="circle" disabled={index === photos.length - 1} aria-label="下一张" onClick={() => turn(index + 1)}><ChevronRight /></button>
+      <span>{index + 1} / {photos.length}</span>
       <button className="textBtn" aria-pressed={compare} onClick={() => setCompare(!compare)}>
         <Columns2 size={16} />{compare ? '收起对照' : '今昔对照'}
       </button>
@@ -237,7 +239,7 @@ export function PhotoTimeline({ detail, selected, select }: {
   const then = current && detail.crownHistory.find(c => c.crownedAt <= current.takenAt && (!c.supersededAt || current.takenAt < c.supersededAt));
   return <section className="publicStory" aria-label="公开照片时间线">
     {selected && found < 0 && <p className="muted" role="status">原来那张照片已不可见。</p>}
-    {current ? <PhotoReel photos={photos} index={index} pastName={then?.name} turn={i => select(photos[i].contributionId)} />
+    {current ? <PhotoReel photos={photos} index={index} pastName={then?.name !== detail.entity.currentName ? then?.name : undefined} turn={i => select(photos[i].contributionId)} />
       : <div className="emptyStory"><p>还没有公开照片。</p></div>}
   </section>;
 }

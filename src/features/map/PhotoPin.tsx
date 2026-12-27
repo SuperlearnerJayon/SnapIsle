@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import type { FlashMeet } from '@/contracts/flash';
 import type { MapMarker } from '@/contracts/types';
 import { Photo } from '@/ui/common';
+import { Zap } from 'lucide-react';
 import { progress } from '../actions/Flash';
 import { place, type CanvasMap } from './leaflet';
 
@@ -27,7 +28,7 @@ export function PhotoPin({ map, pin, selected, meet, count, select }: {
     >
       <span className="pinCrop"><Photo src={pin.photoMedia.thumbUrl} /></span>
       {count > 1 ? <i>{count}</i> : pin.isOverlapShared && <i>双</i>}
-      {activity && <span key={activity} className="liveLabel">{activity}</span>}
+      {activity && <span key={activity} className="liveLabel" title={activity}><Zap size={14} fill="currentColor"/></span>}
     </button>, container,
   );
 }

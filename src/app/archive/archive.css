@@ -4,7 +4,7 @@
   min-height:100dvh; max-width:none; padding:var(--head) 0 calc(84px + var(--safe));
   color:#fffaf4; overflow-x:clip; --pale:#ded9e5;
 }
-.albumHeader,.paperTools,.albumHeader button,.shelfChoice,.shelfChoice button,.archiveToolbar button,.archiveCorners,.archiveManage,.pairedPrint,.archiveSlip,.archiveSearch {
+.albumHeader,.paperTools,.albumHeader button,.shelfChoice,.shelfChoice button,.archiveToolbar button,.archiveSlip,.archiveSearch {
   display:flex; align-items:center;
 }
 .albumHeader { width:var(--album-head); margin:auto; min-height:52px; gap:14px; }
@@ -21,50 +21,9 @@
 .shelfChoice button[aria-pressed=true]::after { content:''; position:absolute; bottom:1px; left:30%; width:40%; height:2px; background:#ffbd97; box-shadow:0 0 11px #ffad94; }
 .archiveToolbar { position:absolute; top:0; right:calc((100% - var(--album-head)) / 2); }
 .archiveToolbar button { color:white; }
-.gallery { margin-top:clamp(18px,4.5dvh,54px); }
-.orbit {
-  height:clamp(234px, 46dvh, 570px); width:100%; position:relative; perspective:1150px;
-  transform-style:preserve-3d; touch-action:pan-y pinch-zoom; user-select:none;
-}
-.orbit > button {
-  --x:0%; --z:0px; --yaw:0deg; --y:0%;
-  position:absolute; left:50%; top:0; width:var(--frame); height:100%; margin-left:calc(var(--frame) / -2);
-  overflow:hidden; border-radius:clamp(15px,2vw,24px); background:#292538;
-  transform:translate3d(calc(var(--x) + var(--slide,0px)),var(--y),var(--z)) rotateY(var(--yaw));
-  box-shadow:0 30px 62px -16px #0c051e8f, 0 2px 10px #110c244d;
-}
-.orbit > .archiveLeaf { view-transition-name:selected-photo; }
-.orbit > .orbitSide { --z:-240px; --y:3%; opacity:.6; }
-.orbit > [data-position='-1'] { --x:-107%; --yaw:26deg; }
-.orbit > [data-position='1'] { --x:107%; --yaw:-26deg; }
-.orbit > [data-position='-2'] { --x:-202%; --yaw:44deg; }
-.orbit > [data-position='2'] { --x:202%; --yaw:-44deg; }
-.orbit > :is([data-position='-2'],[data-position='2']) { --z:-505px; opacity:.24; }
-.orbit img { object-fit:contain; position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
-.inPhoto {
-  display:flex; position:absolute; inset:auto 0 0; padding:clamp(45px,10dvh,120px) 7% 6%; text-align:left;
-  flex-direction:column; justify-content:flex-end; align-items:flex-start; gap:6px; pointer-events:none;
-  background:linear-gradient(transparent,#100b18b3 69%,#100b18d9); color:#fff; font-size:13px;
-}
-.inPhoto time { letter-spacing:.06em; color:#fff6e8; }
-.inPhoto strong { font-weight:600; font-size:clamp(27px,5vw,46px); letter-spacing:.025em; }
-.inPhoto :is(strong,span),.archiveStory,.pairedPrint span span {
-  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; overflow-wrap:anywhere;
-}
-.inPhoto span { -webkit-line-clamp:1; }
-.galleryInfo { position:relative; width:var(--frame); margin:0 auto; text-align:center; }
-.archiveWriting { display:grid; gap:12px; width:100%; text-align:left; padding:18px 3px 6px; }
-.pairedPrint { gap:13px; font-size:13px; color:var(--pale); line-height:1.65; }
-.pairedPrint img { border-radius:12px; width:54px; height:54px; }
-.pairedPrint b { color:white; font-weight:600; }
-.pairedPrint span span, .archiveStory { font-size:16px; color:white; margin-top:3px; }
-.archiveManage { color:#ffd3b8; gap:5px; font-size:14px; min-height:25px; }
-.archiveCorners { position:absolute; bottom:-2px; right:0; justify-content:end; font-size:13px; font-variant-numeric:tabular-nums; }
-.archiveCorners button { display:grid; place-items:center; width:38px; height:42px; }
-.archiveCorners button:disabled { opacity:.27; cursor:default; }
-.archiveChapter > section:not(.pictureBook),.archiveIndex { width:min(91%,740px); margin:24px auto; }
+.archiveChapter > section:not(.pictureBook) { width:min(91%,740px); margin:24px auto; }
 .archiveChapter > section > h2 { font-size:18px; margin:28px 0 10px; }
-.archiveIndex,.archiveChapter > section:not(.pictureBook) { --quiet:#ded7e3; --leaf:#ffccae; }
+.archiveChapter > section:not(.pictureBook) { --quiet:#ded7e3; --leaf:#ffccae; }
 .archiveSearch { position:relative; margin-bottom:18px; }
 .archiveSearch svg { position:absolute; left:14px; }
 .archiveSearch input { padding:12px 14px 12px 42px; color:#fff; border-radius:15px; background:#ffffff10; box-shadow:none; border:1px solid #fff3; }
@@ -86,26 +45,149 @@
   .paperTools { gap:22px; }
   .shelfChoice { justify-content:center; gap:42px; }
   .shelfChoice button,.archiveToolbar button { font-size:16px; }
-  .orbit { height:clamp(270px,48dvh,615px); }
-  .archiveWriting { padding:24px 6px 4px; }
-  .pairedPrint span span,.archiveStory { font-size:18px; }
-  .archiveCorners { gap:8px; }
-  .archiveCorners button { width:44px; }
-  .archiveManage { font-size:15px; }
-}
+ }
 @media(max-width:359px) {
   .shelfChoice { gap:10px; } .shelfChoice button,.archiveToolbar button { font-size:12px; gap:3px; }
-  .archiveCorners button { width:32px; } .archiveManage { font-size:12px; }
 }
-@media(max-height:760px) {
-  .gallery { margin-top:16px; } .orbit { height:clamp(200px,42dvh,340px); }
-  .archiveWriting { padding-top:12px; gap:6px; }
-  .pairedPrint span span,.archiveStory { font-size:14px; }
+/* A paper spread against the same horizon as the island. */
+.page.islandArchive { color:var(--pine); --pale:var(--dusk); }
+.albumHeader h1 { font:700 clamp(25px,3vw,36px)/1.25 var(--title); letter-spacing:.06em; }
+.islandArchive .shelfChoice button { color:var(--dusk); }
+.islandArchive .archiveToolbar button,.islandArchive .shelfChoice button[aria-pressed=true],
+.islandArchive :is(.archiveBlank,.firstEncounter,.archiveSearch input) { color:var(--pine); }
+.islandArchive .shelfChoice button[aria-pressed=true]::after { background:var(--seal); box-shadow:none; }
+.islandArchive .archiveSearch input { background:var(--vellum); border-color:var(--line); }
+.islandArchive .archiveSearch input::placeholder { color:var(--pale); }
+.islandArchive .archiveChapter > section:not(.pictureBook) { --quiet:var(--dusk); --leaf:var(--seal); }
+.islandArchive :is(.encounterRow,.archiveSlip) { border-color:var(--line); }
+.islandArchive .archiveSlip b,.islandArchive .archiveSlip[data-new=true] > svg { color:var(--seal); }
+.bookDeck {
+  --spread:min(84vw, 93dvh, 820px); position:relative; min-height:calc(100svh - var(--head) - 100px);
+  display:flex; flex-direction:column; align-items:center; padding-top:clamp(40px,12svh,140px);
+}
+.turnStage.bookStage {
+  width:min(var(--spread),calc(100% - 64px));
+  --arrow-gap:min(0px,calc((100vw - var(--spread)) / 2 - var(--arrow-width)));
+}
+.binding {
+  width:100%; aspect-ratio:1.63; position:relative; perspective:1400px;
+  touch-action:pan-y pinch-zoom; user-select:none; cursor:grab; container-type:inline-size;
+  background:linear-gradient(90deg,#23534a,#397866 44%,#143b34 50%,#397866 56%,#205045);
+  box-shadow:inset 0 1px 1px #ffffff8c,0 4px #16352c,0 14px 19px -5px #57311e52,0 36px 52px -23px #513f2099;
+  border-radius:3% 3% 3% 3% / 5%;
+}
+.binding::before { content:""; position:absolute; inset:1.1%; border:1px dashed #efd89880; border-radius:inherit; }
+.openBook {
+  position:absolute; inset:1.8% 2.4% 3.6%; display:grid; grid-template-columns:1fr 1fr;
+  transform:rotateY(var(--tilt,0deg)); transform-style:preserve-3d;
+  color:#493724; --script:"Kaiti SC","STKaiti",var(--title); font-family:var(--script);
+}
+.leftLeaf,.rightLeaf {
+  position:relative; min-width:0; isolation:isolate; display:flex; flex-direction:column;
+  align-items:center; justify-content:center; gap:3cqw;
+  background:linear-gradient(100deg,#f5e6cc,#fff6e3 31%,#fffaeb 71%,#f4e7cf 91%,#ccb99c);
+  box-shadow:0 1px #d1b895,0 3px #f1dbbe,0 4px #cfb390,0 6px #fff3d8,0 7px #bd9b71,0 9px 9px #1d231c55;
+  border-radius:4% 9% 2% 3% / 4% 5% 2% 3%;
+  transform-origin:right center;
+}
+.rightLeaf {
+  border-radius:9% 4% 3% 2% / 5% 4% 3% 2%; gap:2.2cqw; padding-inline:3.3cqw; transform-origin:left center;
+  background:linear-gradient(85deg,#b59f82,#efdbba 7%,#fff7e5 26%,#fff9e9 79%,#f7e6c9);
+}
+.leftLeaf::after,.rightLeaf::after {
+  content:''; position:absolute; inset:0; z-index:-1; border-radius:inherit;
+  background:repeating-linear-gradient(125deg,transparent 0 2px,#ab764008 3px 4px);
+}
+.rightLeaf i {
+  position:absolute; top:-1.2%; right:8%; width:4.6cqw; height:10cqw;
+  background:linear-gradient(90deg,#b94024,#f18b55 15%,#cf4d34 90%,#ac3c25);
+  clip-path:polygon(0 0,100% 0,100% 100%,50% 74%,0 100%);
+}
+.mountedPrint {
+  width:78%; background:#fffcf6; rotate:-4deg; padding:1.4cqw; border-radius:2%; text-align:center;
+  box-shadow:0 2px 8px #69442242,0 0 0 1px #967b601a; font-size:3cqw;
+}
+.mountedPrint::before,.entityPage .storyPrint::before {
+  content:""; position:absolute; left:33%; top:-5%; width:34%; height:10%; z-index:2;
+  background:repeating-linear-gradient(90deg,#d9bd83aa 0 2px,#e7ce9dac 3px 5px); rotate:6deg;
+  clip-path:polygon(1% 13%,4% 0,99% 0,98% 30%,100% 64%,98% 100%,0 100%,2% 72%,0 45%); pointer-events:none;
+}
+.mountedPrint img { display:block; width:100%; aspect-ratio:1.1; object-fit:cover; border-radius:2px; }
+.mountedPrint time { display:block; margin-top:1.6cqw; font:italic 600 clamp(10px,2.9cqw,18px) Georgia,serif; letter-spacing:.11em; }
+.openBook small { max-width:95%; color:#825b3e; font-size:clamp(11px,3.1cqw,19px); white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
+.rightLeaf .secondPrint { width:44%; aspect-ratio:1.4; rotate:5deg; object-fit:cover; border:1cqw solid #fff; box-shadow:0 2px 7px #785b3a42; }
+.bookSeal { width:11cqw; opacity:.87; }
+.rightLeaf h2,.rightLeaf p { display:-webkit-box; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere; margin:0; text-align:center; }
+.rightLeaf h2 { font:700 clamp(15px,5.1cqw,34px)/1.25 var(--title); -webkit-line-clamp:2; }
+.rightLeaf p { font-size:clamp(12px,3.65cqw,23px); line-height:1.55; color:#705338; -webkit-line-clamp:3; }
+.folioCount { font:italic 16px Georgia,serif; margin:clamp(26px,5dvh,55px) 0 12px; }
+.readMore { display:flex; align-items:center; flex-direction:column; gap:6px; padding:9px 18px; font-size:14px; font-weight:600; letter-spacing:.1em; }
+.storyStream { min-height:100dvh; scroll-margin-top:10px; }
+.storyStream .entityPage { min-height:90dvh; }
+@media(max-width:600px) {
+  .binding { aspect-ratio:1.45; }
+  .bookDeck { padding-top:clamp(50px,15svh,155px); }
+}
+@media(max-height:650px) {
+  .bookDeck { padding-top:24px; --spread:min(83vw,69dvh); }
+  .folioCount { margin:20px 0 0; }
 }
 @media(prefers-reduced-motion:no-preference) {
-  .orbit:not([data-moving]) button { transition:transform .58s cubic-bezier(.22,.78,.21,1), opacity .48s; }
-  .orbit[data-moving] button { cursor:grabbing; }
-  .orbitSide:hover { opacity:.85; }
-  .archiveWriting { animation:words .5s ease both; }
-  @keyframes words { from { opacity:0; translate:0 8px; } }
+  .bookDeck { opacity:calc(1 - var(--fade,0)); translate:0 calc(-28px * var(--fade,0)); }
+  .storyStream { opacity:calc(.12 + .88 * var(--reveal,0)); }
+  .openBook[data-direction='1'] .leftLeaf { animation:leafTurn .48s cubic-bezier(.2,.7,.28,1); }
+  .openBook[data-direction='-1'] .rightLeaf { animation:leafTurnBack .48s cubic-bezier(.2,.7,.28,1); }
+  @keyframes leafTurn { from { transform:rotateY(83deg); filter:brightness(.83); } }
+  @keyframes leafTurnBack { from { transform:rotateY(-83deg); filter:brightness(.83); } }
+  .binding:not([data-moving]) .openBook { transition:transform .28s; }
+  .readMore svg { animation:driftDown 2.6s ease-in-out infinite; }
+  @keyframes driftDown { 50% { translate:0 4px; } }
+}
+
+@media(min-width:601px) {
+  .bookDeck { --spread:min(82vw, max(320px, calc((100svh - 400px) * 1.63)),820px); padding-top:clamp(10px,5svh,78px); }
+  .folioCount { margin:28px 0 5px; }
+  .readMore { padding:7px 18px; }
+}
+@media(min-width:601px) and (max-height:690px) {
+  .bookDeck { padding-top:14px; --spread:min(78vw, max(235px, calc((100svh - 352px) * 1.63))); }
+  .folioCount { margin:16px 0 0; }
+}
+
+/* The index unfolds from the toolbar without replacing either page of the book. */
+html:has(.bookIndex[open]) {overflow:hidden}
+.islandArchive .bookIndex {
+  position:fixed;inset:auto 12px auto auto;margin:0;padding:0;width:min(408px,100vw - 24px);
+  max-width:none;overflow:hidden;border-radius:23px;transform-origin:calc(100% - 33px) 33px;
+  background:var(--sunlit);color:var(--pine);box-shadow:0 18px 75px #21130e40;
+}
+.bookIndex::backdrop {background:#1b152131;backdrop-filter:blur(3px)}
+.indexPaper {padding:12px 18px 10px;display:flex;flex-direction:column;max-height:inherit}
+.indexPaper header {display:flex;align-items:center;gap:12px;padding:0 0 10px 3px}
+.indexPaper h2 {font:600 21px var(--title);letter-spacing:.06em}
+.indexPaper header small {color:var(--dusk);font-size:12px}
+.indexPaper header button {margin-left:auto;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;margin-right:-8px}
+.indexPaper .archiveSearch {margin:0 0 9px}
+.islandArchive .indexPaper .archiveSearch input {
+  font-size:15px;min-height:44px;background:color-mix(in srgb,var(--pine) 6%,var(--sunlit));border:none;
+}
+.islandArchive .indexPaper .archiveSearch input::placeholder {color:var(--dusk);opacity:.86;font-size:13px}
+.indexRows {overflow-y:auto;overscroll-behavior:contain;position:relative;scrollbar-width:thin;padding-block:4px}
+.indexRows button {
+  display:flex;align-items:center;gap:10px;width:100%;padding:8px;border-radius:12px;min-height:55px;
+  color:var(--pine);text-align:left;transition:background-color .17s;
+}
+.indexRows button[aria-current=page],.indexRows button:hover {background:color-mix(in srgb,var(--seal) 9%,transparent);color:var(--seal)}
+.indexRows img,.indexRows button>i:first-child {width:41px;height:37px;border-radius:4px;object-fit:cover;flex:none;rotate:-3deg;border:2px solid #fffdf4;box-shadow:0 1px 5px #4d34252b}
+.indexRows button:nth-child(even) img {rotate:3deg}
+.indexRows button span {font:600 16px var(--title);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.indexRows .leader {border-bottom:2px dotted var(--line);flex:1;min-width:8px}
+.indexRows button em {color:inherit;min-width:23px;font:italic 16px Georgia;text-align:right}
+.indexRows p {padding:28px 0;text-align:center;font-size:14px;color:var(--dusk)}
+@media(prefers-reduced-motion:no-preference) {
+  .bookIndex[open] {animation:openIndex .36s cubic-bezier(.19,.84,.21,1)}
+  .bookIndex[open]::backdrop {animation:indexHaze .28s ease-out}
+  .bookIndex[open][data-closing]::backdrop {animation:indexHaze .19s reverse ease-out forwards}
+  @keyframes openIndex {from {opacity:0;transform:translateY(-6px) scale(.86,.71)}}
+  @keyframes indexHaze {from{background:transparent;backdrop-filter:blur(0)}}
 }

@@ -133,7 +133,7 @@ export function coast(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
     const end = at(target);
     const t = duration ? T.MathUtils.clamp((now - since) / duration, 0, 1) : 1;
     const moving = t < 1;
-    const live = target === 'archive';
+    const live = target === 'archive' || target === 'capture';
     if (moving || duration || !paintedAt || now - paintedAt >= 75) {
       // 过海时升高，抵达时放低。中途改道以已渲染帧为起点。
       const u = t * t * (3 - 2 * t), arch = Math.sin(u * Math.PI);

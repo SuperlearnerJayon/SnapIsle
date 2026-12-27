@@ -7,11 +7,11 @@
 .sky[data-flying] ~ :global(main) > :not(:global(nav.isleNav), dialog) {
   animation:land .78s cubic-bezier(.21,.68,.25,1) both !important; pointer-events:none;
 }
-.sky[data-flying='archive'] ~ :global(main) > :global(.archiveChapter) { --arrival: translateY(16vh) scale(.71); }
-.sky[data-flying='me'] ~ :global(main) { --arrival: translateX(15vw); }
-.sky[data-flying='capture'] ~ :global(main) { --arrival: scale(1.45); }
+.sky[data-flying='archive'] ~ :global(main) > :global(.archiveChapter) { --arrival: perspective(1000px) translateY(7vh) rotateX(12deg) scale(.89); }
+.sky[data-flying='me'] ~ :global(main) { --arrival: translateY(4vh); }
+.sky[data-flying='capture'] ~ :global(main) { --arrival: scale(1.09); }
 @keyframes land {
-  0%,30% { opacity:0; transform:var(--arrival,scale(.91)); }
+  0%,22% { opacity:0; transform:var(--arrival,scale(.91)); }
   100% { opacity:1; transform: none; }
 }
 @media (prefers-reduced-motion: reduce) { .sky { display:none; } }

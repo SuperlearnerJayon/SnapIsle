@@ -1,6 +1,6 @@
 # 界面与自动验收
 
-人工验收从[两个独立会话](backend.md)开始。手机竖屏和桌面宽屏各跑一次，检查首张实拍、收藏照片展、档案署名、完整构图、今昔对照、留言、返回位置和快速切换底栏。再测试拒绝定位、拒绝相机、减少动态效果及无 WebGL 的回退。
+人工验收从[两个独立会话](backend.md)开始。手机竖屏和桌面宽屏各跑一次，检查首张实拍、相遇绘本和目录、档案署名、完整构图、今昔对照、留言、返回位置和快速切换底栏。再测试拒绝定位、拒绝相机、减少动态效果及无 WebGL 的回退。
 
 ## 自动检查
 
@@ -17,14 +17,17 @@ API 用例使用独立数据库。浏览器用例需能由 Node 解析的 Playwr
 | --- | --- |
 | 空库 | `capture-memory.cjs`、`atmosphere.cjs`、`island-keepsakes.cjs` |
 | 独立测试库，先执行 `pnpm test:seed` | `archive-map.cjs`、`integrated.cjs`、`map-meet.cjs`、`discovery.cjs` |
+| 独立测试库，先执行 `pnpm test:story` | `lantern.cjs` |
 | 独立测试库、回环模型服务与真实任务进程 | `archipelago.cjs` |
 
-以 `integrated` 为例，第一终端在项目根目录执行：
+优先用 `lantern` 检查拍拍岛整合版。它通过注册接口创建隔离账号，覆盖岛上保存、绘本目录、吸附、留言、私藏手记、续拍、今昔对照、地图预览、双指揉捏、个人资料与相机。公开识图流程在拍照或选图后再确认拍摄地。旧的界面用例仍可能依赖早期布局。
+
+在项目根目录运行第一终端的命令
 
 ```sh
 D=$(mktemp -d)
 export SNAPISLE_DB_PATH="$D/test.sqlite" SNAPISLE_UPLOAD_DIR="$D/uploads"
-pnpm test:seed
+pnpm test:story
 pnpm start -H 127.0.0.1 -p 3237
 ```
 
@@ -32,7 +35,7 @@ pnpm start -H 127.0.0.1 -p 3237
 
 ```sh
 export TEST_ORIGIN=http://127.0.0.1:3237
-node tests/e2e/integrated.cjs
+node tests/e2e/lantern.cjs
 ```
 
 可指定 `CHROME_BIN` 为已安装的 Chromium，`SHOTS` 指向预先创建的截图目录。结束后关闭服务。种子程序要求数据库与上传目录处于同一个临时子目录，拒绝默认数据目录。测试图片与固定记录只供自动验收。

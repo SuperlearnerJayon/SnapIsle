@@ -11,6 +11,8 @@ import '../harbor/social.css';
 
 type Props = ({ entity: Entity; item?: PersonalEntity } | { entity?: never; item: PersonalEntity }) & {
   reload: () => void;
+  update?: (item: PersonalEntity) => void;
+  uncollect?: () => void;
 };
 
 /** 把模型放到当前岛；保存过的位置在收起、重新放回时仍然有效。 */
@@ -25,10 +27,12 @@ async function place(item: PersonalEntity) {
     await server.saveWorld({ ...world, places: [...places, { id, island }] });
   }
   await (await api()).updateCollection(id, { onIsland: true });
-  return '/?' + new URLSearchParams({ open: id });
+  const query = new URLSearchParams({ open: id });
+  if (location.pathname === '/archive') query.set('source', 'album');
+  return '/?' + query;
 }
 
-export function ModelControl({ entity, item, reload }: Props) {
+export function ModelControl({ entity, item, reload, update, uncollect }: Props) {
   const router = useRouter();
   const [open, show] = useState(false);
   const [error, warn] = useState('');
@@ -66,7 +70,8 @@ export function ModelControl({ entity, item, reload }: Props) {
     warn('');
     try {
       if (action === 'bring' && item?.onIsland) {
-        await (await api()).updateCollection(item.personalEntityId, { onIsland: false });
+        const result = await (await api()).updateCollection(item.personalEntityId, { onIsland: false });
+        update?.(result.personalEntity);
       } else {
         const owned = item ?? (await server.keep(id)).personalEntity;
         if (action === 'bring' && owned.modelStatus === 'READY') {
@@ -92,6 +97,8 @@ export function ModelControl({ entity, item, reload }: Props) {
     <div className="storyActions">
       {(ready || !item?.collected) ? (
         <button disabled={busy || !source} onClick={() => act('bring')}><TreePalm />{bring}</button>
+      ) : uncollect ? (
+        <button aria-label="取消收藏" aria-pressed="true" disabled={busy} onClick={uncollect}><Bookmark fill="currentColor" />已收藏</button>
       ) : (
         <span role="status"><Bookmark fill="currentColor" />已收藏</span>
       )}
@@ -160,7 +167,7 @@ export function CollectionTools({ item, patch, busy, suggest }: {
         </button>
       </form>}
       {editing && suggest?.(rename)}
-      {item.collected && <div className="line">
+      {item.collected && (item.entityId || item.modelStatus === 'READY') && <div className="line">
         <button className="basic" disabled={busy} onClick={collect}>
           <Bookmark size={16} fill={item.collected ? 'currentColor' : 'none'} />
           取消收藏

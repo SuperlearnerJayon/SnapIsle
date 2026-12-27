@@ -10,7 +10,8 @@ export const sessionCookie = 'snapisle_session';
 export function findUser({ db }: Store, sessionId: string | undefined) {
   if (!sessionId) return;
   return db.prepare<[string], SessionResponse['user']>(`
-    SELECT userId, nickname, avatarColor, coinsAvailable, coinsFrozen, createdAt, username
+    SELECT userId, nickname, avatarColor, coinsAvailable, coinsFrozen, createdAt, username,
+      (SELECT '/api/portraits/' || portraitId FROM portraits WHERE owner = users.userId) AS avatarUrl
     FROM accountSessions AS s JOIN accounts USING (userId) JOIN users USING (userId)
     WHERE s.sessionId = ?
   `).get(sessionId);

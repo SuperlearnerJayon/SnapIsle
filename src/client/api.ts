@@ -151,6 +151,8 @@ export function newId() {
 import type { Creation, Harbor, GuestIsland, Sailor } from '@/contracts/harbor';
 const visitPath = (host: string) => '/visits/' + encodeURIComponent(host);
 export const server = {
+  profile: (input: {nickname: string; avatar?: string | null}) =>
+    request<{ok: boolean}>('/me/profile', 'PATCH', input),
   account: (command: AccountRequest) => request<SessionResponse | void>('/session/account', 'POST', command),
   harbor: () => request<Harbor>('/me/harbor'),
   setOpen: (open: boolean) => request<{ open: boolean }>('/me/harbor', 'PUT', { open }),

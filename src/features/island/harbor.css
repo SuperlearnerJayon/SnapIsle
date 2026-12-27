@@ -106,3 +106,75 @@
 }
 .world .arch .themeOptions button[aria-pressed=true] { background: #e2f3d9; color: var(--leaf); }
 .world .arch .sailRoutes .crest { border-radius: 50%; }
+/* Screen-space keepsake, independent of the WebGL zoom. */
+.isleTag {
+  position:absolute; width:208px; z-index:4; user-select:none; touch-action:none;
+  translate:-50% -100%; filter:drop-shadow(0 8px 12px #46281036);
+}
+.tagBody { position:relative; padding-bottom:11px; }
+.tagBody::after {
+  position:absolute; bottom:4px; left:calc(50% - 8px + var(--tip,0px)); content:""; width:16px; height:16px;
+  background:var(--sunlit); rotate:45deg; border-radius:2px; z-index:-1;
+}
+.tagRotor { perspective:540px; cursor:grab; }
+.tagRotor:active { cursor:grabbing; }
+.tagFaces { height:86px; transform-style:preserve-3d; }
+.tagFaces > div {
+  position:absolute; inset:0; backface-visibility:hidden; display:flex; align-items:center; gap:10px;
+  border-radius:15px; background:var(--sunlit); border:1px solid var(--line); padding:9px 16px 9px 9px;
+  color:var(--pine); transform:translateZ(3.5px);
+}
+.tagFaces > .tagReverse { transform:rotateY(180deg) translateZ(3.5px); }
+.tagFaces img { width:64px; height:64px; border:3px solid white; box-shadow:0 2px 6px #2f251222; border-radius:8px; object-fit:cover; rotate:-4deg; }
+.tagReverse img { border:none; box-shadow:none; width:46px; height:46px; }
+.tagFaces span { min-width:0; }
+.tagFaces b { font:700 17px/1.3 var(--title); overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow-wrap:anywhere; }
+.tagFaces small { display:block; color:var(--dusk); font-size:11px; margin-top:5px; }
+.tagClose,.tagLink,.backToStory,.isleLetter {
+  background:var(--sunlit); color:var(--pine); display:flex; justify-content:center; align-items:center;
+  gap:5px; border-radius:22px; box-shadow:var(--lift); font-size:13px; font-weight:650;
+}
+.tagClose { position:absolute; right:-7px; top:-9px; width:28px; height:28px; z-index:2; }
+.tagLink { margin:6px auto 0; min-height:35px; padding:0 14px; }
+.backToStory,.isleLetter { position:absolute; z-index:2; left:max(15px,3vw); padding:10px 14px; }
+.backToStory { top:calc(var(--head) + 60px); }
+.isleLetter { bottom:calc(82px + var(--safe)); color:var(--seal); }
+.homePrint { display:none; }
+@media(prefers-reduced-motion:no-preference) {
+  .tagBody { animation: unfoldTag .3s cubic-bezier(.18,.85,.35,1.16) both; transform-origin:50% 100%; }
+  @keyframes unfoldTag { from { opacity:0; transform:translateY(8px) scale(.8) rotate(-4deg); } }
+  .isleLetter { animation:deliverLetter 1.9s ease-out both; }
+  @keyframes deliverLetter { 0%,60% { opacity:0; translate:-10px 20px; } }
+  .homePrint {
+    display:block; width:116px; background:white; padding:6px 6px 19px; border-radius:5px; box-shadow:var(--lift);
+    pointer-events:none; position:absolute; left:50%; top:50%; translate:-50% -100%; animation:bringPhoto 1.12s ease both;
+  }
+  .homePrint img { display:block; width:100%; aspect-ratio:1; object-fit:cover; }
+  @keyframes bringPhoto {
+    0% { opacity:0; transform:translateY(-26px) scale(.7) rotate(-14deg); }
+    34% { opacity:1; transform:translateY(-38px) rotate(-5deg); }
+    77%,100% { opacity:0; transform:translateY(36px) scale(.28) rotate(8deg); }
+  }
+}
+
+.firstPrint {
+  position:absolute; left:50%; bottom:calc(85px + var(--safe)); translate:-50% 0;
+  background:var(--vellum); color:var(--pine); display:flex; align-items:center; gap:8px;
+  padding:8px 17px 8px 9px; border-radius:28px; font-size:14px; white-space:nowrap; box-shadow:var(--lift);
+}
+
+.mailPennant {
+  position:absolute; top:32px; left:calc(50% + 8px); color:#86452d; display:grid; place-items:center;
+  width:28px; height:23px; border-radius:5px; background:#fff3ce; rotate:10deg;
+  box-shadow:0 2px 7px #5f321b45,0 0 13px #ffc46499;
+}
+.boatMarker .mailPennant svg { filter:none; }
+
+.tagFaces > i {position:absolute;inset:0;border-radius:15px;background:linear-gradient(130deg,#ebcca3,#ad7954 50%,#f3c592 80%,#995d37);pointer-events:none}
+.tagFaces > div {box-shadow:inset 0 1px 1px #ffffff94,inset 0 -1px 2px #9b542429;transform-style:preserve-3d}
+.tagFaces > div::after {position:absolute;content:'';inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(112deg,transparent calc(var(--glint) - 14%),#fff4 var(--glint),transparent calc(var(--glint) + 15%));transform:translateZ(2px)}
+.tagFaces img {transform:translateZ(2px);box-shadow:0 3px 7px #48230e38}
+.tagFaces .tagReverse img {box-shadow:none}
+.tagFaces .tagGrip {position:absolute;right:9px;bottom:10px;color:var(--seal);opacity:.83}
+.tagLink {margin-top:13px}
+.tagRotor {touch-action:none;-webkit-touch-callout:none}

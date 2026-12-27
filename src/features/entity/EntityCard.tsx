@@ -1,17 +1,16 @@
 'use client';
-import { Author } from '@/features/harbor/Author';
+import { StoryComments } from './StoryComments';
 
 import { useEffect, useState } from 'react';
 import {
-  LockKeyhole, MapPin, Plus,
+  LockKeyhole, MapPin,
   Maximize2,
   Heart,
   ImagePlus,
-  Send,
   ChevronRight,
 } from 'lucide-react';
 import Link from 'next/link';
-import type { UpdateCollectionRequest } from '@/contracts/types';
+import type { PersonalEntity, UpdateCollectionRequest } from '@/contracts/types';
 import { useSearchParams } from 'next/navigation';
 import { PhotoTimeline, Subscription } from './PhotoTimeline';
 import { DiscussionGroup } from './ArchiveTools';
@@ -19,30 +18,22 @@ import { useDetail } from './useDetail';
 import './story.css';
 import { api, message } from '@/client/api';
 import { dateText, Photo, Sheet, Loading } from '@/ui/common';
-import type { EntityComment, EntityName } from '@/contracts/types';
+import type { EntityName } from '@/contracts/types';
 import { ModelControl, CollectionTools } from './PersonalTools';
 import { StoryTop, PhotoLight } from './StoryTop';
 import './personal.css';
 import './album.css';
 import { Wishes } from '../actions/Wishes';
-export function EntityDetail({ id, from, contribution }: {
+export function EntityDetail({ id, from, contribution, inline = false, update }: { update?: (item: PersonalEntity) => void;
+  inline?: boolean;
   id: string;
   from: string | null;
   contribution: string | null;
 }) {
   const { data, error, reload, selected, select } = useDetail(id, contribution);
-  const memoryId = useSearchParams().get('memory');
-  const [chosenChapter, setChapter] = useState<'comments' | 'wishes' | 'about' | 'mine'>(memoryId && from !== 'capture' ? 'mine' : 'comments');
-  const chapter = chosenChapter === 'mine' && data && !data.viewerPersonal ? 'comments' : chosenChapter;
-  function read(next: typeof chapter) {
-    setChapter(next);
-    requestAnimationFrame(() => {
-      const page = document.getElementById('story-chapter');
-      if (page && page.getBoundingClientRect().top > innerHeight * .58) {
-        page.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
-      }
-    });
-  }
+  const params = useSearchParams();
+  const memoryId = params.get('memory');
+  const Root = inline ? 'section' : 'main';
   const [naming, nominate] = useState(false);
   const [name, setName] = useState(''),
     [note, write] = useState(''),
@@ -50,24 +41,30 @@ export function EntityDetail({ id, from, contribution }: {
     [share, showShare] = useState(false),
     [sending, wait] = useState(false),
     [msg, status] = useState(''),
-    [large, zoom] = useState(''),
-    [commentOpen, setCommentOpen] = useState(false),
-    [commentDraft, setCommentDraft] = useState('');
+    [large, zoom] = useState('');
   useEffect(() => {
     if (!msg || share) return;
     const timer = setTimeout(() => status(''), msg.length > 14 ? 4500 : 2300);
     return () => clearTimeout(timer);
   }, [msg, share]);
+  useEffect(() => {
+    if (!data || inline) return;
+    const target = memoryId && from !== 'capture' ? 'personal' : null;
+    if (target) document.getElementById(target)?.scrollIntoView({ block: 'start' });
+  }, [!!data, params, inline, from, memoryId]);
   if (!data)
     return (
-      <main className="page">
-        <StoryTop from={from} contribution={contribution} />
+      <Root className="page">
+        {!inline && <StoryTop from={from} contribution={contribution} />}
         <Loading error={error} retry={reload} />
-      </main>
+      </Root>
     );
   const e = data.entity;
   const activePhoto = data.contributions.find(c => c.contributionId === selected && c.status === 'ACTIVE');
-  const voice = activePhoto && data.comments.find(c => c.authorUserId !== activePhoto.authorUserId && c.body.length <= 84);
+  function toPhoto() {
+    if (inline) document.getElementById('storyStart')?.scrollIntoView();
+    else window.scrollTo({ top: 0 });
+  }
   const viewer = data.viewerPersonal;
   const nextVote = data.nextVoteAt;
   const supported = data.names.find(n => n.viewerVoted);
@@ -85,7 +82,8 @@ export function EntityDetail({ id, from, contribution }: {
     if (sending || !viewer) return false;
     wait(true);
     try {
-      await (await api()).updateCollection(viewer.personalEntity.personalEntityId, body);
+      const result = await (await api()).updateCollection(viewer.personalEntity.personalEntityId, body);
+      update?.(result.personalEntity);
       await reload();
       return true;
     } catch (e) { status(message(e)); return false; }
@@ -120,8 +118,7 @@ export function EntityDetail({ id, from, contribution }: {
       const { contribution } = await (await api()).publish(id, { memoryId: shareMemory, caption: note.trim() });
       await reload();
       select(contribution.contributionId);
-      setChapter('comments');
-      window.scrollTo({ top: 0 });
+      toPhoto();
       showShare(false);
       write('');
       setShareMemory('');
@@ -146,26 +143,10 @@ export function EntityDetail({ id, from, contribution }: {
       wait(false);
     }
   }
-  async function submitComment() {
-    if (!commentDraft.trim()) return;
-    wait(true);
-    status('');
-    try {
-      await (await api()).comment(id, commentDraft.trim());
-      setCommentDraft('');
-      setCommentOpen(false);
-      reload();
-      status('这句话留在档案里了。');
-    } catch (x) {
-      status(message(x));
-    } finally {
-      wait(false);
-    }
-  }
   return (
-    <main className="page entityPage sharedJournal">
-      <StoryTop from={from} contribution={contribution} />
-      <PhotoLight url={activePhoto?.media.thumbUrl} />
+    <Root className="page entityPage sharedJournal" id="storyStart">
+      {!inline && <StoryTop from={from} contribution={contribution} />}
+      {!inline && <PhotoLight url={activePhoto?.media.thumbUrl} />}
       {error && <button className="textBtn" onClick={reload}>重新加载档案</button>}
       <div className="journalSpread">
       <div className="journalLeft">
@@ -176,29 +157,18 @@ export function EntityDetail({ id, from, contribution }: {
         </Link>
         <Subscription id={id} revision={e.updatedAt}
           displayed={data.contributions.find(c => c.contributionId === selected && c.authorUserId !== viewer?.personalEntity.ownerUserId)?.contributionId}
-          show={photo => { select(photo); window.scrollTo({ top: 0 }); }} />
+          show={photo => { select(photo); toPhoto(); }} />
       </div>
       </div>
       <div className="journalRight">
       <header className="storyTitle">
         <div>
-          <h1>{e.currentName}</h1>
+          <h1><button aria-label={'给' + e.currentName + '起新名或投票'} onClick={() => { status(''); nominate(true); }}>
+            {e.currentName}<ChevronRight size={17}/>
+          </button></h1>
           <span><Heart size={14} fill="currentColor" />{e.keeperCount} 人收藏</span>
         </div>
       </header>
-      {voice && <p className="storyVoice" key={voice.commentId}>
-        <Author user={voice} />{voice.body}<time dateTime={voice.createdAt}>{dateText(voice.createdAt)}</time>
-      </p>}
-      <div className="petNames" aria-label="大家怎么叫它">
-        <div>{data.names.slice(0, 3).map(choice)}</div>
-        <button className="newName" aria-label={nextVote ? '全部名字' : '起新名'} onClick={() => { status(''); nominate(true); }}>
-          {nextVote ? <span aria-hidden="true">•••</span> : <Plus />}
-        </button>
-      </div>
-      {(supported || nextVote) && <div className="voteTime">
-        <small>{nextVote ? <><time dateTime={nextVote}>{voteDate}</time> 后可再投</> : '可再支持一次，或换个名字'}</small>
-        {supported && <button className="textBtn" disabled={sending} onClick={() => vote(undefined, true)}>收回爱心</button>}
-      </div>}
       {naming && <Sheet title="大家怎么叫它" close={() => nominate(false)}>
         <div className="cardText titleEditor">
           <h2>{nextVote ? '大家怎么叫它' : '你叫它什么？'}</h2>
@@ -208,55 +178,24 @@ export function EntityDetail({ id, from, contribution }: {
           </div>}
           <small>每个档案每 7 天可投一次，撤回不重置时间。{nextVote ? `${voteDate} 后可以再投。` : '可支持原名，也可换票。'}</small>
           {data.names.length > 0 && <>{!nextVote && <h3>全部名字</h3>}<div className="moreNames">{data.names.map(choice)}</div></>}
+          {supported && <div className="voteTime">
+            <small>已支持「{supported.name}」</small>
+            <button className="textBtn" disabled={sending} onClick={() => vote(undefined, true)}>收回爱心</button>
+          </div>}
           {msg && <p role="alert">{msg}</p>}
         </div>
       </Sheet>}
-      <ModelControl entity={e} item={viewer?.personalEntity} reload={reload} />
+
       <div className="notebook">
-        <div className="chapterTabs" role="group" aria-label="相遇档案分册">
-          <button aria-pressed={chapter === 'comments'} onClick={() => read('comments')}>留言 <b>{data.comments.length}</b></button>
-          <button aria-pressed={chapter === 'wishes'} onClick={() => read('wishes')}>心愿</button>
-          <button aria-pressed={chapter === 'about'} onClick={() => read('about')}>来历</button>
-          {viewer && <button aria-pressed={chapter === 'mine'} onClick={() => read('mine')}><LockKeyhole size={13}/>我的</button>}
-        </div>
-        <div className="chapterBody" id="story-chapter">
-      {chapter === 'comments' && <>
-      <section className="discussion" aria-label="留言">
-        {!data.comments.length && !commentOpen && <p className="muted">还没有人留言。你第一次见到它，是什么时候？</p>}
-        {data.comments.filter(c => c !== voice).map(c => <Comment key={c.commentId} comment={c} />)}
-        {commentOpen ? (
-          <div className="commentComposer">
-            <textarea
-              maxLength={240}
-              autoFocus
-              aria-label="留句话"
-              value={commentDraft}
-              onChange={(e) => setCommentDraft(e.target.value)}
-              placeholder="上次见到它，你还记得什么？"
-            />
-            <div>
-              <button className="basic" onClick={() => setCommentOpen(false)}>
-                取消
-              </button>
-              <button className="primary" disabled={!commentDraft.trim() || sending} onClick={submitComment}>
-                <Send size={15} />
-                发送评论
-              </button>
-            </div>
-          </div>
-        ) : (
-          <button className="basic" onClick={() => setCommentOpen(true)}>
-            <Send />
-            写评论
-          </button>
-        )}
-      </section>
+        <div className="chapterBody">
+      <StoryComments key={id} id={id} comments={data.comments} reload={reload}/>
+      <Wishes key={id} entityId={id} name={e.currentName}
+        initialReply={params.get('chapter') === 'wishes' ? params.get('reply') ?? '' : undefined}/>
+      <ModelControl update={update} entity={e} item={viewer?.personalEntity} reload={reload} />
+      <details className="storyOrigins">
+        <summary>它的来历与曾用名</summary>
       <DiscussionGroup entity={e} offerEditor={data.canEditQqGroup} refresh={reload} />
-      </>}
-      {chapter === 'wishes' && <>
-      <Wishes entityId={id} name={e.currentName} />
-      </>}
-      {chapter === 'about' && <section className="storyIdentity">
+        <section className="storyIdentity">
         <h2>建档于 {dateText(e.createdAt)}</h2>
         <p>{e.summary}</p>
         {data.crownHistory.length > 0 && <ol className="oldNames" aria-label="大名变迁">
@@ -264,8 +203,10 @@ export function EntityDetail({ id, from, contribution }: {
             <time>{dateText(c.crownedAt)}</time><b>{c.name}</b>
           </li>)}
         </ol>}
-      </section>}
-      {viewer && <section className="privateSettings" id="personal" hidden={chapter !== 'mine'}>
+        </section>
+      </details>
+      {viewer && <details className="privateSettings" id="personal" open={!!memoryId}>
+        <summary className="privateSectionTitle"><LockKeyhole size={15}/> 我的相遇 <small>仅自己可见</small><ChevronRight size={15}/></summary>
         <CollectionTools item={viewer.personalEntity} patch={patch} busy={sending} />
         {!!memories.length && <>
               <section className="timelineHead">
@@ -302,7 +243,7 @@ export function EntityDetail({ id, from, contribution }: {
                 })}
               </section>
             </>}
-      </section>}
+      </details>}
         </div>
       </div>
       </div>
@@ -357,17 +298,6 @@ export function EntityDetail({ id, from, contribution }: {
           <Photo className="expanded" src={large} />
         </Sheet>
       )}
-    </main>
-  );
-}
-function Comment({ comment }: { comment: EntityComment }) {
-  return (
-    <article className="comment">
-      <span><Author user={comment} avatar /></span>
-      <div>
-        <b><Author user={comment} /></b><time>{dateText(comment.createdAt)}</time>
-        <p>{comment.body}</p>
-      </div>
-    </article>
+    </Root>
   );
 }

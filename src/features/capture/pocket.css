@@ -1,41 +1,16 @@
 /* 光圈与取景画面使用同一中心。真实相机只在用户点击拍摄后打开。 */
 .capture.page:has(.start) { background:transparent; color:#fff; }
 .capture.page:has(.start) > .top { max-width:1100px; }
-.capture .start .openLens { display:grid; justify-items:center; width:100%; max-width:540px; color:white; gap:24px; }
-.capture.page:has(.start) > .top :is(.circle,strong) { background:#25172c80; color:white; }
-.capture.page:has(.start) > .top strong { padding:8px 18px; border-radius:24px; }
-.optics {
-  --diameter: min(62vw,31dvh,380px);
-  width:var(--diameter); aspect-ratio:1; margin:clamp(24px,6dvh,70px) auto; display:grid; place-items:center; position:relative;
-  border-radius:50%; background:radial-gradient(ellipse at 54% 66%,#efc6a8 0,#e98661 16%,#632f53 38%,#312238 62%,#211528 63% 64%,#684452 65%,#282238 70%);
-  box-shadow:0 0 0 1px #fff5,0 0 0 11px #fff1,0 0 0 12px #fff4,0 18px 65px #220f2e66, inset 0 0 26px #fda767;
-}
-.optics::before, .optics::after,.optics i { content:''; position:absolute; border-radius:50%; }
-.optics::before { inset:-16%; background:repeating-conic-gradient(#ffffff85 0 .32deg, transparent .34deg 5deg); mask:radial-gradient(closest-side,transparent 94%,black 95% 99%,transparent 100%); }
-.optics::after { inset:10%; border:1px solid #fff6; box-shadow:inset 0 16px 30px #ffb39330,0 -2px 4px #fff5; background:linear-gradient(149deg,#ffffff6e,#ffc8bc08 42% 72%,#fff4); }
-.optics i { inset:26%; background:radial-gradient(ellipse at 33% 29%,#ffeac5,#edaf8888 5%,#59304955 15%,#170f2e 39%,#332443 61%,#906379 76%); box-shadow:0 4px 20px #23142a,0 0 0 1px #ffffff70,0 0 0 9px #27152e63,0 0 0 10px #ffffff29; }
-.capture:has(.captureHistory) .optics { --diameter:min(46vw,23dvh,285px); margin-block:4dvh; }
-.capture .openLens .optics { --diameter:min(67vw,36dvh,420px); }
-.capture .openLens > .takeShot { display:inline-flex; align-items:center; gap:12px; background:#fff6ee; color:#4b2834; font-weight:600; padding:12px 32px; border-radius:42px; font-size:18px; }
-.openLens svg { width:23px; height:23px; }
-.capture .start > small, .capture .start > [role=status], .whereFirst > p { color:#fff2ed; line-height:1.6; }
+.capture .start :is(small,p) { color:#f8e4e1; line-height:1.6; }
 .capture .start > small { margin-top:20px; }
-.capture .start > .basic { padding:13px 24px; background:#25182f80; }
+.capture .start .basic { padding:13px 24px; background:#ffffff15; }
 .crossroads,.whereFirst { width:min(100%,480px); margin:auto; }
-.choiceTickets { display:grid; margin:0 auto; gap:12px; }
-.capture .choiceTickets button {
-  display:flex; align-items:center; justify-content:space-between; gap:14px; margin:0; min-height:80px;
-  background:#fffbf5f2; color:#37212d; padding:16px 20px; text-align:left; border-radius:21px; box-shadow:0 5px 30px #16082617;
-}
-.capture .choiceTickets button + button { background:#25182f99; color:white; box-shadow:inset 0 0 0 1px #fff4; backdrop-filter:blur(18px); }
-.choiceTickets span { flex:1; }
-.choiceTickets b { font-size:clamp(17px,2vw,22px); font-weight:600; }
-.capture .start .choiceTickets small { display:block; margin:4px 0 0; color:inherit; opacity:.82; font-size:13px; }
-.choiceTickets svg { stroke-width:1.55; }
-.whereFirst .searchLocation { margin:0 auto 16px; position:relative; background:#21132899; color:white; border:1px solid #fff2; border-radius:22px; padding:18px; }
+.whereFirst .searchLocation { margin:0 auto 16px; position:relative; background:#21132875; color:white; border:1px solid #fff2; border-radius:22px; padding:18px; }
 .whereFirst .line { justify-content:center; }
 .capture .whereFirst .searchLocation .basic { margin:0; padding:11px; color:#422634; background:#fff7ee; }
 .capture .whereFirst .searchLocation :is(.shotHeading,strong) { color:inherit; }
+.capture .whereFirst .searchLocation [role=alert] { color:#ffcfb9; }
+.capture .whereFirst .searchLocation dialog { color:var(--ink-cocoa); }
 .capture .captureHistory { max-width:480px; margin:clamp(16px,3dvh,40px) auto 0; }
 .capture .captureHistory .contactStrip strong { font-family:inherit; font-weight:500; }
 .capture .captureHistory .contactStrip time,.capture .captureHistory header button { color:#dacdd7; }
@@ -43,20 +18,8 @@
 .capture .captureHistory header [aria-pressed=true]::after { background:#ffb091; }
 .capture .captureHistory .contactStrip img { border-radius:13px; box-shadow:0 4px 14px #0002; }
 @media(min-width:840px) {
-  .crossroads { width:min(90%,980px); display:grid; grid-template-columns:1.15fr 1fr; align-items:center; gap:6vw; min-height:52dvh; }
-  .choiceTickets { width:100%; gap:18px; }
-  .capture .choiceTickets button { padding:23px 28px; }
-  .capture .choiceTickets button:hover { transform:translateX(6px); }
-  .capture .crossroads .optics { --diameter:min(29vw,36dvh,350px); }
   .capture .captureHistory { max-width:950px; width:86%; margin-top:0; }
   .captureHistory .contactStrip a { flex-basis:145px; }
-}
-@media(prefers-reduced-motion:no-preference) {
-  .optics::before { animation:meter 42s linear infinite; }
-  .optics i { animation:focusLens 5s ease-in-out alternate infinite; }
-  @keyframes meter { to { rotate:1turn; } }
-  @keyframes focusLens { to { scale:1.15; translate:2% -2%; } }
-  .capture .shotFinder { animation:enterLens .42s var(--isle-out); }
 }
 .pocketDraft figure { margin:0; min-width:0; }
 .pocketDraft figure > img { max-width:100%; max-height:34dvh; margin:auto; object-fit:contain; border-radius:18px; }
@@ -69,28 +32,143 @@
 }
 .pocketDraft .shotDetails > small { align-items:flex-start; margin:3px 0; line-height:1.65; color:var(--quiet); font-size:13px; }
 .pocketDraft .shotDetails > small svg { margin-top:3px; }
+
 .landmarkPicker > div { display:flex; overflow-x:auto; gap:8px; padding:8px 0; }
 .landmarkPicker button { flex:none; display:flex; align-items:center; gap:3px; padding:8px 11px; background:#f4e8d2; border-radius:15px; color:#67412c; font-size:13px; }
 .landmarkPicker button[aria-pressed=true] { color:white; background:#256759; }
 .landmarkPicker input { width:100%; color:#27304a; background:#fff; margin-bottom:6px; }
-.capture .start .isleSheet .cardText small { color:#344164; margin:6px 0; font-size:13px; }
+.capture .start .isleSheet .cardText :is(small,p) { color:#344164; margin:6px 0; font-size:13px; }
+.capture .start .isleSheet .cardText p[role=alert] { color:#963b25; }
 .landmarkPicker ~ .shotMap { height:clamp(165px,31dvh,340px); }
+.capture.page:has(.start) { color:var(--pine); background:transparent; }
+.capture.page:has(.start) > .top strong,.capture.page .start > small,.capture.page .start > .textBtn,
+.capture.page .whereFirst p,.capture.page .captureHistory :is(header button,.contactStrip time,header button[aria-pressed=true]) { color:var(--pine); }
+.capture.page:has(.start) > .top .circle,.capture.page .start > .basic,
+.capture.page .choiceTickets button + button { background:var(--vellum); color:var(--pine); box-shadow:var(--lift); }
+.firstShot h1 { font:700 clamp(25px,5vw,36px)/1.3 var(--title); margin:0 0 28px; }
+.pickedPrint { width:min(61vw,32dvh); aspect-ratio:1; object-fit:contain; background:#fffbef; border:9px solid #fffbef; border-bottom-width:24px; box-shadow:0 11px 24px #492d1938; rotate:-4deg; margin:4dvh auto; border-radius:5px; }
+.capture .whereFirst .pickedPrint { width:min(45vw,23dvh); }
+.capture .whereFirst .searchLocation { background:var(--vellum); color:var(--pine); }
+.capture.page .captureHistory { margin-top:30px; }
+@media(prefers-reduced-motion:no-preference) {
+  .pickedPrint { animation:develop .42s ease-out; }
+  @keyframes develop { from { opacity:0; transform:translateY(-14px) rotate(8deg); } }
+}
+/* Polished metal, coated glass and a second, moving reflection of the same shore. */
+.capture .firstShot .optics {
+
+  --coat:#ffd399; --shade:#844d3e; --enamel:#273735;
+  position:relative; display:block; width:var(--diameter); aspect-ratio:1;
+  margin:0 auto; border-radius:50%;
+  background:conic-gradient(from 18deg,#795644,#ffe0b1 10%,#8c6455 20%,#4b3530 28%,#eaa573 42%,#fff6d2 51%,#72513f 61%,#33272d 70%,#dfaf7d 80%,#ffefcd 91%,#795644);
+  box-shadow:0 0 0 1px #fff8,0 0 0 9px #ffffff26,0 0 0 10px #ffffff80,0 16px 33px -10px #4524317a,0 0 54px 12px #ffca8433;
+  touch-action:manipulation;
+}
+html[data-sky=sunset] .firstShot .optics { --coat:#ffbb95; --shade:#ac5346; --enamel:#482933; }
+html[data-sky=night] .firstShot .optics { --coat:#eeae97; --shade:#7c5267; --enamel:#231e33; }
+
+.optics::before,.optics::after,.frontGlass,.innerLens,.glassLight,.engraving,.coastReflection {
+  content:""; position:absolute; border-radius:50%; pointer-events:none;
+}
+.optics::before {
+  inset:-13%; background:repeating-conic-gradient(currentColor 0 .28deg,transparent .4deg 4deg);
+  mask:radial-gradient(closest-side,transparent 96%,#000 96.5% 99%,transparent); opacity:.56;
+}
+.optics::after {
+  inset:1.7%; background:linear-gradient(140deg,#fff3,transparent 52%,#ffbb823d),var(--enamel);
+  box-shadow:inset 0 0 0 1px #200f09,inset 0 0 0 3px #ffffff40, inset 0 -5px 12px #0006;
+}
+.engraving { inset:0; width:100%; height:100%; z-index:1; fill:#ffe7bf; font:500 8px system-ui; letter-spacing:2.6px; text-anchor:middle; }
+.frontGlass {
+  display:block; inset:10%; overflow:hidden; z-index:2;
+  background:radial-gradient(ellipse at 56% 84%,var(--coat),var(--shade) 34%,#382835 59%,#0f1422 70%);
+  box-shadow:inset 1px 4px 9px #080710af, 0 0 0 1px #ffe7d09c, 0 0 0 5px #08081766,0 0 0 6px #ffffff36;
+}
+.frontGlass::before { content:""; position:absolute; inset:8%; border:1px solid #ffebcf52; border-radius:50%; box-shadow:0 -3px 12px #ffbc8547, inset 0 0 22px #140c29; }
+.innerLens { inset:19%; background:radial-gradient(ellipse at 30% 21%,#fff7dd 0,#edba9377 4%,#452d4988 15%,#121423 39%,#2b253c 64%,var(--shade) 81%);
+  box-shadow:0 4px 16px #080717bf,0 0 0 1px #e7bda9a6,0 0 0 8px #160e2399,0 0 0 9px #ffecc942;
+}
+.coastReflection { inset:0; width:100%; opacity:.36; transform:translate(var(--gx,0%),var(--gy,0%)); transition:transform .56s ease-out; }
+.glassLight {
+  inset:-8%; background:radial-gradient(ellipse 45% 26% at 44% 18%,#ffeadd88,transparent),linear-gradient(139deg,#fff8 7%,transparent 42% 72%,#ffdfb138);
+  transform:translate(calc(-1 * var(--gx,0%)),calc(-1 * var(--gy,0%))); transition:transform .42s ease-out;
+}
+@media(prefers-reduced-motion:no-preference) {
+  .optics::before { animation:meter 92s linear infinite; }
+  .innerLens { animation:focusLens 6s ease-in-out alternate infinite; }
+  .optics:active .frontGlass { scale:.95; }
+  @keyframes meter { to { rotate:1turn; } }
+  @keyframes focusLens { to { scale:1.07; translate:1% -1%; } }
+}
+
+.capture.page .captureHistory { color:var(--pine); }
+.capture.page .captureHistory header::after { background:linear-gradient(90deg,var(--line),transparent); }
+.capture.page .captureHistory p { color:var(--dusk); }
+.capture.page .captureHistory .contactStrip a { border-radius:11px; }
+.capture.page .captureHistory .contactStrip :is(strong,time) { text-shadow:0 1px 5px var(--sunlit); }
+.capture.page .firstShot h1 { font-weight:600; letter-spacing:.05em; }
+.capture.page .optics .engraving text { fill:#fff0cb; }
+.capture .crossroads {
+  --diameter:min(52vw,24svh,290px);
+  --ease:cubic-bezier(.2,.76,.18,1);
+  max-width:428px; display:flow-root;
+}
+.capture .lensSeat {
+  position:relative; height:var(--diameter); margin:clamp(30px,5.5svh,78px) auto 0;
+}
+.capture .crossroads .optics[aria-hidden=true] { cursor:default; opacity:1; }
+.capture .crossroads .shotFinder {
+  position:absolute; z-index:3; top:0; left:50%; translate:-50% 0;
+  width:var(--diameter); height:100%; border-radius:50%; opacity:0; pointer-events:none;
+  box-shadow:0 10px 34px #39251629; background:radial-gradient(ellipse at 44% 25%,#473945,#131320 74%);
+}
+.capture .crossroads .shotFinder video { opacity:0; transition:opacity .3s; }
+.capture .shotFinder[data-ready=true] video { opacity:1; }
+.capture .shotFinder[data-ready=false] > svg { opacity:.3; }
+.capture .crossroads[data-step=camera] .lensSeat {height:clamp(230px,49svh,510px);margin-top:14px}
+.capture .crossroads[data-step=camera] .optics {opacity:0}
+.capture .crossroads[data-step=camera] .shotFinder {width:100%;opacity:1;border-radius:26px;pointer-events:auto}
+.capture .crossroads .lensCopy {
+  margin-top:calc(var(--diameter) * .16 + 10px); display:grid; align-content:center; gap:8px;
+  min-height:70px; margin-bottom:12px;
+}
+.capture .lensCopy h1 {margin:0; font-size:clamp(23px,4.4vw,32px);line-height:1.32}
+.capture .crossroads .lensCopy p,.capture .crossroads p[role=alert] {margin:0 auto;color:var(--dusk);font-size:13px;text-wrap:balance}
+.capture .crossroads[data-step=camera] .lensCopy {min-height:34px;margin:8px 0}
+.capture .crossroads[data-step=camera] h1 {font:500 14px system-ui}
+.capture .crossroads .textBtn {color:var(--pine);font-size:14px}
+.capture .choiceTickets {display:grid;gap:11px;width:min(88%,276px);margin-inline:auto}
+.capture .crossroads .choiceTickets button {
+  display:flex;align-items:center;justify-content:center;gap:9px;padding:0 22px;margin:0;min-height:47px;
+  font:550 15px system-ui;letter-spacing:.055em;border-radius:32px;
+  background:var(--vellum);color:var(--pine);box-shadow:inset 0 1px 0 #ffffff52,0 4px 14px #6528101f;
+}
+.capture .crossroads[data-step=scope] .choiceTickets button {justify-content:flex-start;padding-inline:clamp(16px,6vw,27px)}
+.capture .crossroads .choiceTickets button:first-child {
+  color:#fff9f1;background:linear-gradient(175deg,#c76545,#a6412a);box-shadow:inset 0 1px #ffe6cb80,0 4px 16px #873a262e;
+}
+.capture .choiceTickets span {margin-left:auto;border-left:1px solid color-mix(in srgb,currentColor 25%,transparent);padding-left:16px;font:400 12px system-ui;letter-spacing:.05em;opacity:.92}
+.capture .crossroads .choiceTickets svg {stroke-width:1.65}
+.capture .crossroads .choiceTickets button:active {transform:scale(.98)}
+.capture .recentShots {display:grid;grid-template-rows:1fr}
+.capture .recentShots > * {min-height:0;min-width:0;width:min(100%,480px);overflow:hidden}
+.capture .recentShots[inert] {grid-template-rows:0fr;visibility:hidden;opacity:0}
+.capture .recentShots[inert] > * {margin-block:0}
+@media(min-width:840px) {
+  .capture.page .captureHistory {max-width:480px;margin-top:28px}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .capture .lensSeat,.capture .crossroads .lensCopy {transition:height .52s var(--ease),min-height .52s var(--ease),margin .52s var(--ease)}
+  .capture .lensSeat .optics[aria-hidden],.capture .lensSeat .optics {transition:opacity .3s}
+  .capture .crossroads .shotFinder {transition:width .52s var(--ease),border-radius .52s var(--ease),opacity .32s}
+  .capture .crossroads .lensCopy h1,.capture .lensCopy p,.capture .choiceTickets {animation:focusText .36s var(--ease) backwards}
+  .capture .choiceTickets {animation-delay:.045s}
+  .capture .recentShots {transition:opacity .24s,grid-template-rows .4s,visibility .28s}
+  .capture .recentShots > * {transition:margin .32s}
+  @keyframes focusText {from{opacity:0;translate:0 7px;filter:blur(2px)}}
+}
 
 @media (min-width:840px) {
-  .whereFirst, .capture .start:has(.openLens, .shotFinder) {
-    display:grid; grid-template-columns:minmax(0,1.2fr) minmax(320px,1fr); gap:0 6vw;
-    width:min(92%,1040px); max-width:none; min-height:65dvh; align-content:center;
-  }
-  .whereFirst .optics, .capture .start :is(.openLens,.shotFinder) {
-    grid-column:1; grid-row:1 / span 6; align-self:center; justify-self:center;
-  }
-  .whereFirst > :not(.optics), .capture .start:has(.openLens,.shotFinder) > :not(.openLens,.shotFinder) { grid-column:2; }
-  .whereFirst .optics { --diameter:min(32vw,39dvh,370px); }
-  .whereFirst .searchLocation { align-self:end; width:100%; margin-bottom:0; }
-  .capture .whereFirst > p { margin:16px auto 0; max-width:95%; }
-  .capture .start .shotFinder { width:100%; height:clamp(280px,54dvh,540px); }
-  .capture .start > .basic { align-self:end; min-width:220px; font-size:17px; }
-  .capture .start > .shotShutter, .capture .start > [role=alert] { align-self:end; }
   .pocketDraft figure > img { max-height:60dvh; box-shadow:0 9px 28px #401c241a; }
   .pocketDraft .shotNotes textarea { min-height:clamp(110px,16dvh,200px); }
   .pocketDraft .shotDetails > small { font-size:14px; }

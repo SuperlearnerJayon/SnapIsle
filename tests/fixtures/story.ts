@@ -12,6 +12,9 @@ import { flowerShop, ginkgo } from './story-models';
 
 /** 另行加载可互动的故事，空库和最小接口用例不依赖这些数据。 */
 async function story() {
+  // 演示模型由本脚本在同一事务内填入，无需联网或启动真实建模服务。
+  process.env.SNAPISLE_MODEL3D_WORKER = 'external';
+  process.env.SNAPISLE_SUBJECT_CHECK = 'off';
   await seed();
   const store = getStore();
   const { db } = store;

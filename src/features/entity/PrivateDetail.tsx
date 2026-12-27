@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Pencil } from 'lucide-react';
-import type { EditPrivatePhoto, MemoryDetail, PrivatePhoto, UpdateCollectionRequest } from '@/contracts/types';
+import type { EditPrivatePhoto, MemoryDetail, Memory, PersonalEntity, PrivatePhoto, UpdateCollectionRequest } from '@/contracts/types';
 import { api, message } from '@/client/api';
 import { dateText, Loading, Sheet } from '@/ui/common';
 import { PhotoNotes, PrivateNames } from '../capture/PrivateFields';
@@ -15,7 +15,14 @@ import './personal.css';
 import './story.css';
 import './album.css';
 
-export function PrivateDetail({ id, canTrace, canName }: { id: string; canTrace: boolean; canName: boolean }) {
+export function PrivateDetail({ id, canTrace, canName, inline = false, update: sync, paging }: {
+  id: string; canTrace: boolean; canName: boolean; inline?: boolean;
+  update?: (item: PersonalEntity, changed?: Memory) => void;
+  paging?: { index: number; count: number; go: (next: number) => void };
+}) {
+  const Root = inline ? 'section' : 'main';
+  const [from, origin] = useState('archive');
+  useEffect(() => { origin(new URLSearchParams(location.search).get('from') || 'archive'); }, []);
   const router = useRouter();
   const [data, display] = useState<MemoryDetail>();
   const [selected, select] = useState(id);
@@ -46,7 +53,8 @@ export function PrivateDetail({ id, canTrace, canName }: { id: string; canTrace:
     wait(true);
     warn('');
     try {
-      await (await api()).updateCollection(item.personalEntityId, body);
+      const result = await (await api()).updateCollection(item.personalEntityId, body);
+      sync?.(result.personalEntity);
       await reload();
       return true;
     } catch (e) {
@@ -58,21 +66,24 @@ export function PrivateDetail({ id, canTrace, canName }: { id: string; canTrace:
     const updated = await (await api()).editPrivatePhoto(selected, changes);
     ++revision.current;
     display(updated);
+    sync?.(updated.personalEntity, updated.memory);
     warn('');
   }
   const cover = item?.primaryMemoryId === selected;
   const rendering = item?.modelStatus === 'PENDING' || item?.modelStatus === 'GENERATING';
-  return <main className="page entityPage sharedJournal privateJournal">
-    <StoryTop from="archive" privatePhoto />
-    <PhotoLight url={photo?.media.thumbUrl} />
+  return <Root className="page entityPage sharedJournal privateJournal">
+    {!inline && <StoryTop from={from} privatePhoto />}
+    {!inline && <PhotoLight url={photo?.media.thumbUrl} />}
     {item && photo ? <div className="journalSpread">
       <section className="journalLeft publicStory" aria-label="私藏照片时间线">
-        <PhotoReel photos={photos} index={index} privateName={item.privateName} turn={i => select(photos[i].memoryId)} />
+        <PhotoReel paging={paging} photos={photos} index={index} privateName={item.privateName} turn={i => select(photos[i].memoryId)} />
       </section>
       <section className="journalRight" id="personal">
         <CollectionTools item={item} patch={patch} busy={busy}
           suggest={canName ? choose => <PrivateNames src={photo.media.originalUrl} outline={photo.outline} choose={choose} /> : undefined} />
-        <ModelControl item={item} reload={reload} />
+        <ModelControl update={sync} item={item} reload={reload} uncollect={() => {
+          if (!busy && window.confirm('取消收藏？拍摄记录会保留。')) void patch({ collected: false });
+        }} />
         <div className="privateNote" key={selected}>
           <div className="line">
             <time dateTime={photo.takenAt}>{dateText(photo.takenAt)} · 手记</time>
@@ -89,7 +100,7 @@ export function PrivateDetail({ id, canTrace, canName }: { id: string; canTrace:
         {failure && <p role="alert">{failure}</p>}
       </section>
     </div> : <Loading error={failure} retry={reload} />}
-  </main>;
+  </Root>;
 }
 
 function EditNotes({ photo, update, close }: {

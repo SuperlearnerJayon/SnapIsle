@@ -12,11 +12,11 @@
   padding-bottom: calc(98px + var(--safe));
 }
 .capture .start {
-  animation: shotUnfold 300ms ease-out;
+  animation: lensReveal 300ms ease-out;
 }
-.capture .start .shotShutter {
-  background: #ffab7f;
-  color: #3a1c24;
+@keyframes lensReveal { from { opacity:0 } }
+.capture .start .primary {
+  background: #ef5c39;
   margin-bottom: 16px;
 }
 .capture .start .primary:active {
@@ -230,7 +230,6 @@
   margin-top: 14px; padding-inline: 22px; background: #ffffff12; box-shadow: inset 0 1px #ffffff2e;
 }
 .capture .start[data-camera=false] { max-width: none; }
-@keyframes enterLens { from { clip-path:circle(26%); } to { clip-path:circle(80%); } }
 .shotGrid {
   position: absolute;
   inset: 0;

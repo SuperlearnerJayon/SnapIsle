@@ -42,6 +42,9 @@ function openStore(): Store {
         coinsAvailable INTEGER NOT NULL DEFAULT 0 CHECK (coinsAvailable >= 0),
         coinsFrozen INTEGER NOT NULL DEFAULT 0 CHECK (coinsFrozen >= 0)
       );
+      CREATE TABLE IF NOT EXISTS portraits (
+        owner TEXT PRIMARY KEY REFERENCES users(userId), portraitId TEXT UNIQUE NOT NULL, image BLOB NOT NULL
+      );
       CREATE TABLE IF NOT EXISTS media (mediaId TEXT PRIMARY KEY, mime TEXT NOT NULL);
     `);
     db.exec(accountSchema);

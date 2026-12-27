@@ -19,5 +19,5 @@ export async function myIsland() {
   }
   const focus = new URLSearchParams(location.search).get('open');
   const target = focus ? islandOf(world, focus) : localStorage.getItem('snap:active');
-  return { items, world, target };
+  return { items, world, target, dates: new Map(data.items.map(p => [p.personalEntityId, p.createdAt])) };
 }

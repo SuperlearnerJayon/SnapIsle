@@ -9,7 +9,7 @@ import { fleetMarkers } from './markers';
 import { layoutFor, angle, presetSites, placementHeight, changedPresets } from './layout';
 import * as T from 'three';
 let entered = false;
-export function createWalk(canvas, slots, onPick, light, { context, world, active: isle, boatMarker, onBoat, arrivalId }) {
+export function createWalk(canvas, slots, onPick, light, { context, world, active: isle, boatMarker, onBoat, arrivalId, onGround }) {
   const themes = {
     meadow: ['#b7cd6f', '#ffc48c', '#f8bf4c'],
     pets: ['#d7d771', '#ffb983', '#ed8159'],
@@ -723,6 +723,45 @@ export function createWalk(canvas, slots, onPick, light, { context, world, activ
     nightLamps.at(-1).position.set(-0.48, 1.1, 1.38);
   }
 
+  // One sprite texture for every unread update. Do not add a point light per model.
+  const glowCanvas = document.createElement('canvas');
+  glowCanvas.width = glowCanvas.height = 96;
+  const brush = glowCanvas.getContext('2d');
+  if (!brush) throw Error('无法创建灯光纹理');
+  const halo = brush.createRadialGradient(48, 48, 0, 48, 48, 48);
+  halo.addColorStop(0, '#ffffef');
+  halo.addColorStop(.12, '#ffed95');
+  halo.addColorStop(.38, '#ffb73587');
+  halo.addColorStop(1, '#ff891000');
+  brush.fillStyle = halo;
+  brush.fillRect(0, 0, 96, 96);
+  const lampMap = new T.CanvasTexture(glowCanvas);
+  const lightMat = new T.SpriteMaterial({ map: lampMap, depthWrite: false, transparent: true });
+  let glowing = new Set(), hasMail = false, dockAt = 0;
+  for (const [id, actor] of actors) {
+    const fire = group(actor.root);
+    anim.push(() => { fire.visible = glowing.has(id) && !editing; });
+    const height = actor.current.height;
+    for (let i = 0; i < 6; i++) {
+      const spark = new T.Sprite(lightMat);
+      fire.add(spark);
+      const windowLight = !i && actor.site.slot.kind === 'cafe';
+      anim.push(t => {
+        if (!fire.visible) return;
+        const phase = i * 2.4 + t * .68;
+        if (windowLight) spark.position.set(-.4, 1, 1.4);
+        else spark.position.set(sin(phase) * 1.16, height * .83 + .44 + .48 * sin(i * 5 + t), cos(phase) * 1.16);
+        spark.scale.setScalar((windowLight ? 2.2 : .53) * (.84 + .16 * cos(phase * 3)));
+      });
+    }
+  }
+  anim.push(t => {
+    // The regular ferry makes the last stretch towards the jetty with a letter.
+    const remaining = hasMail && !reduced ? max(0, 1 - (t - dockAt) / 2.4) : 0;
+    boat.position.z = 4.86 + 6 * remaining ** 2;
+    boat.position.x = 5 * remaining ** 2;
+  });
+
   const step = 0.36 * scale;
   /** @param {{root: T.Group}} [mover] */
   function free(x, z, mover = hero) {
@@ -854,15 +893,27 @@ export function createWalk(canvas, slots, onPick, light, { context, world, activ
     actor.root.rotation.y = pose.rotationY;
     if (actor.body) actor.turn = pose.rotationY;
   }
-  function edit(enabled) {
+  let previousView;
+  let locked = false, easingHome = false;
+  function edit(enabled, accept = false) {
     if (editing === enabled) return;
     blur();
+    if (enabled) previousView = { yaw, pitch, zoom, follow, lookAtArrival };
+    if (accept) {
+      // Commit the exact poses sent to the server, retaining the live meshes and camera.
+      for (const [id, pose] of drafts) {
+        const site = editable.get(id).site;
+        Object.assign(site, pose);
+        if ('slot' in site) site.pinned = true;
+      }
+    }
+    locked = false;
+    easingHome = !enabled && !reduced;
     editing = markers.visible = enabled;
     landing = affection = 0;
     love.visible = false;
     lookAtArrival = follow = disk.visible = false;
     hero.route = [];
-    hero.root.position.set(0.18, 0, 1.35);
     drafts.clear();
     for (const actor of editable.values()) {
       if (actor.target) actor.target.visible = enabled;
@@ -871,9 +922,14 @@ export function createWalk(canvas, slots, onPick, light, { context, world, activ
       if (enabled) drafts.set(actor.site.id, { ...actor.site });
     }
     trimGarden();
-    wantedYaw = 0;
-    targetPitch = enabled ? 1.08 : defaultPitch();
-    wantedZoom = enabled ? editZoom() : 1;
+    if (enabled) {
+      wantedYaw = Math.round(yaw / TAU) * TAU;
+      targetPitch = 1.08;
+      wantedZoom = editZoom();
+    } else {
+      ({ yaw: wantedYaw, pitch: targetPitch, zoom: wantedZoom, follow, lookAtArrival } = previousView);
+      if (accept && !free(hero.root.position.x, hero.root.position.z)) hero.root.position.set(0.18, 0, 1.35);
+    }
     // 减少动态效果时没有镜头过渡，首个点按也要命中新的视角和已复位的摆件。
     if (reduced) {
       cameraStep(0);
@@ -1073,7 +1129,8 @@ export function createWalk(canvas, slots, onPick, light, { context, world, activ
   function cameraStep(dt) {
     if (carrying) return;
     const approaching = intro && clock < 0.95 && !editing;
-    const a = reduced ? 1 : 1 - Math.exp(-dt * (approaching ? 3.2 : 7.2));
+    const a = reduced ? 1 : 1 - Math.exp(-dt * (approaching ? 3.2 : easingHome ? 4.8 : 7.2));
+    if (easingHome && abs(yaw - wantedYaw) + abs(pitch - targetPitch) + abs(zoom - wantedZoom) < .004) easingHome = false;
     yaw += (wantedYaw - yaw) * a;
     zoom += (wantedZoom - zoom) * a;
     pitch += (targetPitch - pitch) * a;
@@ -1130,6 +1187,22 @@ export function createWalk(canvas, slots, onPick, light, { context, world, activ
     }
   }
 
+  // Project a real attachment point; a DOM keepsake stays the same size at every zoom.
+  let attachment;
+  const anchor = new V();
+  function projectCard() {
+    if (!attachment) return;
+    const { el, actor } = attachment;
+    anchor.copy(actor.root.position);
+    anchor.y += actor.current.height + .28;
+    anchor.project(cam);
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    const x = (anchor.x + 1) * w / 2, y = (1 - anchor.y) * h / 2;
+    const left = clamp(x, 118, w - 118);
+    el.style.left = left + 'px';
+    el.style.top = clamp(y, min(222, h - 105), h - 105) + 'px';
+    el.style.setProperty('--tip', clamp(x - left, -84, 84) + 'px');
+  }
   function loop(t) {
     if (dead || document.hidden) return;
     raf = requestAnimationFrame(loop);
@@ -1152,6 +1225,7 @@ export function createWalk(canvas, slots, onPick, light, { context, world, activ
     scene.updateMatrixWorld();
     keepInSight(dt);
     updateMarkers(atPier, zoom, editing);
+    projectCard();
     renderer.render(scene, cam);
     if (!canvas.dataset.rendered) canvas.dataset.rendered = 'true';
   }
@@ -1204,7 +1278,8 @@ export function createWalk(canvas, slots, onPick, light, { context, world, activ
   }
   canvas.onpointerdown = e => {
     boatTap = false;
-    if (e.button > 0) return;
+    if (locked || e.button > 0) return;
+    easingHome = false;
     canvas.setPointerCapture(e.pointerId);
     active.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (active.size > 1) {
@@ -1268,8 +1343,11 @@ export function createWalk(canvas, slots, onPick, light, { context, world, activ
     }
     if (hit?.pier) return harbor();
     if (hit) {
+      const picked = actors.get(hit.id);
+      if (picked && !reduced) picked.pulse = .2;
       onPick(hit.id);
     } else if (point) {
+      onGround?.();
       moveTo(point.x, point.z);
     }
   };
@@ -1329,6 +1407,8 @@ export function createWalk(canvas, slots, onPick, light, { context, world, activ
     for (let g of [...allgeo, ...Object.values(geo), oct, stone]) g.dispose();
     for (let m of [solid, glow, ao, ...targetList.map((o) => o.material)]) m.dispose();
     for (let obj of occluders) obj.fade.dispose();
+    lampMap.dispose();
+    lightMat.dispose();
     weather.dispose();
     fleet.dispose();
     sun.shadow.dispose();
@@ -1355,6 +1435,18 @@ export function createWalk(canvas, slots, onPick, light, { context, world, activ
   }
   return {
     edit, day: weather.day, reset, destroy,
+    lock(value) { if (value) blur(); locked = value; },
+    attach(id, el) {
+      const actor = actors.get(id);
+      attachment = actor && el ? { actor, el } : undefined;
+      projectCard();
+    },
+    zoomByRatio(ratio) { zoomBy(wantedZoom * ratio); },
+    illuminate(ids, mail) {
+      glowing = new Set(ids);
+      if (mail && !hasMail) dockAt = clock;
+      hasMail = mail;
+    },
     positions: () => [...sites.values()].map(site => {
       const { id, x, z, rotationY, behavior } = drafts.get(site.id) ?? site;
       return { id, x, z, rotationY, behavior };

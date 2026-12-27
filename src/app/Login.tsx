@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
-import { ArrowRight, Camera } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { message, server } from '@/client/api';
+import { Brand } from '@/ui/Brand';
 import './login.css';
 
 const changed = 'snap:account-change';
@@ -68,8 +69,8 @@ export function Login() {
 
   return <main className="loginSky">
     <header>
-      <h1><Camera strokeWidth={1.8} />拍拍岛 <small>SnapIsle</small></h1>
-      <p>原来不止我喜欢它。</p>
+      <h1><Brand /></h1>
+      <p>拍下喜欢的事物，遇见也喜欢它的人。</p>
     </header>
     <form method="post" onSubmit={submit} className="loginForm">
       <h2>{registering ? '注册账号' : '密码登录'}</h2>

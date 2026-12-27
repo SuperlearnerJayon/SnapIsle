@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Camera, Compass, Footprints, LocateFixed, Maximize, Users, X, Zap } from 'lucide-react';
+import { ChevronRight, MapPin, Camera, Compass, Footprints, LocateFixed, Maximize, Users, X, Zap } from 'lucide-react';
 import type { MapMarker, MapMode } from '@/contracts/types';
 import { api, message } from '@/client/api';
 import { Nav, Photo, Top, Loading, Sheet } from '@/ui/common';
@@ -45,12 +45,12 @@ function Explore({ start }: { start: Start }) {
         const { items } = await (await api()).memories();
         const match = items.find(e => e.personalEntity.personalEntityId === pin.personalEntityId && e.memory.media.mediaId === pin.photoMedia.mediaId);
         if (!match) throw Error('没有找到这次相遇');
-        router.push('/memory/' + encodeURIComponent(match.memory.memoryId));
+        router.push('/memory/' + encodeURIComponent(match.memory.memoryId) + '?from=map');
       } catch (e) { warn(message(e)); }
     }
   }
   const [dialog, open] = useState(false);
-  const [meeting, meet] = useState(false);
+  const [meeting, meet] = useState<boolean | string>(false);
   const [listing, list] = useState<Listing>();
   const sky = useDaylight();
   const night = sky.light === 'night';
@@ -144,7 +144,7 @@ function Explore({ start }: { start: Start }) {
         return <PhotoPin key={featured.markerId} map={map} pin={featured} selected={featured === picked}
           meet={active(featured)} count={group.length} select={() => {
             if (group.length > 1) list(group.map(p => p.markerId));
-            else inspect(featured);
+            else choose(featured.markerId);
           }} />;
       })}
       <Top title="遇见地图"><Lighting {...sky} /></Top>
@@ -163,8 +163,25 @@ function Explore({ start }: { start: Start }) {
         <button className="mapLocate circle" aria-label="定位我" disabled={!map} onClick={here}><LocateFixed /></button>
       </div>
       <div className="mapFooter">
+        {picked && <section className="mapPeek" key={picked.markerId} aria-label="地点预览">
+          <button className="peekPhoto" onClick={() => inspect(picked)} aria-label="打开照片档案">
+            <Photo src={picked.photoMedia.thumbUrl} />
+          </button>
+          <div>
+            <small>{mode === 'PERSONAL' ? '我的足迹' : mode === 'OVERLAP' ? '我们都收藏了' : '附近发现'}</small>
+            <b>{picked.title}</b>
+            <small><MapPin size={12}/> {picked.zoneLabel}</small>
+          </div>
+          <button className="mapDismiss" onClick={() => choose(undefined)} aria-label="收起地点预览"><X size={18}/></button>
+          <footer>
+            {active(picked) && <button onClick={() => meet(picked.entityId || true)}><Zap size={14}/> {progress(active(picked)!)}</button>}
+            <button className="peekGo" onClick={() => inspect(picked)}>
+              {mode === 'PERSONAL' ? '重温相遇' : '查看档案'} <ChevronRight size={15}/>
+            </button>
+          </footer>
+        </section>}
         {geo && <button className="atlasNotice" onClick={() => { ++located.current; setGeo(''); }}>{geo}<X size={14} /></button>}
-        {mapError && !picked && <button className="atlasNotice" disabled={!pins?.length}
+        {mapError && <button className="atlasNotice" disabled={!pins?.length}
           onClick={() => list(pins?.map(p => p.markerId))}>{mapError}</button>}
         {!picked && flashError && <button className="atlasNotice" onClick={refresh}>闪聚更新失败 · 点此重试</button>}
         {scope.mode === 'OVERLAP' && scope.host && pins?.length ? (
@@ -179,7 +196,7 @@ function Explore({ start }: { start: Start }) {
           <div className="mapNote" role="alert">{error}<button onClick={reload}>重试</button></div>
         ) : !pins ? <Loading /> : !pins.length && <div className="mapNote">{emptyMessage}</div>}
       </div>
-      {meeting && <MeetSheet places={places} refresh={refresh} close={() => meet(false)}
+      {meeting && <MeetSheet initialId={typeof meeting === 'string' ? meeting : undefined} places={places} refresh={refresh} close={() => meet(false)}
         focus={pin => {
           meet(false);
           choose(pin.markerId);
@@ -196,7 +213,7 @@ function Explore({ start }: { start: Start }) {
               return (
                 <button className="flashChoice" key={p.markerId} onClick={() => {
                   list(undefined);
-                  inspect(p);
+                  choose(p.markerId);
                 }}>
                   <Photo src={p.photoMedia.thumbUrl} />
                   <span>{p.title}<small>{m?.title || p.zoneLabel}</small></span>

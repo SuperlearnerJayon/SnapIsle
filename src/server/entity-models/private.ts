@@ -14,7 +14,7 @@ export function privateModel({ db }: Store, user: string, id: string, start: boo
       FROM personalEntities p JOIN memories m ON m.memoryId=p.primaryMemoryId AND m.ownerUserId=p.ownerUserId
       LEFT JOIN privateModels job ON job.personalEntityId=p.personalEntityId
       WHERE p.ownerUserId=? AND p.personalEntityId=? AND p.entityId IS NULL`).get(user, id);
-    if (!row) throw new DomainError('NOT_FOUND', '找不到这件私藏');
+    if (!row) throw new DomainError('NOT_FOUND', '找不到这份私人档案');
     return row;
   };
   const result = (row: Row): PrivateModelResponse => ({

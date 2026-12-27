@@ -182,7 +182,7 @@ function Comparison({ earlier, later }: { earlier: AlbumPhoto; later: AlbumPhoto
 
 type AlbumPhoto = Contribution | PrivatePhoto;
 
-/** 公开与私藏共用翻页、拖动和照片对照；仅公开照片带作者和访岛入口。 */
+/** 公开与私人档案共用翻页、拖动和照片对照；仅公开照片带作者和访岛入口。 */
 export function PhotoReel({ photos, index, turn, privateName, pastName, paging }: {
   photos: AlbumPhoto[];
   index: number;
@@ -211,7 +211,7 @@ export function PhotoReel({ photos, index, turn, privateName, pastName, paging }
           </span>}
         </div>}
       {photos.length > 1 ? <PageArrows index={index} count={photos.length} go={turn} /> :
-        paging && <PageArrows {...paging} previous="上一份私藏" next="下一份私藏" />}
+        paging && <PageArrows {...paging} previous="上一份私人档案" next="下一份私人档案" />}
     </div>
     {published && !compare && <div key={current.media.mediaId} className="storyCaption" aria-live="polite">
       <small><Author user={current} /></small>

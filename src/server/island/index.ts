@@ -217,7 +217,7 @@ export function memoryDetail(store: Store, userId: string, memoryId: string): Me
 
 export async function updatePrivatePhoto(store: Store, userId: string, id: string, input: EditPrivatePhoto) {
   const { memory } = readEncounter(store, userId, id);
-  if (memory.entityId !== null) throw new DomainError('NOT_FOUND', '找不到这张私藏照片');
+  if (memory.entityId !== null) throw new DomainError('NOT_FOUND', '找不到这张私人照片');
   const mediaId = memory.media.mediaId;
   let bytes: Buffer | undefined;
   if (input.outline !== undefined) {
@@ -347,7 +347,7 @@ function saveEncounter(
     const result = store.db.prepare(`UPDATE personalEntities SET updatedAt=?, collected=MAX(collected, ?)
       WHERE personalEntityId=? AND ownerUserId=? AND entityId IS NULL`)
       .run(now, Number(input.intent === 'BRING_HOME'), personalEntityId, userId);
-    if (!result.changes) throw new DomainError('NOT_FOUND', '找不到这件私藏');
+    if (!result.changes) throw new DomainError('NOT_FOUND', '找不到这份私人档案');
   }
   const mediaId = save();
   if (input.entityId === null && input.outline) {
@@ -379,7 +379,7 @@ export async function saveToIsland(
   const existing = savedMemoryId(store, userId, input);
   if (existing) return savedResponse(store, userId, existing);
   if (input.privateTarget && ownedCard(store, userId, input.privateTarget).entityId !== null) {
-    throw new DomainError('NOT_FOUND', '找不到这件私藏');
+    throw new DomainError('NOT_FOUND', '找不到这份私人档案');
   }
   const photo = await prepareImage(input.originalImageDataUrl, input.outline);
   const subject = await checkPhoto(photo.thumbnail, input.entityId === null ? 'private' : 'public', !!input.outline);

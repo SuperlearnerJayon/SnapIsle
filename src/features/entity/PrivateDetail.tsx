@@ -75,7 +75,7 @@ export function PrivateDetail({ id, canTrace, canName, inline = false, update: s
     {!inline && <StoryTop from={from} privatePhoto />}
     {!inline && <PhotoLight url={photo?.media.thumbUrl} />}
     {item && photo ? <div className="journalSpread">
-      <section className="journalLeft publicStory" aria-label="私藏照片时间线">
+      <section className="journalLeft publicStory" aria-label="私人照片时间线">
         <PhotoReel paging={paging} photos={photos} index={index} privateName={item.privateName} turn={i => select(photos[i].memoryId)} />
       </section>
       <section className="journalRight" id="personal">

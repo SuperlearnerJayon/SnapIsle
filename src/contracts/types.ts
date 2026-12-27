@@ -345,7 +345,7 @@ export interface GetMemoryResponse {
   personalEntity: PersonalEntity;
 }
 
-/** 仅单条详情展开本人同一私藏的全部照片，按拍摄时间从早到晚。 */
+/** 仅单条详情展开本人同一份私人档案的全部照片，按拍摄时间从早到晚。 */
 export type PrivatePhoto = Memory & { outline?: SubjectOutline };
 export type MemoryDetail = GetMemoryResponse & { privatePhotos?: PrivatePhoto[] };
 export interface EditPrivatePhoto {

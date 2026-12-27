@@ -1,25 +1,163 @@
+/* Horizon and the lighthouse keep their position while the form changes. */
 .loginSky {
-  min-height:100dvh; padding:max(28px,env(safe-area-inset-top)) 22px max(28px,env(safe-area-inset-bottom));
-  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:clamp(28px,6dvh,72px);
-  color:var(--pine); background:radial-gradient(ellipse at 32% 25%,#fff3cd30,transparent 56%),var(--horizon);
+  --sky-top:#91d4dc; --sky-low:#fff0cd; --water:#7fcfc6; --deep:#36879b; --ridge:#608c8e;
+  --portFoam:#fffbd8; --sun:#fffddd; --paperTint:#fffcf3f5; --ink:#204940; --muted:#586b62;
+  --input:#fffcf7; --edge:#8064433b; --action:#205648; --on-action:#fffdf0; --stamp:#bf6344;
+  --shore:64%; --island-x:30%; --island-w:min(58vw,92svh,990px);
+  min-height:max(100svh,630px); position:relative; isolation:isolate; overflow:hidden;
+  display:grid; grid-template-columns:60% 40%; align-items:center; color:var(--ink);
+  padding-block:max(96px,env(safe-area-inset-top)) max(60px,env(safe-area-inset-bottom));
+  background:var(--water);
 }
-.loginSky h1 { display:flex; justify-content:center; margin:0; }
-.loginSky .isleSignature { gap:14px; }
-.loginSky .isleSignature img { width:clamp(64px,7vw,88px); height:auto; }
-.loginSky .isleSignature > span { font:700 clamp(30px,4vw,44px)/1.15 var(--title); }
-.loginSky .isleSignature small { font-size:12px; letter-spacing:.32em; }
-.loginSky header p { margin:18px 0 0; font-size:clamp(14px,1.6vw,19px); line-height:1.6; letter-spacing:.05em; text-align:center; }
+html[data-sky=sunset] .loginSky {
+  --sky-top:#e78a77; --sky-low:#ffe7a9; --water:#efa576; --deep:#955170; --ridge:#99556a;
+  --ink:#5a2f2b; --paperTint:#fff6e7f7; --muted:#75574f; --action:#994534; --stamp:#bb563b;
+}
+html[data-sky=night] .loginSky {
+  --sky-top:#111f42; --sky-low:#846583; --water:#554966; --deep:#142a47; --ridge:#242648;
+  --sun:#fff3cf; --portFoam:#9ec0ce; --ink:#fff2dc; --muted:#e1cfcb; --stamp:#ffac78;
+  --paperTint:#272739ed; --input:#191e32a3; --edge:#f8debb36; --action:#ffc091; --on-action:#44271f;
+}
+.portHeader {
+  display:flex; justify-content:space-between; align-items:center; position:absolute; z-index:2;
+  inset:max(4svh,24px,env(safe-area-inset-top)) clamp(28px,5vw,96px) auto;
+}
+.portHeader h1 { display:flex; }
+.portHeader .isleSignature { color:var(--ink); gap:10px; }
+.portHeader .isleSignature img { width:48px; height:48px; }
+.portHeader .isleSignature > span { font-size:21px; letter-spacing:.08em; }
+.portHeader .isleSignature small { font-size:10px; letter-spacing:.26em; }
+.portHeader .circle { background:var(--paperTint); border-color:var(--edge); box-shadow:0 4px 14px #2e304219; }
+html[data-sky=night] .portHeader .circle svg { color:#ffd899; }
+.portMotto {
+  position:absolute; left:var(--island-x); translate:-50% 0; top:calc(var(--shore) - var(--island-w) * .345 - clamp(120px,19svh,184px));
+  font:600 clamp(32px,min(3.45vw,5.6svh),62px)/1.5 var(--title); letter-spacing:.08em;
+  white-space:nowrap; text-align:center; padding-left:1em; text-shadow:0 2px 16px #fff6cf45;
+}
+.portLandscape { position:absolute; inset:0; z-index:-1; overflow:hidden; pointer-events:none; }
+.portSky {
+  position:absolute; inset:0 0 auto; height:var(--shore);
+  background:radial-gradient(ellipse at 49% 94%,#fff1bd99,transparent 48%),linear-gradient(var(--sky-top),var(--sky-low));
+}
+html[data-sky=night] .portSky {
+  background:radial-gradient(ellipse at 48% 108%,#ffae8273,transparent 44%),linear-gradient(var(--sky-top),var(--sky-low));
+}
+html[data-sky=night] .portSky::before {
+  content:""; position:absolute; inset:0;
+  background-image:radial-gradient(1.6px 1.6px at 14% 16%,#fff4c8,transparent),
+    radial-gradient(1.2px 1.2px at 82% 37%,#fff,transparent),radial-gradient(1px 1px at 37% 87%,#fff9c9,transparent);
+  background-size:143px 119px,93px 107px,71px 79px;
+  mask-image:linear-gradient(black,transparent 95%);
+}
+.portHills { position:absolute; bottom:calc(100% - var(--shore) - 1px); width:100%; height:25%; color:var(--ridge); }
+.portSea {
+  position:absolute; inset:var(--shore) 0 0;
+  background:radial-gradient(ellipse at 46% -12%,#fff4ceaa,transparent 49%),linear-gradient(var(--water),var(--deep));
+  border-top:1px solid #ffefbd80;
+}
+.portSea::after {
+  position:absolute; content:""; inset:0;
+  background:
+    radial-gradient(ellipse 28px 1.3px at 38% 15%,#fff9d380 10%,transparent),
+    radial-gradient(ellipse 43px 1.6px at 11% 53%,#fffcef70 10%,transparent),
+    radial-gradient(ellipse 74px 2px at 87% 73%,#fffadb5e 10%,transparent);
+  background-size:176px 39px, 286px 60px, 380px 98px;
+  opacity:.8;
+}
+.portIsland { position:absolute; left:var(--island-x); top:var(--shore); width:var(--island-w); translate:-50% -57.5%; overflow:visible; }
+.portSun { fill:var(--sun); filter:drop-shadow(0 0 38px #fff6b4); }
+.portClouds { color:#fff9df; opacity:.75; }
+.portBirds { color:var(--ink); opacity:.74; }
+.portBeam { opacity:0; }
+html[data-sky=sunset] .portBeam { opacity:.48; }
+html[data-sky=sunset] .portVillage { filter:sepia(.21) saturate(1.16) hue-rotate(-12deg); }
+html[data-sky=night] .portClouds { opacity:.18; }
+html[data-sky=night] .portVillage { filter:url(#port-dusk); }
+.portGlow { opacity:.48; }
+html[data-sky=sunset] .portGlow { opacity:.82; }
+html[data-sky=night] .portGlow { opacity:1; }
+html[data-sky=night] .portWindows { fill:#ffed98; filter:drop-shadow(0 0 8px #ffac35); }
+html[data-sky=night] .portBeam { opacity:.96; }
+html[data-sky=night] .portSea { background:radial-gradient(ellipse at 46% -12%,#ffd8b657,transparent 45%),linear-gradient(var(--water),var(--deep)); }
 .loginForm {
-  width:min(100%,402px); display:grid; gap:18px; border-radius:30px; padding:clamp(24px,5vw,38px) clamp(22px,5vw,36px) 16px;
-  background:var(--vellum); box-shadow:0 24px 70px #51203338, inset 0 1px 0 #fff5;
+  grid-column:2; justify-self:start; width:min(90%,430px); position:relative;
+  display:grid; gap:21px; padding:clamp(30px,3.1vw,48px) clamp(28px,3.2vw,48px) 22px;
+  background:var(--paperTint); border-radius:30px; border:1px solid var(--edge);
+  box-shadow:0 28px 75px -25px #20192f52,0 4px 12px #4831210d,inset 0 1px #ffffff47;
+  backdrop-filter:blur(24px);
 }
-.loginForm h2 { margin:0 0 4px; font:600 23px var(--title); }
-.loginForm label { display:grid; gap:8px; font-size:14px; font-weight:550; }
-.loginForm input:not([type='range']) { font-weight:400; background:#fffdf7; color:#352d28; outline-color:var(--seal); }
-.loginForm .primary { background:var(--pine); color:var(--sunlit); font-size:16px; margin-top:6px; }
-.loginForm .textBtn { margin-top:-10px; color:var(--pine); }
-.loginForm [role=alert] { color:var(--seal); margin:0; font-size:14px; }
-@media (min-width:840px) {
-  .loginSky { flex-direction:row; gap:clamp(60px,11vw,194px); }
-  .loginSky h1 { justify-content:flex-start; }
+.loginTitle { position:relative; display:flex; align-items:center; margin-bottom:6px; }
+.loginTitle h2 { font:700 clamp(28px,2.4vw,36px)/1.4 var(--title); margin:0; letter-spacing:.075em; }
+.portStamp { position:absolute; right:-5px; width:90px; color:var(--stamp); rotate:-9deg; opacity:.82; }
+.portStamp path,.portStamp circle { stroke-width:1.4; }
+.loginField { display:grid; gap:9px; min-width:0; }
+.loginField label { font-size:14px; letter-spacing:.07em; font-weight:550; }
+.loginField > div { display:flex; align-items:center; gap:11px; padding:0 5px 0 16px; background:var(--input);
+  border:1px solid var(--edge); color:var(--muted); border-radius:15px; min-height:51px; }
+.loginField > div:focus-within { border-color:var(--action); box-shadow:0 0 0 3px color-mix(in srgb,var(--action) 12%,transparent); }
+.loginField input:not([type=range]) { border:0; outline:0; padding:12px 0; border-radius:0; background:none; color:var(--ink); font-size:16px; }
+.loginField input::placeholder { color:var(--muted); opacity:.75; font-size:14px; }
+.loginField svg { stroke-width:1.7; }
+.loginField button { flex:none; width:42px; height:42px; display:grid; place-items:center; border-radius:50%; }
+.loginForm .enterIsle {
+  display:flex; align-items:center; justify-content:center; gap:12px; min-height:52px; margin-top:7px;
+  background:var(--action); color:var(--on-action); border-radius:28px; font-weight:600; letter-spacing:.12em;
+  box-shadow:0 6px 13px -7px #1b373d75,inset 0 -2px #140d2314;
+}
+.switchAccount { display:flex; justify-content:center; align-items:center; color:var(--muted); font-size:14px; margin-top:-10px; }
+.switchAccount button { color:var(--ink); font-weight:650; min-height:42px; padding:0 6px; }
+.loginForm [role=alert] { color:var(--seal); margin:-8px 0 -14px; font-size:14px; }
+@media (max-width:819px) {
+  .loginSky {
+    --island-x:50%; --island-w:min(96vw,48svh,550px);
+    --hero-height:max(calc(162px + var(--island-w) * .56),100svh - 398px);
+    --shore:calc(var(--hero-height) - var(--island-w) * .23);
+    padding:var(--hero-height) 16px max(22px,env(safe-area-inset-bottom));
+    grid-template-columns:100%; align-items:start; min-height:100svh;
+  }
+  .portHeader { inset:max(16px,env(safe-area-inset-top)) 21px auto; }
+  .portHeader .isleSignature img { width:38px; height:38px; }
+  .portHeader .isleSignature > span { font-size:17px; }
+  .portHeader .isleSignature small { font-size:8px; }
+  .portHeader .circle { width:38px; height:38px; }
+  .portMotto { top:calc(var(--shore) - var(--island-w) * .345 - 88px); font-size:clamp(21px,5.7vw,27px); line-height:1.42; }
+  .portHills { height:14%; }
+  .loginForm { grid-column:1; width:min(100%,430px); justify-self:center; gap:15px; padding:25px 24px 12px; border-radius:25px; }
+  .loginTitle h2 { font-size:26px; }
+  .portStamp { width:76px; }
+  .loginField { gap:7px; }
+  .loginField > div { min-height:47px; }
+  .loginForm .enterIsle { margin-top:4px; min-height:48px; }
+  .switchAccount { margin-top:-7px; }
+}
+@media (max-width:819px) and (max-height:749px) {
+  .loginSky {
+    --island-w:min(88vw,44svh);
+    --hero-height:max(calc(123px + var(--island-w) * .56),100svh - 368px);
+    padding-bottom:max(12px,env(safe-area-inset-bottom));
+  }
+  .portMotto { padding:0; top:calc(var(--shore) - var(--island-w) * .345 - 48px); font-size:min(4.6vw,22px); letter-spacing:.025em; }
+  .portMotto br { display:none; }
+  .loginForm { gap:12px; padding:20px 22px 8px; }
+  .loginTitle { margin-bottom:2px; }
+}
+@media (max-width:819px) and (max-height:640px) {
+  .loginSky { --island-w:min(78vw,36svh); --hero-height:max(calc(112px + var(--island-w) * .56),100svh - 340px); }
+  .portHeader { top:max(10px,env(safe-area-inset-top)); }
+  .portMotto { top:calc(var(--shore) - var(--island-w) * .345 - 42px); }
+  .loginForm { gap:9px; padding:16px 20px 6px; }
+  .loginField { gap:4px; }
+  .loginTitle h2 { font-size:23px; }
+  .portStamp { width:62px; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .portBoat { animation:portRock 5s ease-in-out infinite alternate; transform-origin:735px 406px; }
+  .portClouds { animation:portDrift 28s ease-in-out alternate infinite; }
+  .portSea::after { animation:portGlint 11s ease-in-out alternate infinite; }
+  .loginForm .enterIsle svg { transition:translate .25s; }
+  .loginForm .enterIsle:hover svg { translate:5px 0; }
+  .loginField > div { transition:border-color .2s,box-shadow .2s; }
+  @keyframes portRock { from { transform:rotate(-3deg); } to { transform:translateY(-4px) rotate(3deg); } }
+  @keyframes portDrift { to { transform:translateX(32px); } }
+  @keyframes portGlint { to { background-position:20px 0,-50px 0,70px 0; opacity:.6; } }
 }

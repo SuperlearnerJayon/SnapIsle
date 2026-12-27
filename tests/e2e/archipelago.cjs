@@ -42,11 +42,11 @@ if (!base || new URL(base).hostname !== '127.0.0.1') throw Error('Use disposable
   try {
     await a.goto('/capture');
     await a.getByRole('button', {name:/^在附近遇见/}).click();
+    await btn('使用当前位置').click();
     const [chooser] = await Promise.all([a.waitForEvent('filechooser'), btn('从相册选择').click()]);
     await shot('lens');
     const identified = a.waitForResponse(r => r.url().endsWith('/api/ai/identify'));
     await chooser.setFiles(await require('./sample.cjs')('E18'));
-    await btn('使用当前位置').click();
     const res = await identified;
     const sent = res.request().postDataJSON();
     assert.deepEqual(Object.keys(sent).sort(), ['cropImageDataUrl', 'location']);

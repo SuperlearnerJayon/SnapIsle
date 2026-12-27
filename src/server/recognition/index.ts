@@ -26,7 +26,7 @@ function present(
   }).sort((a, b) => b.confidence - a.confidence);
 
   if (result.status === 'INCONCLUSIVE' || (result.status === 'NO_MATCH' && recallLimit?.dense)) {
-    throw new DomainError('IDENTIFY_INCONCLUSIVE', '还无法排除相似对象，请再拍一张细节或先私存');
+    throw new DomainError('IDENTIFY_INCONCLUSIVE', '还无法排除相似对象，请再拍一张细节，或先保存到私人档案');
   }
   let status = result.status;
   if (status === 'MATCHED' && (!result.features.marks.length ||

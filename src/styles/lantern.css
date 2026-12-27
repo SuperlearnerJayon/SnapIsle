@@ -64,7 +64,6 @@ html[data-sky=night] .capture.page .pocketDraft>small { color:var(--pine); }
 html[data-sky=night] .capture.page .shotNotes :is(textarea,input)::placeholder { color:#d2c2b6; }
 html[data-sky=night] .capture.page .pocketDraft figure img { background:#191924; }
 html[data-sky=night] .capture.page .shotDraft dialog .textBtn { color:var(--leaf); }
-html[data-sky=night] .capture .whereFirst p { color:var(--pine); }
 html[data-sky=night] .entityPage .photoLight img { opacity:.04; }
 
 .isleSignature img { object-fit:contain; width:35px; height:35px; }

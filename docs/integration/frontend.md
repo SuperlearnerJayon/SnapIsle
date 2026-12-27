@@ -15,12 +15,14 @@ API 用例使用独立数据库。浏览器用例需能由 Node 解析的 Playwr
 
 | 初始状态 | `tests/e2e/` 下的用例 |
 | --- | --- |
-| 空库 | `capture-memory.cjs`、`atmosphere.cjs`、`island-keepsakes.cjs` |
+| 空库 | `welcome.cjs`、`capture-memory.cjs`、`atmosphere.cjs`、`island-keepsakes.cjs` |
 | 独立测试库，先执行 `pnpm test:seed` | `archive-map.cjs`、`integrated.cjs`、`map-meet.cjs`、`discovery.cjs` |
 | 独立测试库，先执行 `pnpm test:story` | `lantern.cjs` |
 | 独立测试库、回环模型服务与真实任务进程 | `archipelago.cjs` |
 
-优先用 `lantern` 检查拍拍岛整合版。它通过注册接口创建隔离账号，覆盖岛上保存、绘本目录、吸附、留言、私藏手记、续拍、今昔对照、地图预览、双指揉捏、个人资料与相机。公开识图流程在拍照或选图后再确认拍摄地。旧的界面用例仍可能依赖早期布局。
+用 `welcome` 验证登录页在手机和桌面上的布局、注册、光照偏好、错误重试和跨标签页登录状态同步。
+
+优先用 `lantern` 检查拍拍岛整合版。它通过注册接口创建隔离账号，覆盖岛上保存、绘本目录、吸附、留言、私人档案手记、续拍、今昔对照、地图预览、双指揉捏、个人资料与相机。公共档案先确认拍摄地，再拍照或选图。私人档案无需位置。旧的界面用例仍可能依赖早期布局。
 
 在项目根目录运行第一终端的命令
 

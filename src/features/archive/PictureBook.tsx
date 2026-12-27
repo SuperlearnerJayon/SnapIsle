@@ -132,7 +132,7 @@ export function PictureBook({ entries, page, turn, update, vision }: {
                 <p>{other?.caption || (other ? dateText(other.takenAt) + '，也有人拍下了它。' : memory?.note ||
                   (item.publicCurrentName && item.publicCurrentName !== item.privateName
                   ? '大家叫它「' + item.publicCurrentName + '」' : item.entityId ? '等待下一次相遇。' : '这一页，只留给自己。'))}</p>
-                <small>{other ? (other.caption ? '— ' : '摄影 · ') + other.authorNickname : item.entityId ? '拍拍岛' : <><LockKeyhole size={12} /> 我的私藏</>}</small>
+                <small>{other ? (other.caption ? '— ' : '摄影 · ') + other.authorNickname : item.entityId ? '拍拍岛' : <><LockKeyhole size={12} /> 仅自己可见</>}</small>
               </div>
             </div>
           </div>

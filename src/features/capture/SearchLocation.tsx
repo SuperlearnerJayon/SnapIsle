@@ -4,15 +4,15 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '@/client/api';
 import type { GeoPoint, MapMarker } from '@/contracts/types';
 import { Sheet } from '@/ui/common';
-type Props = { targetId?: string | null; point: GeoPoint | null; change: (next: GeoPoint | null) => void };
+type Props = { targetId?: string | null; change: (next: GeoPoint) => void };
 
-export function SearchLocation({ point, change, targetId }: Props) {
+export function SearchLocation({ change, targetId }: Props) {
   const [choosing, setChoosing] = useState(false);
   const [waiting, setWaiting] = useState(false);
   const [error, setError] = useState('');
   const gps = useRef(0);
   useEffect(() => () => { gps.current++; }, []);
-  function update(next: GeoPoint | null) {
+  function update(next: GeoPoint) {
     gps.current++;
     setWaiting(false);
     setError('');
@@ -45,28 +45,17 @@ export function SearchLocation({ point, change, targetId }: Props) {
     );
   }
   return (
-    <section className="searchLocation">
-      <div className="shotHeading">
-        <strong>在哪里遇到它的？</strong>
-      </div>
-      {point ? (
-        <button className="basic" onClick={() => update(null)}>
-          <MapPin size={16} />{point.source === 'GPS' ? '当前位置' : '手选点位'} · {coordinates(point)} · 移除位置
+    <section className="searchLocation" aria-label="确认拍摄地点">
+      <div className="line">
+        <button className="basic" disabled={waiting} onClick={locate}>
+          <LocateFixed size={16} />{waiting ? '定位中…' : '使用当前位置'}
         </button>
-      ) : (
-        <>
-          <div className="line">
-            <button className="basic" disabled={waiting} onClick={locate}>
-              <LocateFixed size={16} />{waiting ? '定位中…' : '使用当前位置'}
-            </button>
-            <button className="basic" onClick={() => {
-              gps.current++;
-              setWaiting(false);
-              setChoosing(true);
-            }}><MapPinned size={16} />地图选点</button>
-          </div>
-        </>
-      )}
+        <button className="basic" onClick={() => {
+          gps.current++;
+          setWaiting(false);
+          setChoosing(true);
+        }}><MapPinned size={16} />地图选点</button>
+      </div>
       {error && <p role="alert">{error}</p>}
       {choosing && <PointPicker targetId={targetId} close={() => setChoosing(false)} confirm={(point) => {
         setChoosing(false);

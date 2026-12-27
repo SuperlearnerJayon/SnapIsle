@@ -65,7 +65,9 @@ export async function startModel(marked?: number) {
     try {
       let body = '';
       for await (const chunk of req) body += chunk;
-      const { messages } = JSON.parse(body);
+      const { messages, model, stream } = JSON.parse(body);
+      assert.equal(model, 'gpt-6.3-astra');
+      assert.equal(stream, true);
       const content = JSON.stringify(await respond(messages));
       res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ choices: [{ message: { content } }] }));
     } catch (error) {

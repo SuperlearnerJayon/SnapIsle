@@ -21,11 +21,11 @@ test('公开档案的订阅与照片权限', async t => {
   const library = '/api/me/collections';
   const entity = '/api/entities/E17';
   const { memory, personalEntity } = await a.json<SaveToIslandResponse>(library, 'POST', {
-    entityId: 'E17', originalImageDataUrl: green, intent: 'BRING_HOME', idempotencyKey: 'first',
+    entityId: 'E17', originalImageDataUrl: green, intent: 'BRING_HOME', location: { lat: 30.5362, lng: 114.3641, zoneLabel: '校门', source: 'GPS' }, idempotencyKey: 'first',
   });
   async function publish(idempotencyKey: string) {
     const own = await b.json<SaveToIslandResponse>(library, 'POST', {
-      entityId: 'E17', originalImageDataUrl: orange, intent: 'BRING_HOME', idempotencyKey,
+      entityId: 'E17', originalImageDataUrl: orange, intent: 'BRING_HOME', location: { lat: 30.5362, lng: 114.3641, zoneLabel: '校门', source: 'GPS' }, idempotencyKey,
     });
     return (await b.json<PublishContributionResponse>(`${entity}/contributions`, 'POST', {
       memoryId: own.memory.memoryId,

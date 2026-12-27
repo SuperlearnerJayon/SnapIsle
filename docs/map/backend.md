@@ -8,7 +8,7 @@ type MapQuery =
   | { mode: 'OVERLAP'; entityId: string[]; bbox?: string };
 ```
 
-- `GET /api/map?mode=PERSONAL`：每份个人条目取本人 `takenAt` 最新且有位置的相遇，照片和坐标来自同一条，不要求已收藏或上岛。纯私人相遇也能上图，`entityId` 可为 `null`；没有位置或只有 `NONE` 的相遇仍可在档案馆回看。查找时临时使用的片区／点位不等于已保存的相遇地点。
+- `GET /api/map?mode=PERSONAL`：每份收藏取本人 `takenAt` 最新且有位置的记忆，照片和坐标来自同一条。纯私人收藏也能上图，`entityId` 可为 `null`；没有位置或只有 `NONE` 的收藏仅留在岛上。
 - `GET /api/map?mode=PUBLIC&bbox=114.35,30.52,114.39,30.55`：展示公共大名、粗略位置和有效公开封面。三种模式都可省略 `bbox`，传时按「西,南,东,北」（经度、纬度、经度、纬度）筛选输出坐标，包含边界。坐标越界、顺序错误或非重叠模式带 `entityId` 均返回 `400`。
 - `PUBLIC` 和 `OVERLAP` 都只用公共信息，`personalEntityId: null`。撤回封面后刷新换图，撤回最后一张则移除点位，[档案](../archive/backend.md)和名字保留。仅 `OVERLAP` 返回 `isOverlapShared: true`，其余为 `false`。
 

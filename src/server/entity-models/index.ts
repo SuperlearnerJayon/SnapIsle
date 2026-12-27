@@ -2,20 +2,16 @@ import { randomUUID } from 'node:crypto';
 import type { EntityModelResponse } from '@/contracts/types';
 import type { Store } from '@/server/db';
 import { DomainError } from '@/server/errors';
-import { modelSettings } from './provider';
-import { workerAvailable } from './health';
+import { requireModelQueue } from './mode';
 
 type ModelRow = Omit<EntityModelResponse, 'spec'> & { spec: string | null };
 
-export function getModel(store: Store, entityId: string): EntityModelResponse {
-  const { db } = store;
+export function getModel({ db }: Store, entityId: string): EntityModelResponse {
   const row = db.prepare<[string], ModelRow>(`
     SELECT e.entityId, COALESCE(m.status, 'IDLE') AS status, m.jobId, m.spec, m.errorCode
     FROM entities e LEFT JOIN entityModels m USING(entityId) WHERE e.entityId = ?`).get(entityId);
   if (!row) throw new DomainError('NOT_FOUND', '找不到这个公共档案');
-  return { ...row, spec: row.spec === null ? null : JSON.parse(row.spec),
-    ...(['PENDING', 'GENERATING'].includes(row.status) ? { workerAvailable: workerAvailable(store) } : {}),
-  };
+  return { ...row, spec: row.spec === null ? null : JSON.parse(row.spec) };
 }
 
 export function requestModel(store: Store, userId: string, entityId: string): EntityModelResponse {
@@ -32,10 +28,12 @@ export function requestModel(store: Store, userId: string, entityId: string): En
       'SELECT mediaId FROM publicReferences WHERE entityId = ?',
     ).get(entityId);
     if (!source) throw new DomainError('CONFLICT', '请先公开一张照片');
-    try { modelSettings(process.env); }
-    catch { throw new DomainError('MODEL_UNAVAILABLE', '建模服务尚未配置，本次未加入队列。可以继续使用照片外观。'); }
+    requireModelQueue();
+    const jobId = randomUUID();
     db.prepare(`INSERT OR REPLACE INTO entityModels(entityId, jobId, mediaId, status)
-      VALUES (?, ?, ?, 'PENDING')`).run(entityId, randomUUID(), source.mediaId);
+      VALUES (?, ?, ?, 'PENDING')`).run(entityId, jobId, source.mediaId);
+    // 只有真正发起该次建模的人拥有发布权，复用结果不会改变归属。
+    db.prepare('INSERT INTO modelAuthors(jobId,creator) VALUES (?,?)').run(jobId,userId);
     return getModel(store, entityId);
   }).immediate();
 }

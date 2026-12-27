@@ -8,8 +8,8 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "typecheck:scene": "tsc -p tsconfig.scene.json",
-    "seed": "tsx scripts/seed.ts",
-    "reset:demo": "tsx scripts/reset-demo.ts",
+    "test:seed": "tsx tests/fixtures/seed.ts",
+    "test:story": "tsx tests/fixtures/story.ts",
     "test:api": "tsx --test tests/api/*.test.ts"
   },
   "dependencies": {

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 320 240">
+  <defs>
+    <linearGradient id="dusk" x2="0" y2="1"><stop stop-color="#243a67"/><stop offset=".75" stop-color="#dd8591"/></linearGradient>
+    <linearGradient id="window" x2="0" y2="1"><stop stop-color="#ffb440"/><stop offset="1" stop-color="#fff3ac"/></linearGradient>
+    <pattern id="canopy" width="38" height="37" patternUnits="userSpaceOnUse"><path fill="#f9dec0" d="M0 0h38v37H0z"/><path fill="#c84738" d="M0 0h19v37H0z"/></pattern>
+    <g id="flowers"><path fill="#b45a49" d="M-16 0h32l-4 23h-24z"/><path fill="#783c3d" d="M-18 0h36v7h-36z"/>
+      <g fill="#176258"><circle cy="-10" r="17"/><circle cx="-14" cy="-5" r="9"/><circle cx="11" cy="-8" r="13"/></g>
+      <g fill="#ff9478"><circle cx="-8" cy="-13" r="5"/><circle cx="8" cy="-6" r="4"/><circle cx="13" cy="-17" r="5"/></g>
+      <g fill="#ffdaa3"><circle cx="3" cy="-20" r="4"/><circle cx="-3" cy="-6" r="3"/></g></g>
+  </defs>
+  <path fill="url(#dusk)" d="M0 0h320v240H0z"/><path fill="#ffefba" d="M270 16a16 16 0 1 0 16 21 15 15 0 0 1-16-21"/>
+  <path fill="#52617b" d="M0 93l17-23 24 23v17l20-19 24 17 150-9 39-25 24 20 22-27v102H0z"/>
+  <path fill="#2b4753" d="M0 137q85-20 155 7t165-11v74H0z"/><path fill="#575475" d="M0 181h320v59H0z"/>
+  <ellipse fill="#302947" cx="159" cy="199" rx="128" ry="15"/>
+  <path fill="#e4b485" d="M61 75h199v120H61z"/><path fill="#6d3440" d="M81 111h98v60H81zm111-5h46v89h-46z"/>
+  <path fill="url(#window)" d="M88 118h39v44H88zm46 0h38v44h-38zm65-3h32v49h-32z"/>
+  <path stroke="#8e4e48" stroke-width="3" d="M80 135h98m-69-20v48m44-48v48m62-48v48"/>
+  <path fill="#743549" d="M55 74l39-37h131l42 37z"/><path fill="#9f4650" d="M56 74l43-32h119l44 32z"/>
+  <path fill="url(#canopy)" d="M49 102l14-29h195l14 29v5H49z"/>
+  <g fill="#ffefa9"><circle cx="60" cy="108" r="3"/><circle cx="100" cy="108" r="3"/><circle cx="140" cy="108" r="3"/><circle cx="180" cy="108" r="3"/><circle cx="220" cy="108" r="3"/><circle cx="260" cy="108" r="3"/></g>
+  <use href="#flowers" x="58" y="175"/><use href="#flowers" x="93" y="177"/><use href="#flowers" x="261" y="177"/>
+  <path stroke="#542e31" stroke-width="5" d="M172 166v32m-23 0h46m-48-32h50"/><path fill="#fff6d2" d="M165 155h10v9h-10z"/>
+  <path stroke="#fbb888" stroke-linecap="round" opacity=".45" stroke-width="3" d="M201 209h35m-58 7h44m-26 5h12m-107-10h20"/>
+</svg>

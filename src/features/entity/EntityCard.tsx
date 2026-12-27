@@ -1,167 +1,303 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
-import { ArrowUpRight, LockKeyhole, MapPin, Maximize2 } from 'lucide-react';
+import { StoryComments } from './StoryComments';
+
+import { useEffect, useState } from 'react';
+import {
+  LockKeyhole, MapPin,
+  Maximize2,
+  Heart,
+  ImagePlus,
+  ChevronRight,
+} from 'lucide-react';
 import Link from 'next/link';
 import type { PersonalEntity, UpdateCollectionRequest } from '@/contracts/types';
-import { usePathname } from 'next/navigation';
-
+import { useSearchParams } from 'next/navigation';
+import { PhotoTimeline, Subscription } from './PhotoTimeline';
+import { DiscussionGroup } from './ArchiveTools';
+import { useDetail } from './useDetail';
 import './story.css';
-import Squeeze, { ToyButton } from './Squeeze';
-import { preview, api, server, message } from '@/client/api';
-import { useResource } from '@/client/useResource';
+import { api, message } from '@/client/api';
 import { dateText, Photo, Sheet, Loading } from '@/ui/common';
-
-import { PrivateSticker } from './ArchiveTools';
+import type { EntityName } from '@/contracts/types';
 import { ModelControl, CollectionTools } from './PersonalTools';
-import { LinkMemory } from './LinkMemory';
+import { StoryTop, PhotoLight } from './StoryTop';
 import './personal.css';
-export function EntityCard({
-  item: initial,
-  close,
-  memoryId,
-  fromBook = false,
-}: {
-  item: PersonalEntity;
-  close: (changed: boolean, removed?: boolean) => void;
-  memoryId?: string;
-  fromBook?: boolean;
+import './album.css';
+import { Wishes } from '../actions/Wishes';
+export function EntityDetail({ id, from, contribution, inline = false, update }: { update?: (item: PersonalEntity) => void;
+  inline?: boolean;
+  id: string;
+  from: string | null;
+  contribution: string | null;
 }) {
-  const [zoom, setZoom] = useState(false),
-    [toy, squeeze] = useState(false),
-    [updated, setUpdated] = useState<PersonalEntity>(),
-    [busy, wait] = useState(false),
-    [failure, warn] = useState(''),
-    [notice, notify] = useState('');
-  const pathname = usePathname();
-  const id = memoryId || initial.primaryMemoryId;
-  const { data, error, reload } = useResource(
-    useCallback(async () => {
-      const res = await (await api()).memory(id);
-      if (res.memory.personalEntityId !== initial.personalEntityId || res.memory.memoryId !== id)
-        throw new Error('没有找到对应的照片');
-      return res;
-    }, [id, initial.personalEntityId]),
-  );
-  const item = updated ?? data?.personalEntity ?? initial;
-  async function patch(body: UpdateCollectionRequest) {
-    if (busy) return false;
-    wait(true);
-    warn('');
-    notify('');
-    try {
-      const { personalEntity } = await (await api()).updateCollection(item.personalEntityId, body);
-      setUpdated(personalEntity);
-      if (body.privateName) notify('私名已保存。');
-      else if (body.collected !== undefined)
-        notify(body.collected ? '已加入收藏。' : '已取消收藏，相遇和公开副本都保留。');
-      else notify(body.onIsland ? '已放上岛。' : '已从岛上收起，原来的位置会保留。');
-      return true;
-    } catch (e) {
-      warn(message(e));
-      return false;
-    } finally {
-      wait(false);
-    }
-  }
-  async function link(entityId: string, key: string) {
-    wait(true);
-    warn('');
-    notify('');
-    try {
-      const result = await server.link(item.personalEntityId, entityId, key);
-      setUpdated(result.personalEntity);
-      notify('已关联，照片仍然只对你可见。');
-    } finally {
-      wait(false);
-    }
-  }
-  // 关闭时等到写入完成再刷新，避免旧的列表响应覆盖刚提交的操作。
-  const [closing, setClosing] = useState(false);
+  const { data, error, reload, selected, select } = useDetail(id, contribution);
+  const params = useSearchParams();
+  const memoryId = params.get('memory');
+  const Root = inline ? 'section' : 'main';
+  const [naming, nominate] = useState(false);
+  const [name, setName] = useState(''),
+    [note, write] = useState(''),
+    [shareMemory, setShareMemory] = useState(''),
+    [share, showShare] = useState(false),
+    [sending, wait] = useState(false),
+    [msg, status] = useState(''),
+    [large, zoom] = useState('');
   useEffect(() => {
-    if (closing && !busy) {
-      setClosing(false);
-      close(!!updated, updated?.onIsland === false);
-    }
-  }, [closing, busy, close, updated]);
-  const memory = data?.memory;
-  return (
-    <Sheet
-      title={item.privateName}
-      close={() => (busy ? setClosing(true) : close(!!updated, updated?.onIsland === false))}
-    >
-      {memory ? (
-        <>
-          <div className="privateFrame">
-            {toy ? (
-              <Squeeze memoryId={id} />
-            ) : (
-              <button
-                className={'cover ' + (zoom ? 'zoom' : '')}
-                aria-label="查看完整原片"
-                onClick={() => setZoom(!zoom)}
-              >
-                <Photo src={memory.media.originalUrl} alt={item.privateName} />
-                <Maximize2 size={18} />
-              </button>
-            )}
-            {!preview && !toy && <ToyButton onClick={() => squeeze(true)} />}
-          </div>
-          <div className="cardText">
-            {toy && (
-              <button className="toyToggle" onClick={() => squeeze(false)}>
-                看原片
-              </button>
-            )}
-            <div className="meta">
-              <LockKeyhole size={13} /> 我的原片 <span>·</span> {dateText(memory.takenAt)}
-            </div>
-            {memory.location && (
-              <div className="meta">
-                <MapPin size={14} />
-                {memory.location.zoneLabel}
-              </div>
-            )}
-            {memory.note && <p>{memory.note}</p>}
-            <CollectionTools item={item} patch={patch} busy={busy} islandMemory={fromBook ? id : undefined} />
-            {failure && <p role="alert">{failure}</p>}
-            {notice && (
-              <p className="personalNotice" role="status">
-                {notice}
-              </p>
-            )}
-            {item.entityId ? (
-              <>
-                <small>大家叫它「{item.publicCurrentName}」</small>
-                <Link
-                  className="primary"
-                  href={
-                    '/e/' +
-                    encodeURIComponent(item.entityId) +
-                    (pathname === '/archive' ? '?from=archive' : '')
-                  }
-                >
-                  看看它的后来 <ArrowUpRight size={18} />
-                </Link>
-                {!preview && <ModelControl id={item.entityId} />}
-                {!preview && (
-                  <PrivateSticker
-                    entity={{
-                      entityId: item.entityId,
-                      currentName: item.publicCurrentName || item.privateName,
-                    }}
-                  />
-                )}
-              </>
-            ) : preview ? (
-              <small>仅自己可见 · 还没关联公共档案</small>
-            ) : (
-              <LinkMemory memory={memory} link={link} busy={busy} />
-            )}
-          </div>
-        </>
-      ) : (
+    if (!msg || share) return;
+    const timer = setTimeout(() => status(''), msg.length > 14 ? 4500 : 2300);
+    return () => clearTimeout(timer);
+  }, [msg, share]);
+  useEffect(() => {
+    if (!data || inline) return;
+    const target = memoryId && from !== 'capture' ? 'personal' : null;
+    if (target) document.getElementById(target)?.scrollIntoView({ block: 'start' });
+  }, [!!data, params, inline, from, memoryId]);
+  if (!data)
+    return (
+      <Root className="page">
+        {!inline && <StoryTop from={from} contribution={contribution} />}
         <Loading error={error} retry={reload} />
+      </Root>
+    );
+  const e = data.entity;
+  const activePhoto = data.contributions.find(c => c.contributionId === selected && c.status === 'ACTIVE');
+  function toPhoto() {
+    if (inline) document.getElementById('storyStart')?.scrollIntoView();
+    else window.scrollTo({ top: 0 });
+  }
+  const viewer = data.viewerPersonal;
+  const nextVote = data.nextVoteAt;
+  const supported = data.names.find(n => n.viewerVoted);
+  const voteDate = nextVote && new Date(nextVote).toLocaleString('zh-CN', {
+    month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false,
+  });
+  const memories = viewer ? [...viewer.memories].sort((a, b) => Number(b.memoryId === memoryId) - Number(a.memoryId === memoryId)) : [];
+  function choice(n: EntityName) {
+    return <button className="nameChoice" aria-pressed={n.viewerVoted} disabled={sending || !!nextVote}
+      onClick={() => vote(n.nameId)} key={n.nameId}>
+      <Heart size={15} fill={n.viewerVoted ? 'currentColor' : 'none'} /><span title={n.name}>{n.name}</span><b>{n.totalLikes}</b>
+    </button>;
+  }
+  async function patch(body: UpdateCollectionRequest) {
+    if (sending || !viewer) return false;
+    wait(true);
+    try {
+      const result = await (await api()).updateCollection(viewer.personalEntity.personalEntityId, body);
+      update?.(result.personalEntity);
+      await reload();
+      return true;
+    } catch (e) { status(message(e)); return false; }
+    finally { wait(false); }
+  }
+  async function vote(existing?: string, remove = false) {
+    if (sending || (!remove && (nextVote || (!existing && !name.trim())))) return;
+    wait(true);
+    status('');
+    try {
+      await (
+        await api()
+      ).vote(
+        id,
+        remove ? {} : existing ? { nameId: existing } : { newName: name.trim() },
+      );
+      setName('');
+      nominate(false);
+      await reload();
+      status(remove ? '收回了这颗心' : '名字记下啦');
+    } catch (x) {
+      if (x instanceof Error && 'code' in x && x.code === 'VOTE_COOLDOWN') await reload();
+      status(message(x));
+    } finally {
+      wait(false);
+    }
+  }
+  async function publish() {
+    wait(true);
+    status('');
+    try {
+      const { contribution } = await (await api()).publish(id, { memoryId: shareMemory, caption: note.trim() });
+      await reload();
+      select(contribution.contributionId);
+      toPhoto();
+      showShare(false);
+      write('');
+      setShareMemory('');
+      status('这张照片已公开到档案');
+    } catch (x) {
+      status(message(x));
+    } finally {
+      wait(false);
+    }
+  }
+  async function revoke(contributionId: string) {
+    if (!window.confirm('撤回这张公开照片？你的私人原片仍会保留。')) return;
+    wait(true);
+    try {
+      await (await api()).revoke(contributionId);
+      if (selected === contributionId) select(null);
+      await reload();
+      status('照片已从公共档案撤回');
+    } catch (x) {
+      status(message(x));
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <Root className="page entityPage sharedJournal" id="storyStart">
+      {!inline && <StoryTop from={from} contribution={contribution} />}
+      {!inline && <PhotoLight url={activePhoto?.media.thumbUrl} />}
+      {error && <button className="textBtn" onClick={reload}>重新加载档案</button>}
+      <div className="journalSpread">
+      <div className="journalLeft">
+      <PhotoTimeline detail={data} selected={selected} select={select} />
+      <div className="photoColophon">
+        <Link href={'/map?entity=' + encodeURIComponent(id)}>
+          <MapPin size={15} />{e.publicLocation.zoneLabel}<ChevronRight size={14} />
+        </Link>
+        <Subscription id={id} revision={e.updatedAt}
+          displayed={data.contributions.find(c => c.contributionId === selected && c.authorUserId !== viewer?.personalEntity.ownerUserId)?.contributionId}
+          show={photo => { select(photo); toPhoto(); }} />
+      </div>
+      </div>
+      <div className="journalRight">
+      <header className="storyTitle">
+        <div>
+          <h1><button aria-label={'给' + e.currentName + '起新名或投票'} onClick={() => { status(''); nominate(true); }}>
+            {e.currentName}<ChevronRight size={17}/>
+          </button></h1>
+          <span><Heart size={14} fill="currentColor" />{e.keeperCount} 人收藏</span>
+        </div>
+      </header>
+      {naming && <Sheet title="大家怎么叫它" close={() => nominate(false)}>
+        <div className="cardText titleEditor">
+          <h2>{nextVote ? '大家怎么叫它' : '你叫它什么？'}</h2>
+          {!nextVote && <div className="loveInput">
+            <input autoFocus maxLength={32} placeholder="给它起个名字" aria-label="新名字" value={name} onChange={x => setName(x.target.value)} />
+            <button className="primary" disabled={!name.trim() || sending} onClick={() => vote()}><Heart size={17} />投票</button>
+          </div>}
+          <small>每个档案每 7 天可投一次，撤回不重置时间。{nextVote ? `${voteDate} 后可以再投。` : '可支持原名，也可换票。'}</small>
+          {data.names.length > 0 && <>{!nextVote && <h3>全部名字</h3>}<div className="moreNames">{data.names.map(choice)}</div></>}
+          {supported && <div className="voteTime">
+            <small>已支持「{supported.name}」</small>
+            <button className="textBtn" disabled={sending} onClick={() => vote(undefined, true)}>收回爱心</button>
+          </div>}
+          {msg && <p role="alert">{msg}</p>}
+        </div>
+      </Sheet>}
+
+      <div className="notebook">
+        <div className="chapterBody">
+      <StoryComments key={id} id={id} comments={data.comments} reload={reload}/>
+      <Wishes key={id} entityId={id} name={e.currentName}
+        initialReply={params.get('chapter') === 'wishes' ? params.get('reply') ?? '' : undefined}/>
+      <ModelControl update={update} entity={e} item={viewer?.personalEntity} reload={reload} />
+      <details className="storyOrigins">
+        <summary>它的来历与曾用名</summary>
+      <DiscussionGroup entity={e} offerEditor={data.canEditQqGroup} refresh={reload} />
+        <section className="storyIdentity">
+        <h2>建档于 {dateText(e.createdAt)}</h2>
+        <p>{e.summary}</p>
+        {data.crownHistory.length > 0 && <ol className="oldNames" aria-label="大名变迁">
+          {data.crownHistory.map(c => <li key={c.crownedAt + c.nameId}>
+            <time>{dateText(c.crownedAt)}</time><b>{c.name}</b>
+          </li>)}
+        </ol>}
+        </section>
+      </details>
+      {viewer && <details className="privateSettings" id="personal" open={!!memoryId}>
+        <summary className="privateSectionTitle"><LockKeyhole size={15}/> 我的相遇 <small>仅自己可见</small><ChevronRight size={15}/></summary>
+        <CollectionTools item={viewer.personalEntity} patch={patch} busy={sending} />
+        {!!memories.length && <>
+              <section className="timelineHead">
+                <h2>我的原片 <em>{viewer.memories.length}</em></h2>
+                {viewer.memories.some((m) => !m.activeContributionId) && (
+                  <button className="basic" onClick={() => {
+                    status('');
+                    write('');
+                    setShareMemory(memories.find((m) => !m.activeContributionId)!.memoryId);
+                    showShare(true);
+                  }}>
+                    <ImagePlus size={17} />分享一张
+                  </button>
+                )}
+              </section>
+              <section className="timeline">
+                {memories.map((memory) => {
+                  const published = memory.activeContributionId;
+                  return (
+                    <article className="memoryCard" key={memory.memoryId}>
+                      <button className="memoryPhoto" aria-label="放大我的原片" onClick={() => zoom(memory.media.originalUrl)}>
+                        <Photo src={memory.media.thumbUrl} />
+                        <span><Maximize2 size={16} /></span>
+                      </button>
+                      <div className="memoryCopy">
+                        <span className="meta">{dateText(memory.takenAt)} · {published ? '已公开副本，备注私密' : '仅自己可见'}</span>
+                        {memory.note && <p>{memory.note}</p>}
+                        {published && <button className="textBtn" disabled={sending} onClick={() => revoke(published)}>
+                          撤回这张公开照片
+                        </button>}
+                      </div>
+                    </article>
+                  );
+                })}
+              </section>
+            </>}
+      </details>}
+        </div>
+      </div>
+      </div>
+      </div>
+      {msg && !share && !naming && (
+        <p className="notice" role="status">
+          {msg}
+        </p>
       )}
-    </Sheet>
+      {share && (
+        <Sheet title="分享照片" close={() => showShare(false)}>
+          <div className="cardText">
+            {msg && <small role="alert">{msg}</small>}
+            <h2>公开这张照片？</h2>
+            <p>公开的是整张照片，包括背景。你的爱称和备注不会公开，副本随时可以撤回。</p>
+            {viewer?.memories.map((m) => (
+              <button
+                key={m.memoryId}
+                className={'sharePick ' + (m.memoryId === shareMemory ? 'selected' : '')}
+                disabled={!!m.activeContributionId || sending}
+                onClick={() => setShareMemory(m.memoryId)}
+              >
+                <Photo src={m.media.originalUrl} />
+                <span>
+                  {dateText(m.takenAt)}
+                  {m.note && <small>{m.note}</small>}
+                </span>
+                {m.activeContributionId && <small>已公开</small>}
+              </button>
+            ))}
+            <textarea
+              value={note}
+              maxLength={240}
+              onChange={(x) => write(x.target.value)}
+              placeholder="给看到它的人留一句话"
+            />
+            <button
+              className="primary"
+              disabled={
+                sending ||
+                !viewer?.memories.some((m) => m.memoryId === shareMemory && !m.activeContributionId)
+              }
+              onClick={publish}
+            >
+              确认分享照片
+            </button>
+          </div>
+        </Sheet>
+      )}
+      {large && (
+        <Sheet title="查看照片" close={() => zoom('')}>
+          <Photo className="expanded" src={large} />
+        </Sheet>
+      )}
+    </Root>
   );
 }

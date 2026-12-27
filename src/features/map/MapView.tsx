@@ -1,12 +1,13 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
-import { Camera, CheckCircle2, Compass, Footprints, List, LocateFixed, Maximize, Moon, Sun, Users, X, Zap } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { ChevronRight, MapPin, Camera, Compass, Footprints, LocateFixed, Maximize, Users, X, Zap } from 'lucide-react';
 import type { MapMarker, MapMode } from '@/contracts/types';
-import { preview } from '@/client/api';
-import { useDaylight } from '../island/Lighting';
+import { api, message } from '@/client/api';
 import { Nav, Photo, Top, Loading, Sheet } from '@/ui/common';
-import { useFlash, live, progress, FlashSheet } from '../actions/Flash';
+import { useFlash, live, progress } from '../actions/Flash';
+import Lighting, { useDaylight } from '../island/Lighting';
+import { MeetSheet, nearbyPlaces } from './MeetSheet';
 import { Overlap } from './Overlap';
 import { PhotoPin } from './PhotoPin';
 import { fit, groupPins, mountMap, point, type CanvasMap } from './leaflet';
@@ -14,16 +15,18 @@ import { remember, restore, usePins, type Scope } from './usePins';
 import './map.css';
 
 const modes = [
-  ['PUBLIC', '附近发现', Compass], ['PERSONAL', '我的足迹', Footprints], ['OVERLAP', '偏爱重叠', Users],
+  ['PUBLIC', '附近发现', Compass], ['PERSONAL', '我的足迹', Footprints], ['OVERLAP', '共同收藏', Users],
 ] as const;
 
 type Start = ReturnType<typeof restore> & { focus?: string };
-type Listing = 'photos' | 'flash' | string[];
+type Listing = string[];
 
 export default function MapView() {
   const [start, init] = useState<Start>();
   useEffect(() => {
     const focus = new URLSearchParams(location.search).get('entity');
+    const host = new URLSearchParams(location.search).get('with');
+    if (host) return init({ scope: { mode: 'OVERLAP', host } });
     init(focus ? { scope: { mode: 'PUBLIC' }, focus } : restore());
   }, []);
   return start ? <Explore start={start} /> : <Loading />;
@@ -33,31 +36,40 @@ function Explore({ start }: { start: Start }) {
   const [scope, setScope] = useState(start.scope);
   const { mode } = scope;
   const [selected, choose] = useState(start.selected);
+  const router = useRouter();
+  async function inspect(pin: MapMarker) {
+    remember(scope, view, pin.markerId);
+    if (pin.entityId) router.push('/e/' + encodeURIComponent(pin.entityId) + '?from=map');
+    else if (pin.personalEntityId) {
+      try {
+        const { items } = await (await api()).memories();
+        const match = items.find(e => e.personalEntity.personalEntityId === pin.personalEntityId && e.memory.media.mediaId === pin.photoMedia.mediaId);
+        if (!match) throw Error('没有找到这次相遇');
+        router.push('/memory/' + encodeURIComponent(match.memory.memoryId) + '?from=map');
+      } catch (e) { warn(message(e)); }
+    }
+  }
   const [dialog, open] = useState(false);
-  const [enlarged, enlarge] = useState<string>();
+  const [meeting, meet] = useState<boolean | string>(false);
   const [listing, list] = useState<Listing>();
-  const [flashId, show] = useState<string>();
-  const {light,select: chooseSky} = useDaylight();
-  const night = light === 'night';
+  const sky = useDaylight();
+  const night = sky.light === 'night';
   const [mapError, warn] = useState('');
   const [geo, setGeo] = useState('');
   const [map, ready] = useState<CanvasMap>();
   const [view, move] = useState(start.view);
-  const [moved, markMoved] = useState(false);
   const target = useRef<HTMLDivElement>(null);
   const first = useRef(!start.view);
   const { pins, error, expired, reload } = usePins(scope);
   const { rows, refresh, error: flashError } = useFlash();
   const active = (p: MapMarker) => rows.find(m => m.entityId === p.entityId && live(m));
   const picked = pins?.find(p => p.markerId === selected);
-  const flash = pins?.find(p => p.markerId === flashId);
-  const meet = picked && active(picked);
-  const needsShare = mode === 'OVERLAP' && !scope.share && !preview;
+  const needsShare = mode === 'OVERLAP' && !scope.share && !scope.host;
   const located = useRef(0);
 
   useEffect(() => {
     const cleanup = mountMap(target.current!, start.view, {
-      ready, moved: move, dragged: () => markMoved(true), dismiss: () => choose(undefined), failed: warn,
+      ready, moved: move, dragged: () => choose(undefined), dismiss: () => choose(undefined), failed: warn,
     });
     return () => { ++located.current; cleanup(); };
   }, [start]);
@@ -74,8 +86,6 @@ function Explore({ start }: { start: Start }) {
   useEffect(() => {
     if (expired) {
       choose(undefined);
-      enlarge(undefined);
-      show(undefined);
       list(undefined);
       remember({ mode: 'OVERLAP' }, view);
     } else remember(scope, view, selected);
@@ -83,28 +93,25 @@ function Explore({ start }: { start: Start }) {
 
   function change(next: Scope) {
     choose(undefined);
-    enlarge(undefined);
-    show(undefined);
     list(undefined);
-    markMoved(false);
     setScope(next);
   }
   function current(next: MapMode) {
-    if (next === 'OVERLAP' && !preview) open(true);
+    if (next === 'OVERLAP') open(true);
     else if (next !== mode) change({ mode: next });
   }
   function here() {
-    if (!navigator.geolocation) return setGeo('浏览器不支持定位，可拖动地图或从照片列表选地点。');
+    if (!navigator.geolocation) return setGeo('浏览器不支持定位。');
     const operation = ++located.current;
     setGeo('正在定位…');
     navigator.geolocation.getCurrentPosition(({ coords }) => {
       if (operation !== located.current) return;
       choose(undefined);
       map?.setView([coords.latitude, coords.longitude], 16);
-      markMoved(true);
-      setGeo('已回到当前位置，点列表可查看其他地点。');
+
+      setGeo('已回到当前位置。');
     }, () => {
-      if (operation === located.current) setGeo('未获得位置，可拖动地图，或从照片列表选地点。');
+      if (operation === located.current) setGeo('未获得位置。');
     }, { timeout: 6500 });
   }
 
@@ -113,21 +120,13 @@ function Explore({ start }: { start: Start }) {
     // Keep clusters stable while panning; zoom changes their screen distance.
     return groupPins(map, pins);
   }, [map, pins, view?.zoom]);
-  const nearby = map && moved && pins?.filter(pin => {
-    const { x, y } = map.latLngToContainerPoint(point(pin));
-    const size = map.getSize();
-    return x >= 0 && x <= size.x && y >= 0 && y <= size.y;
-  });
-  const choices = listing && pins && (Array.isArray(listing) ? pins.filter(p => listing.includes(p.markerId))
-    : listing === 'flash' ? [...pins].sort((a, b) => Number(!!active(b)) - Number(!!active(a))) : pins);
-  const hints = {
-    PERSONAL: '每件只留最近一次有地点的相遇 · 仅你可见',
-    PUBLIC: '点开一张照片，看看它的后来',
-    OVERLAP: preview ? '样例 · 你和小周的共同收藏' : '只展示双方选中的共同公开档案',
-  };
+  const center = view?.center ?? (map && [map.getCenter().lat, map.getCenter().lng] as const);
+  const places = nearbyPlaces(pins ?? [], center ? [center[0],center[1]] : undefined, rows);
+  const count = places.reduce((n, p) => n + p.meets.length, 0);
+  const choices = listing && pins && pins.filter(p => listing.includes(p.markerId));
   const empty = {
-    PERSONAL: '还没有带地点的相遇。无位置的照片也在档案馆。',
-    PUBLIC: '这里还没有公开照片。拍下你想记住的那一刻吧。',
+    PERSONAL: '暂无足迹。',
+    PUBLIC: '暂无公开照片。',
     OVERLAP: '暂时没有带公开照片的共同收藏。',
   };
   const EmptyIcon = mode === 'PERSONAL' ? Footprints : mode === 'OVERLAP' ? Users : Camera;
@@ -137,7 +136,6 @@ function Explore({ start }: { start: Start }) {
       <p>{empty[mode]}</p>
     </div>
   );
-  const liveCount = rows.filter(live).length;
   return (
     <main className={'mapPage explore' + (night ? ' afterDark' : '')}>
       <div className="mapCanvas" ref={target} aria-label="实拍地图" />
@@ -149,35 +147,46 @@ function Explore({ start }: { start: Start }) {
             else choose(featured.markerId);
           }} />;
       })}
-      <Top title="遇见地图">
-        <button className="circle" aria-label={night ? '地图切换白天' : '地图切换夜晚'} onClick={() => {
-          chooseSky(night ? 'day' : 'night');
-        }}>{night ? <Sun /> : <Moon />}</button>
-      </Top>
+      <Top title="遇见地图"><Lighting {...sky} /></Top>
       <div className="mapModes" role="tablist" aria-label="地图范围">
         {modes.map(([id, label, Icon]) => (
           <button key={id} role="tab" aria-selected={mode === id} onClick={() => current(id)}
-            aria-label={id === 'OVERLAP' ? '重叠的偏爱' : label}><Icon />{label}</button>
+            aria-label={label}><Icon />{label}</button>
         ))}
       </div>
       <div className="mapTools">
-        {!preview && !picked && (
-          <button className="mapFlash" onClick={() => {
-            if (mode !== 'PUBLIC') current('PUBLIC');
-            list('flash');
-          }}>
-            <Zap size={15} fill="currentColor" />{liveCount ? `${liveCount} 场邀约` : '约一约'}
-          </button>
-        )}
-        {!!pins?.length && <button onClick={() => list('photos')}><List size={15} />照片列表</button>}
+        {mode === 'PUBLIC' && <button className="mapFlash" disabled={!map || !pins} onClick={() => meet(true)}>
+          <Zap size={17} fill="currentColor" />附近闪聚{count ? ` · ${count}` : ''}
+        </button>}
         <button className="circle" aria-label="查看全部点位" disabled={!map || !pins?.length}
-          onClick={() => { markMoved(false); choose(undefined); fit(map!, pins!); }}><Maximize /></button>
+          onClick={() => { choose(undefined); fit(map!, pins!); }}><Maximize /></button>
         <button className="mapLocate circle" aria-label="定位我" disabled={!map} onClick={here}><LocateFixed /></button>
       </div>
       <div className="mapFooter">
+        {picked && <section className="mapPeek" key={picked.markerId} aria-label="地点预览">
+          <button className="peekPhoto" onClick={() => inspect(picked)} aria-label="打开照片档案">
+            <Photo src={picked.photoMedia.thumbUrl} />
+          </button>
+          <div>
+            <small>{mode === 'PERSONAL' ? '我的足迹' : mode === 'OVERLAP' ? '我们都收藏了' : '附近发现'}</small>
+            <b>{picked.title}</b>
+            <small><MapPin size={12}/> {picked.zoneLabel}</small>
+          </div>
+          <button className="mapDismiss" onClick={() => choose(undefined)} aria-label="收起地点预览"><X size={18}/></button>
+          <footer>
+            {active(picked) && <button onClick={() => meet(picked.entityId || true)}><Zap size={14}/> {progress(active(picked)!)}</button>}
+            <button className="peekGo" onClick={() => inspect(picked)}>
+              {mode === 'PERSONAL' ? '重温相遇' : '查看档案'} <ChevronRight size={15}/>
+            </button>
+          </footer>
+        </section>}
         {geo && <button className="atlasNotice" onClick={() => { ++located.current; setGeo(''); }}>{geo}<X size={14} /></button>}
-        {mapError && !picked && <span className="atlasNotice" role="status">{mapError}</span>}
-        {!picked && flashError && <button className="atlasNotice" onClick={refresh}>邀约更新失败 · 点此重试</button>}
+        {mapError && <button className="atlasNotice" disabled={!pins?.length}
+          onClick={() => list(pins?.map(p => p.markerId))}>{mapError}</button>}
+        {!picked && flashError && <button className="atlasNotice" onClick={refresh}>闪聚更新失败 · 点此重试</button>}
+        {scope.mode === 'OVERLAP' && scope.host && pins?.length ? (
+          <div className="mapNote"><Users size={16} />和岛主共同收藏了 {pins.length} 件</div>
+        ) : null}
         {needsShare || expired ? (
           <div className="mapNote" role="status">
             {expired ? error : '请重新输入对方的分享码。'}
@@ -185,50 +194,18 @@ function Explore({ start }: { start: Start }) {
           </div>
         ) : error ? (
           <div className="mapNote" role="alert">{error}<button onClick={reload}>重试</button></div>
-        ) : !pins ? <Loading /> : picked ? (
-          <section key={picked.markerId} className="mapPeek">
-            <button className="peekPhoto" aria-label="查看这张照片" onClick={() => enlarge(picked.photoMedia.mediaId)}>
-              <Photo src={picked.photoMedia.thumbUrl} />
-            </button>
-            <div>
-              <small>{mode === 'PERSONAL' ? '我的相遇' : '公开区域'} · {picked.zoneLabel}</small>
-              <b>{picked.title}</b>
-            </div>
-            <button className="mapDismiss" onClick={() => choose(undefined)} aria-label="收起"><X size={18} /></button>
-            <footer>
-              {!preview && picked.entityId && (
-                <button className="peekFlash" data-state={meet?.state} aria-live="polite" onClick={() => show(picked.markerId)}>
-                  {meet?.state === 'READY' ? <CheckCircle2 size={16} /> : <Zap size={14} fill="currentColor" />}
-                  {meet ? '邀约 · ' + progress(meet) : '发起邀约'}
-                </button>
-              )}
-              {picked.entityId ? (
-                <Link href={'/e/' + encodeURIComponent(picked.entityId) + '?from=map'}>打开档案 →</Link>
-              ) : picked.personalEntityId && <Link href={'/archive?' + new URLSearchParams({personal:picked.personalEntityId,from:'map'})}>打开私人档案 →</Link>}
-            </footer>
-          </section>
-        ) : (
-          <div key={mode} className="mapNote" role="status">
-            {nearby && pins.length > 0 && mode === 'PUBLIC' ? (
-              nearby.length ? <button onClick={() => list(nearby.map(p => p.markerId))}>看看这附近 · {nearby.length} 处</button>
-                : <>这附近暂时没有照片<button onClick={() => fit(map!, pins)}>看全部</button></>
-            ) : pins.length ? hints[mode] : emptyMessage}
-            {mode === 'OVERLAP' && !preview && <button onClick={() => open(true)}>调整范围</button>}
-            {!pins.length && mode === 'PERSONAL' && <Link href="/archive">翻开档案馆</Link>}
-            {!pins.length && mode === 'PUBLIC' && <Link href="/capture">拍一拍</Link>}
-          </div>
-        )}
+        ) : !pins ? <Loading /> : !pins.length && <div className="mapNote">{emptyMessage}</div>}
       </div>
-      {picked && enlarged === picked.photoMedia.mediaId && (
-        <Sheet title={picked.title} close={() => enlarge(undefined)}>
-          <Photo key={picked.photoMedia.mediaId} src={picked.photoMedia.originalUrl} className="expanded" alt={picked.title} />
-        </Sheet>
-      )}
+      {meeting && <MeetSheet initialId={typeof meeting === 'string' ? meeting : undefined} places={places} refresh={refresh} close={() => meet(false)}
+        focus={pin => {
+          meet(false);
+          choose(pin.markerId);
+          map?.setView(point(pin), 17, { animate: false });
+        }} />}
       {listing && (
-        <Sheet title={listing === 'flash' ? '地图上的邀约' : '地图照片'} close={() => list(undefined)}>
+        <Sheet title="选择实体" close={() => list(undefined)}>
           <section className="cardText atlasList">
-            <h2>{listing === 'flash' ? '约一约' : Array.isArray(listing) ? '在这一带' : '照片列表'}</h2>
-            <small>{listing === 'flash' ? '免费参加或发起，集合点以活动说明为准。' : hints[mode]}</small>
+            <h2>在这一带</h2>
             {error ? <Loading error={error} retry={reload} /> : !choices ? <Loading /> : !choices.length ? (
               emptyMessage
             ) : choices.map(p => {
@@ -236,21 +213,17 @@ function Explore({ start }: { start: Start }) {
               return (
                 <button className="flashChoice" key={p.markerId} onClick={() => {
                   list(undefined);
-                  markMoved(false);
                   choose(p.markerId);
-                  map?.setView(point(p), Math.max(16, map.getZoom()), { animate: false });
-                  if (listing === 'flash') show(p.markerId);
                 }}>
                   <Photo src={p.photoMedia.thumbUrl} />
                   <span>{p.title}<small>{m?.title || p.zoneLabel}</small></span>
-                  <b data-state={m?.state}>{m ? progress(m) : listing === 'flash' ? '发起' : '查看'}</b>
+                  <b data-state={m?.state}>{m ? progress(m) : '查看'}</b>
                 </button>
               );
             })}
           </section>
         </Sheet>
       )}
-      {flash?.entityId && <FlashSheet id={flash.entityId} name={flash.title} close={() => show(undefined)} changed={refresh} />}
       {dialog && <Overlap close={() => open(false)} compare={(ids, code) => {
         change({ mode: 'OVERLAP', share: { ids, code } });
         open(false);

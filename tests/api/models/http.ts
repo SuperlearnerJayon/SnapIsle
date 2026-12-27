@@ -17,7 +17,7 @@ export function archive(owner: Browser, key: string) {
 
 export function collect(user: Browser, entityId: string, key: string) {
   return user.json<SaveToIslandResponse>('/api/me/collections', 'POST', {
-    intent: 'BRING_HOME', entityId, originalImageDataUrl: blue, privateName: '私人蓝钟', note: '私人纪念日', idempotencyKey: key,
+    intent: 'BRING_HOME', entityId, location: { lat: 30.5362, lng: 114.3641, zoneLabel: '校门', source: 'GPS' }, originalImageDataUrl: blue, privateName: '私人蓝钟', note: '私人纪念日', idempotencyKey: key,
   });
 }
 
@@ -27,10 +27,7 @@ export async function model(user: Browser, id: string, postStatus?: 200 | 202) {
   const response = await user.send(path(id), postStatus ? 'POST' : 'GET');
   assert.equal(response.status, postStatus ?? 200, path(id));
   const value: EntityModelResponse = await response.json();
-  const queued = value.status === 'PENDING' || value.status === 'GENERATING';
-  assert.deepEqual(Object.keys(value).sort(), ['entityId', 'errorCode', 'jobId', 'spec', 'status',
-    ...(queued ? ['workerAvailable'] : [])]);
-  if (queued) assert.equal(typeof value.workerAvailable, 'boolean');
+  assert.deepEqual(Object.keys(value).sort(), ['entityId', 'errorCode', 'jobId', 'spec', 'status']);
   assert.equal(value.entityId, id);
   if (postStatus === 202) assert.ok(['PENDING', 'GENERATING'].includes(value.status));
   if (value.status === 'PENDING' || value.status === 'GENERATING') {

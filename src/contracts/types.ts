@@ -4,13 +4,13 @@
  * 约束：
  * 1. 本文件严禁导入 React、Three.js、SQLite 或任何大模型 SDK。
  * 2. 四个核心 ID 严格区分：
- *    - entityId: 公共实体 ID（如 "E17"），未关联公共档案时为 null。
+ *    - entityId: 公共实体 ID（如 "E17"），私人物件始终为 null。
  *    - personalEntityId: 个人小岛主收藏 ID（如 "PA"），小岛点击永远先回传此 ID。
  *    - memoryId: 单次遇见与原片记录 ID（如 "M1"），同一实体可有多次遇见。
  *    - contributionId: 用户主动公开到公共档案的记录 ID（如 "C2"），撤回时按此 ID 失效。
  * 3. 拍照上传策略（首版约定）：
  *    - 识图阶段 (`POST /api/ai/identify`) 仅传压缩后的选定裁片 dataUrl，服务端不落盘。
- *    - 私存带回 (`POST /api/me/collections`) 时上传原图，服务端落 `.local/uploads/` 并颁发受控 URL `/api/media/[mediaId]`。
+ *    - 私存带回 (`POST /api/me/collections`) 时上传原图，服务端保存到私有上传目录并颁发受控 URL `/api/media/[mediaId]`。
  */
 
 /* =========================
@@ -26,11 +26,7 @@ export type ApiErrorCode =
   | 'IDENTIFY_INCONCLUSIVE'
   | 'IDENTIFY_TIMEOUT'
   | 'IDENTIFY_PARSE_FAILED'
-  | 'IDENTIFY_UNAVAILABLE'
-  | 'MODEL_UNAVAILABLE'
-  | 'STICKER_FAILED'
-  | 'STICKER_UNAVAILABLE'
-  | 'STICKER_TIMEOUT'
+  | 'VOTE_COOLDOWN'
   | 'INSUFFICIENT_COINS'
   | 'ALREADY_SETTLED'
   | 'INVALID_STATE_TRANSITION'
@@ -43,7 +39,7 @@ export interface ApiError {
   details?: Record<string, unknown>;
 }
 
-export type LocationSource = 'GPS' | 'MANUAL_ZONE' | 'NONE';
+export type LocationSource = 'GPS' | 'MANUAL_ZONE';
 
 export interface GeoPoint {
   lat: number;
@@ -69,14 +65,20 @@ export interface User {
   userId: string;
   nickname: string;
   avatarColor: string;
+  avatarUrl?: string | null;
   coinsAvailable: number;
   coinsFrozen: number;
   createdAt: string;
 }
 
-/** POST /api/session（无请求体，建立或复用匿名会话） */
+/** POST /api/session/account：注册或登录返回 SessionResponse，退出返回 204。 */
+export type AccountRequest =
+  | { action: 'register' | 'login'; username: string; password: string }
+  | { action: 'logout' };
+
+/** POST /api/session；登录名仅在本人的会话返回，公开署名仍用 nickname。 */
 export interface SessionResponse {
-  user: User;
+  user: User & { username: string };
 }
 
 /* =========================
@@ -89,8 +91,6 @@ export interface EntityName {
   name: string;
   /** 历史累计获得爱心数（不随时间减少） */
   totalLikes: number;
-  /** 当前有效票，换票和撤票会减少。 */
-  activeLikes?: number;
   /** 按 AUR 半衰期 180 天衰减计算出的当前热度（仅服务端计算） */
   popularityScore: number;
   /** 是否为当前「当代大名」 */
@@ -149,7 +149,6 @@ export interface IslandPlacement {
 }
 
 export interface IslandHint {
-  contributionId?: string;
   kind: 'NEW_PUBLIC_PHOTO' | 'NAME_CHANGED' | 'WISH_REPLY' | 'ACTION_UPDATE';
   label: string;
   createdAt: string;
@@ -163,14 +162,14 @@ export interface PersonalEntity {
   modelStatus?: EntityModelStatus;
   personalEntityId: string;
   ownerUserId: string;
-  /** 关联的公共实体 ID；纯私人带回尚未关联时为 null */
+  /** 关联的公共实体 ID；私人物件固定为 null，创建后不可换绑 */
   entityId: string | null;
   /** 我给它取的私人爱称（绝不被公共大名覆盖，也不对他人可见） */
   privateName: string;
-  /** 首次或主展示来源记忆 ID（点击小岛对象优先找回此原片） */
-  primaryMemoryId: string;
-  /** 岛上主展示图（取自本人来源记忆，受本人会话保护） */
-  coverMedia: MediaUrls;
+  /** 本人首张原片。只收藏了公共档案且未拍摄时为 null */
+  primaryMemoryId: string | null;
+  /** 自己的封面或当前公共封面。只收藏且全部撤图时为空 */
+  coverMedia: MediaUrls | null;
   modelHint: IslandModelHint;
   placement: IslandPlacement;
   /** 关联公共实体当前的当代大名（未关联时为 null） */
@@ -247,11 +246,9 @@ export interface IdentifyCandidate {
 }
 
 export interface IdentifyRequest {
-  /** 仅掌握校名或片区时填入，无需虚构坐标。 */
-  areaHint?: string;
   /** 压缩后的选定裁片 data URL（如 data:image/jpeg;base64,...），服务端不落盘 */
   cropImageDataUrl: string;
-  location?: GeoPoint | null;
+  location: GeoPoint;
 }
 
 export interface IdentifyResult {
@@ -278,36 +275,38 @@ export interface ListMyMemoriesResponse {
 }
 
 /** GET /api/me/collections：仅含已收藏的条目，包括收起的条目。 */
+export type CollectionPhoto = Pick<Contribution, 'entityId' | 'takenAt' | 'authorNickname' | 'caption' | 'media'>;
+
 export interface ListMyCollectionsResponse {
   items: PersonalEntity[];
-  /** 空岛时的路过彩蛋访客（无附近数据时标为示例访客，不自动加入收藏） */
-  guestVisitor: {
-    entityId: string;
-    currentName: string;
-    summary: string;
-    coverMedia: MediaUrls;
-    isNearby: boolean;
-    label: string;
-  } | null;
+  /** 收藏绘本的合影：每个公共档案至多一张他人仍在公开的照片。 */
+  otherPhotos: CollectionPhoto[];
 }
 
 /** POST /api/me/collections（先带回家 / 再拍同物新增遇见） */
-export interface SaveToIslandRequest {
+/** 按正确方向显示的照片上，左上角 (0,0)、右下角 (1000,1000) 的闭合轮廓。 */
+export type SubjectOutline = [number, number][];
+
+interface EncounterPhoto {
+  outline?: SubjectOutline;
   /** 仅记录不改变已有摆放，也不自动加入收藏。 */
   intent: 'RECORD' | 'BRING_HOME';
   /** 原图 data URL（首版直接上传，服务端落盘并生成缩略图与受控 URL） */
   originalImageDataUrl: string;
-  /** 可选关联公共实体；纯私人带回时传 null */
-  entityId: string | null;
   /** 新条目的私人爱称；再遇沿用已有私名 */
   privateName?: string;
   note?: string;
   takenAt?: string;
-  location?: GeoPoint | null;
   modelHint?: IslandModelHint;
   /** 客户端防连点去重键 */
   idempotencyKey: string;
 }
+
+/** 两种相遇共享原片存储。私人物件没有位置，不能转为公共实体。 */
+export type SaveToIslandRequest = EncounterPhoto & (
+  | { entityId: null; location?: null; privateTarget?: string }
+  | { entityId: string; location: GeoPoint; privateTarget?: never }
+);
 
 export interface SaveToIslandResponse {
   personalEntity: PersonalEntity;
@@ -318,9 +317,10 @@ export interface SaveToIslandResponse {
 
 /** POST /api/entities（用户明确发起新建公共档案） */
 export interface CreatePublicEntityRequest {
+  outline?: SubjectOutline;
   /** 未匹配，或用户明确否认 MATCHED / AMBIGUOUS 的候选后主动建档 */
   creationReason: 'NO_MATCH' | 'REJECTED_CANDIDATES';
-  /** 必须传入之前识图或私人记忆的来源图 */
+  /** 新建公共档案的拍摄原图，不接受私人物件 ID */
   originalImageDataUrl: string;
   initialPublicName: string;
   summary: string;
@@ -345,10 +345,22 @@ export interface GetMemoryResponse {
   personalEntity: PersonalEntity;
 }
 
+/** 仅单条详情展开本人同一私藏的全部照片，按拍摄时间从早到晚。 */
+export type PrivatePhoto = Memory & { outline?: SubjectOutline };
+export type MemoryDetail = GetMemoryResponse & { privatePhotos?: PrivatePhoto[] };
+export interface EditPrivatePhoto {
+  /** 缺省则沿用；null 恢复完整缩略图。 */
+  outline?: SubjectOutline | null;
+  note?: string;
+  takenAt?: string;
+}
+
 /** GET /api/entities/[id]（公共字段与本人私有数据显式分离） */
 export interface EntityDetailResponse {
   /** 仅建档人可编辑公共群号。 */
   canEditQqGroup: boolean;
+  /** 本人对此档案下次可投票的 ISO 时间；null 表示现在可以投。 */
+  nextVoteAt: string | null;
   entity: Entity;
   names: EntityName[];
   crownHistory: NameCrownHistoryEntry[];
@@ -364,6 +376,7 @@ export interface EntityDetailResponse {
 }
 
 export interface EntityComment {
+  avatarUrl?: string | null;
   commentId: string;
   entityId: string;
   authorUserId: string;
@@ -374,7 +387,7 @@ export interface EntityComment {
 
 /** POST /api/entities/[id]/contributions */
 export interface PublishContributionRequest {
-  /** 从本人已有私人记忆中选择一条公开（服务端复制为独立公开媒体，不影响私照） */
+  /** 从本人对这个公共实体的相遇中选择一条公开（服务端复制为独立公开媒体，不影响私照） */
   memoryId: string;
   caption?: string;
 }
@@ -401,6 +414,7 @@ export interface VoteEntityNameRequest {
 export interface VoteEntityNameResponse {
   entityId: string;
   currentName: string;
+  nextVoteAt: string | null;
   names: EntityName[];
   crownHistory: NameCrownHistoryEntry[];
 }
@@ -430,7 +444,7 @@ export interface MapResponse {
 }
 
 /* =========================
- * 8. 第二轮：三类活动、Coins 账本与 AI 补全/表情包
+ * 8. 第二轮：三类活动、Coins 账本与 AI 补全
  * ========================= */
 
 export type ActionKind = 'WISH' | 'FLASH_MEET' | 'CROWDFUND';
@@ -486,10 +500,7 @@ export type CoinLedgerReason =
   | 'ACTION_FREEZE'
   | 'ACTION_SETTLE'
   | 'ACTION_REFUND'
-  | 'PLATFORM_FEE'
-  | 'STICKER_FREEZE'
-  | 'STICKER_GENERATE'
-  | 'STICKER_REFUND';
+  | 'PLATFORM_FEE';
 
 export interface CoinLedgerEntry {
   entryId: string;
@@ -514,18 +525,6 @@ export interface AiSuggestRequest {
 
 export interface AiSuggestResponse {
   suggestions: string[];
-}
-
-export type StickerScope = 'PRIVATE' | 'PUBLIC';
-
-export interface StickerResponse {
-  stickerId: string;
-  entityId: string;
-  scope: StickerScope;
-  media: MediaUrls;
-  caption: string;
-  coinsSpent: number;
-  createdAt: string;
 }
 
 /* =========================
@@ -630,12 +629,10 @@ export interface EntityModelResponse {
   jobId: string | null;
   spec: EntityThreeModelSpec | null;
   errorCode: string | null;
-  /** Single-host worker heartbeat; only included for queued/running jobs. */
-  workerAvailable?: boolean;
 }
 
 /* =========================
- * 收藏补认、群号及私有表情包
+ * 个人收藏与群号
  * ========================= */
 
 /** PATCH /api/me/collections/[personalEntityId]：至少修改一项；取消收藏同时收起。 */
@@ -649,29 +646,11 @@ export interface UpdateCollectionResponse {
   personalEntity: PersonalEntity;
 }
 
-/** POST /api/me/collections/[personalEntityId]/link：只补认，不公开、不换绑。 */
-export interface LinkCollectionRequest {
-  entityId: string;
-  idempotencyKey: string;
-}
-
-/** 若已有另一份主收藏，409 CONFLICT 的 details.existingPersonalEntityId 指向本人的目标收藏。 */
-export type LinkCollectionResponse = UpdateCollectionResponse;
+/** 私人物件的任务仅按本人的 personalEntityId 查询，永不进入公共模型库。 */
+export type PrivateModelResponse = Omit<EntityModelResponse, 'entityId'> & { personalEntityId: string };
 
 /** PATCH /api/entities/[entityId]/qq-group：仅建档人可设置或撤销。 */
 export interface UpdateQqGroupRequest {
   qqGroupNumber: string | null;
 }
 export type UpdateQqGroupResponse = UpdateQqGroupRequest;
-
-/** POST /api/ai/sticker：每张 10 币；重试沿用同一键，成功返回 StickerResponse。 */
-export interface CreateStickerRequest {
-  entityId: string;
-  caption?: string;
-  idempotencyKey: string;
-}
-
-/** GET /api/me/stickers：仅列出本人已成功生成的私有贴纸。 */
-export interface ListMyStickersResponse {
-  items: StickerResponse[];
-}

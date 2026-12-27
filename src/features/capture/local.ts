@@ -38,6 +38,7 @@ export async function compareLocal<T extends MapMarker>(
   if (signal.aborted) return [];
   return hits
     .sort((a, b) => a.score - b.score)
+    .filter((hit, index, all) => all.findIndex(h => h.row.entityId === hit.row.entityId) === index)
     .slice(0, 3)
     .map((h) => h.row);
 }

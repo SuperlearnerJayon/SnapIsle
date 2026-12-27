@@ -1,109 +1,162 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, type ReactNode } from 'react';
+import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowUpRight, Bookmark, Boxes, Pencil, TreePalm } from 'lucide-react';
-import type { PersonalEntity, UpdateCollectionRequest, EntityModelStatus } from '@/contracts/types';
-import { server, message } from '@/client/api';
+import { Bookmark, Boxes, Camera, Pencil, TreePalm } from 'lucide-react';
+import type { Entity, PersonalEntity, UpdateCollectionRequest } from '@/contracts/types';
+import { api, server, message } from '@/client/api';
+import { Sheet } from '@/ui/common';
+import { Turntable } from '../harbor/Turntable';
+import '../harbor/social.css';
 
-export function ModelControl({ id }: { id: string }) {
-  const [status, set] = useState<EntityModelStatus>(),
-    [error, warn] = useState(''),
-    [pending, wait] = useState(false);
-  const [workerOnline, online] = useState(true);
-  const [modelError, modelFailed] = useState('');
-  const [readError, readFailed] = useState('');
+type Props = ({ entity: Entity; item?: PersonalEntity } | { entity?: never; item: PersonalEntity }) & {
+  reload: () => void;
+  update?: (item: PersonalEntity) => void;
+  uncollect?: () => void;
+};
+
+/** 把模型放到当前岛；保存过的位置在收起、重新放回时仍然有效。 */
+async function place(item: PersonalEntity) {
+  const id = item.personalEntityId;
+  const active = localStorage.getItem('snap:active');
+  const world = await server.world();
+  const island = world.islands.find(i => i.id === active)?.id ?? 'home';
+  const last = world.places.find(p => p.id === id);
+  if ((last?.island ?? 'home') !== island) {
+    const places = world.places.filter(p => p.id !== id);
+    await server.saveWorld({ ...world, places: [...places, { id, island }] });
+  }
+  await (await api()).updateCollection(id, { onIsland: true });
+  const query = new URLSearchParams({ open: id });
+  if (location.pathname === '/archive') query.set('source', 'album');
+  return '/?' + query;
+}
+
+export function ModelControl({ entity, item, reload, update, uncollect }: Props) {
+  const router = useRouter();
+  const [open, show] = useState(false);
+  const [error, warn] = useState('');
+  const [busy, wait] = useState(false);
+  const source = entity ? entity.coverMedia : item.coverMedia;
+  const id = entity ? entity.entityId : item.personalEntityId;
+  const model = entity ? server.model : server.privateModel;
+  const status = entity?.modelStatus ?? item?.modelStatus ?? 'IDLE';
+  const pending = status === 'GENERATING' || status === 'PENDING';
+  const ready = status === 'READY';
+  const title = entity ? entity.currentName : item.privateName;
   useEffect(() => {
-    let live = true,
-      timer: ReturnType<typeof setTimeout>;
-    async function read() {
+    if (!pending) return;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    async function check() {
       try {
-        const result = await server.model(id);
-        if (!live) return;
-        set(result.status);
-        online(result.workerAvailable !== false);
-        modelFailed(result.errorCode ?? '');
-        readFailed('');
-        window.dispatchEvent(new CustomEvent('isle-model', { detail: result }));
-        if (result.status === 'GENERATING' || result.status === 'PENDING') timer = setTimeout(read, 4000);
+        const result = await model(id, false, controller.signal);
+        if (controller.signal.aborted) return;
+        warn('');
+        if (result.status !== status) reload();
+        if (result.status !== 'PENDING' && result.status !== 'GENERATING') return;
       } catch (e) {
-        if (live) { readFailed(message(e)); timer = setTimeout(read, 8000); }
+        if (controller.signal.aborted) return;
+        warn(message(e));
       }
+      timer = setTimeout(check, 2300);
     }
-    if (!pending) read();
-    return () => {
-      live = false;
-      clearTimeout(timer);
-    };
-  }, [id, pending]);
-  async function start() {
+    timer = setTimeout(check, 1250);
+    return () => { controller.abort(); clearTimeout(timer); };
+  }, [id, status, pending, reload, model]);
+  async function act(action: 'bring' | 'generate') {
+    if (busy) return;
     wait(true);
     warn('');
     try {
-      const result = await server.model(id, true);
-      set(result.status);
-      online(result.workerAvailable !== false);
-      modelFailed(result.errorCode ?? '');
-      window.dispatchEvent(new CustomEvent('isle-model', { detail: result }));
+      if (action === 'bring' && item?.onIsland) {
+        const result = await (await api()).updateCollection(item.personalEntityId, { onIsland: false });
+        update?.(result.personalEntity);
+      } else {
+        const owned = item ?? (await server.keep(id)).personalEntity;
+        if (action === 'bring' && owned.modelStatus === 'READY') {
+          router.push(await place(owned));
+          return;
+        }
+        if (!owned.collected) await (await api()).updateCollection(owned.personalEntityId, { collected: true });
+        if (action === 'generate') await model(id, true);
+        if (action === 'generate') show(true);
+      }
+      reload();
     } catch (e) {
       warn(message(e));
-    } finally {
-      wait(false);
-    }
+    } finally { wait(false); }
   }
-  return (
-    <div className="modelInfo">
-      {status === 'READY' ? (
-        <small>
-          <Boxes size={16} /> 专属 3D 外观已就绪
-        </small>
-      ) : status === 'GENERATING' || status === 'PENDING' ? (
-        <small role="status">{workerOnline
-          ? `专属外观${status === 'PENDING' ? '排队中' : '生成中'}，可以先回岛上玩。`
-          : '任务已记录，但后台建模服务未在线。请等待服务恢复；当前照片外观可正常使用。'}</small>
+  const bring = item?.onIsland ? '从岛上收起' : ready && item?.collected ? '放上岛'
+    : !ready && !entity ? '加入收藏' : '带回我的岛';
+  const hint = status === 'PENDING' ? '已排队，等待建模服务接单。服务启动后会自动继续。'
+    : status === 'GENERATING' ? '正在做造型，关掉这个窗口也会继续。'
+    : status === 'FAILED' ? '这次没做出来，可以再试一次。'
+    : !source ? '还没有公开照片。' : entity ? '用档案的公开照片做一个立体摆件。' : '只把缩略图交给 AI，造型和原片都只属于你。';
+  return <>
+    <div className="storyActions">
+      {(ready || !item?.collected) ? (
+        <button disabled={busy || !source} onClick={() => act('bring')}><TreePalm />{bring}</button>
+      ) : uncollect ? (
+        <button aria-label="取消收藏" aria-pressed="true" disabled={busy} onClick={uncollect}><Bookmark fill="currentColor" />已收藏</button>
       ) : (
-        status && (
-          <>
-            <button className="basic" onClick={start} disabled={pending}>
-              <Boxes size={17} />
-              {status === 'FAILED' ? '重试生成' : '生成专属 3D 外观'}
-            </button>
-            <small>仅使用公开照片，需后台建模服务在线。等待时保留当前造型。</small>
-            {status === 'FAILED' && <small role="status">{modelError === 'MODEL_TIMEOUT' ? '生成超时，可以重试。'
-              : modelError === 'MODEL_PARSE_FAILED' ? '生成结果无法使用，可以重试。'
-              : modelError === 'MODEL_SOURCE_FAILED' ? '公开照片暂不可用，请确认档案照片。'
-              : '建模服务请求失败，服务恢复后可重试。'}</small>}
-          </>
-        )
+        <span role="status"><Bookmark fill="currentColor" />已收藏</span>
       )}
-      {(error || readError) && <small role="alert">{error || readError}</small>}
+      <button onClick={() => show(true)}><Boxes />{status === 'PENDING' ? '等待建模' : pending ? '制作中…' : '3D 造型'}</button>
+      {entity ? <Link href={'/capture?entity=' + encodeURIComponent(id)}><Camera />我也拍到了</Link>
+        : item.primaryMemoryId && <Link href={'/capture?private=' + encodeURIComponent(item.primaryMemoryId)}><Camera />再拍一张</Link>}
     </div>
-  );
+    {!open && error && <p role="alert">{error}</p>}
+    {open && <Sheet title="3D 造型" close={() => show(false)}>
+      <div className="cardText modelStep" aria-live="polite">
+        <h2>{title}</h2>
+        {ready && source ? <Turntable item={{ entityId: entity?.entityId ?? null, id, cover: source.thumbUrl }} />
+          : source && <div className="littlePier" data-busy={pending}>
+            <img alt="造型参考" src={source.thumbUrl} />
+          </div>}
+        {!ready && <p>{hint}</p>}
+        {ready ? (!item?.onIsland && <button className="primary" disabled={busy} onClick={() => act('bring')}>放上岛</button>)
+          : source && !pending && <>
+            {!item?.collected && <small>生成时一起加入收藏。</small>}
+            <button className="primary" disabled={busy} onClick={() => act('generate')}>
+              <Boxes size={18} />{status === 'FAILED' ? '重新生成 3D 模型' : '生成 3D 模型'}
+            </button>
+          </>}
+        {entity && <Link className="textBtn" href={'/studio?entity=' + encodeURIComponent(id)}>去橱窗挑造型</Link>}
+        {error && <p role="alert">{error}</p>}
+      </div>
+    </Sheet>}
+  </>;
 }
-
-export function CollectionTools({ item, patch, busy, islandMemory }: {
+export function CollectionTools({ item, patch, busy, suggest }: {
+  suggest?: (choose: (name: string) => void) => ReactNode;
   item: PersonalEntity;
   patch: (body: UpdateCollectionRequest) => Promise<boolean>;
   busy: boolean;
-  islandMemory?: string;
 }) {
   const [draft, rename] = useState<string>();
+  const editing = draft !== undefined;
   const name = draft ?? item.privateName;
   async function saveName(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (name.trim() && await patch({ privateName: name.trim() })) rename(undefined);
   }
   function collect() {
-    if (item.collected && !window.confirm('取消收藏？岛上的摆件会一起收起，历次相遇和已分享的照片都会保留。')) return;
+    if (item.collected && !window.confirm('取消收藏？岛上的摆件会一起收起，拍摄记录会保留。')) return;
     void patch({ collected: !item.collected });
   }
   return (
     <div className="personalActions">
-      <h2>{item.privateName}</h2>
-      <form onSubmit={saveName}>
+      <div className="line"><h2>{item.privateName}</h2>
+        <button className="textBtn" onClick={() => rename(editing ? undefined : item.privateName)} aria-expanded={editing}>
+          <Pencil size={14} />{editing ? '取消' : '改爱称'}
+        </button>
+      </div>
+      {editing && <form onSubmit={saveName}>
         <label>
           <Pencil size={14} />我的爱称 · 仅自己可见
           <input
-            aria-label="我的爱称"
+            autoFocus aria-label="我的爱称"
             value={name}
             onChange={(e) => rename(e.target.value)}
             disabled={busy}
@@ -112,23 +165,14 @@ export function CollectionTools({ item, patch, busy, islandMemory }: {
         <button className="textBtn" disabled={busy || !name.trim() || name.trim() === item.privateName}>
           保存私名
         </button>
-      </form>
-      <div className="line">
+      </form>}
+      {editing && suggest?.(rename)}
+      {item.collected && (item.entityId || item.modelStatus === 'READY') && <div className="line">
         <button className="basic" disabled={busy} onClick={collect}>
           <Bookmark size={16} fill={item.collected ? 'currentColor' : 'none'} />
-          {item.collected ? '取消收藏' : '加入收藏'}
+          取消收藏
         </button>
-        <button className="basic" disabled={busy} onClick={() => patch({ onIsland: !item.onIsland })}>
-          <TreePalm size={17} />{item.onIsland ? '收起' : '放上岛'}
-        </button>
-      </div>
-      {item.onIsland && islandMemory ? (
-        <Link className="textBtn" href={'/?' + new URLSearchParams({ open: item.personalEntityId, memory: islandMemory })}>
-          去岛上看 <ArrowUpRight size={15} />
-        </Link>
-      ) : (
-        <small>{item.onIsland ? '收起后仍在收藏里，随时可以再放回原位。' : item.collected ? '已收藏，随时可以放上岛。' : '放上岛会同时收藏。相遇记录始终保留。'}</small>
-      )}
+      </div>}
     </div>
   );
 }

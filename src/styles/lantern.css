@@ -1,0 +1,92 @@
+/* Pigments shared by the dock, the journal and the island. */
+:root {
+  --pine:#204a41; --dusk:#6c5344; --seal:#a3402b;
+  --sunlit:#fff9ec; --vellum:#fffaf1ed; --line:#80462825;
+  --title:"Songti SC","STSong","Noto Serif CJK SC",serif;
+  --horizon:linear-gradient(#ffd5aa,#fff6d7 74%,#f9d6ab 75%,#efab83);
+}
+html[data-sky=sunset] {
+  --pine:#5d302d; --seal:#9b3729; --dusk:#754135;
+  --sunlit:#fff1da; --vellum:#fff3e4ed;
+  --horizon:linear-gradient(#f58c77,#ffdbaf 74%,#eeb38e 75%,#d66f68);
+}
+html[data-sky=night] {
+  --pine:#fff1d7; --seal:#ffb786; --dusk:#f5dcca;
+  --sunlit:#302b40; --vellum:#2b273cf5; --line:#ffe5bb32;
+  --horizon:linear-gradient(#181f39,#655471 74%,#423a56 75%,#232742);
+}
+html body:has(:is(.islandArchive,.capture,.islandProfile,.entityPage)) { background:var(--horizon) fixed; }
+.isleSignature { display:inline-flex; gap:7px; align-items:center; color:var(--pine); }
+.isleSignature > span { display:grid; font-size:16px; font-weight:800; line-height:1.2; letter-spacing:.09em; }
+.isleSignature small { color:inherit; opacity:.85; font:650 8px/1.3 system-ui; letter-spacing:.22em; padding-top:2px; }
+.world .sky .isleSignature {
+  position:absolute; left:0; border-radius:32px; padding:4px 13px 4px 8px;
+  background:var(--vellum); box-shadow:var(--float-lift); pointer-events:none;
+}
+.world .sky .islandName { max-width:calc(100% - 258px); padding-inline:17px; }
+html[data-sky=night] .world .sky .islandName { background:var(--vellum); color:var(--pine); border-color:var(--line); }
+@media(max-width:389px) {
+  .world .sky .isleSignature { padding:2px; }
+  .world .sky .isleSignature > span { display:none; }
+  .world .sky .islandName { max-width:calc(100% - 114px); }
+}
+.islandProfile.page { --account:var(--pine); --subtitle:var(--dusk); --counter:var(--seal); --divider:var(--line); }
+.islandProfile .coinBalance { display:flex; gap:22px; align-items:center; margin:25px auto; border-block:1px solid var(--line); padding:16px 0; }
+.islandProfile .coinBalance dl { margin:0; gap:18px; }
+.islandProfile .coinBalance dd { font-size:19px; font-weight:600; }
+.islandProfile .coinBalance h2 { font-size:14px; }
+.islandProfile .profileBrand { padding:12px 0; width:fit-content; margin-inline:auto; justify-self:center; background:none; }
+.islandProfile .profileBrand p { color:var(--dusk); }
+.islandProfile .portDoors, .islandProfile .portSettings { color:var(--pine); }
+.islandProfile .portSettings button[aria-checked=true] i { background:#386c57; }
+@media(min-width:830px){ .islandProfile .coinBalance { justify-content:start; margin-inline:0; } }
+.explore .mapFooter .mapPeek { align-items:center; padding:12px 14px; background:var(--vellum); color:var(--pine); border-color:var(--line); backdrop-filter:blur(16px); }
+.explore .mapPeek > div b { font-size:17px; color:var(--pine); }
+.explore .mapPeek > div small { color:var(--dusk); font-size:12px; }
+.explore .mapPeek .peekPhoto img { rotate:-3deg; box-shadow:var(--lift); object-fit:cover; }
+.explore .mapPeek footer .peekGo { margin-left:auto; display:flex; align-items:center; gap:6px; background:var(--pine); color:var(--sunlit); }
+.explore .mapPeek footer { border-top:1px solid var(--line); padding-top:8px; }
+
+
+/* Keep photograph colours intact in all three light conditions. */
+html body .page.capture:has(.discovery) { background:transparent; }
+.capture.page .discovery,.capture.page .discovery :is(small,.secondThought button,.otherMatches button) { color:var(--pine); }
+.capture.page .discovery .revelation > p { color:var(--seal); }
+.capture.page .discovery .developing { box-shadow:0 16px 42px #50301742; outline:7px solid #fff8eb; border-radius:8px; }
+.capture.page .discovery .developing::before,.capture.page .discovery .developing::after { content:none; }
+.capture.page .captureHistory .contactStrip strong { color:var(--pine); }
+html[data-sky=night] body .page.capture:has(.pocketDraft),
+html[data-sky=night] body .page.capture:has(.shotDraft):not(:has(.discovery)) {
+  color:var(--pine); background:var(--vellum); --leaf:#ac4c36; --quiet:#dcc6af;
+}
+html[data-sky=night] .capture.page :is(.pocketDraft,.shotDraft) :is(.shotNotes input,.shotNotes textarea,.textBtn,.cutTool button),
+html[data-sky=night] .capture.page .pocketDraft>small { color:var(--pine); }
+html[data-sky=night] .capture.page .shotNotes :is(textarea,input)::placeholder { color:#d2c2b6; }
+html[data-sky=night] .capture.page .pocketDraft figure img { background:#191924; }
+html[data-sky=night] .capture.page .shotDraft dialog .textBtn { color:var(--leaf); }
+html[data-sky=night] .capture .whereFirst p { color:var(--pine); }
+html[data-sky=night] .entityPage .photoLight img { opacity:.04; }
+
+.isleSignature img { object-fit:contain; width:35px; height:35px; }
+.islandProfile .profileBrand .isleSignature { gap:10px; }
+.islandProfile .profileBrand p { font-size:14px; letter-spacing:.05em; }
+@media(max-width:389px) { .world .sky .isleSignature { padding:5px; } }
+
+/* Keep night lettering legible even in the native dialog top layer. */
+:is(.entityPage,.islandProfile) .isleSheet .sheet {
+  background:var(--sunlit); color:var(--pine); --quiet:var(--dusk); --ink-cocoa:var(--pine); --leaf:var(--seal);
+}
+:is(.entityPage,.islandProfile) .isleSheet :is(.close,.basic) {color:#4d382a;background:#f8ebdb}
+:is(.entityPage,.islandProfile) .isleSheet :is(input,textarea,select) {color:#362e2a;background:#fffdf7}
+:is(.entityPage,.islandProfile) .isleSheet :is(.profileForm,.storyToyFooter) small {color:var(--dusk)}
+.entityPage .isleSheet .storyToyFooter {padding:18px 24px 20px;text-align:center}
+.entityPage .isleSheet .storyToyFooter small {line-height:1.7}
+
+.capture.page:has(.shotDetails,.discovery) > .top strong { color:var(--pine); }
+.capture.page:has(.shotDetails,.discovery) > .top .circle { background:var(--vellum); color:var(--pine); }
+html[data-sky=night] .capture.page .shotDraft:has(.shotDetails) { background:var(--sunlit); }
+html[data-sky=night] .capture.page .shotDraft .shotNotes :is(input,textarea) { color:#342436; background:#fff9ef; }
+html[data-sky=night] .capture.page .shotDraft .shotNotes :is(input,textarea)::placeholder { color:#796258; }
+html[data-sky=night] :is(.capture,.privateJournal) :is(.privateNames small,.privateNames .textBtn,.privateDate,.cutTool > .textBtn + .textBtn) { color:var(--dusk); }
+html[data-sky=night] .capture.page .shotDraft .cutTool button:first-of-type { color:#823832; }
+html[data-sky=night] .entityPage .cutEditor { color:var(--pine); }

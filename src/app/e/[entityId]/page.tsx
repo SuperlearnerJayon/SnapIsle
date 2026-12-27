@@ -1,7 +1,7 @@
 'use client';
 import { Suspense } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
-import { EntityDetail } from '@/features/archive/Journal';
+import { EntityDetail } from '@/features/entity/EntityCard';
 import { Loading } from '@/ui/common';
 
 function ArchivePage() {

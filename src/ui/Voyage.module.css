@@ -1,0 +1,17 @@
+.sky {
+  position:fixed; inset:0; width:100%; height:100%; z-index:0;
+  visibility:hidden; pointer-events:none;
+}
+.sky:is([data-port='capture'],[data-port='me'],[data-port='archive'],[data-flying]) { visibility:visible; }
+.sky[data-flying] ~ :global(main) { background:transparent !important; }
+.sky[data-flying] ~ :global(main) > :not(:global(nav.isleNav), dialog) {
+  animation:land .78s cubic-bezier(.21,.68,.25,1) both !important; pointer-events:none;
+}
+.sky[data-flying='archive'] ~ :global(main) > :global(.archiveChapter) { --arrival: perspective(1000px) translateY(7vh) rotateX(12deg) scale(.89); }
+.sky[data-flying='me'] ~ :global(main) { --arrival: translateY(4vh); }
+.sky[data-flying='capture'] ~ :global(main) { --arrival: scale(1.09); }
+@keyframes land {
+  0%,22% { opacity:0; transform:var(--arrival,scale(.91)); }
+  100% { opacity:1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { .sky { display:none; } }

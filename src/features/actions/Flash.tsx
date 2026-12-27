@@ -2,8 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Zap, Plus, MapPin } from 'lucide-react';
 import type { FlashMeet, FlashCommand } from '@/contracts/flash';
-import { server, preview, message, newId } from '@/client/api';
-import { Sheet } from '@/ui/common';
+import { server, message, newId } from '@/client/api';
 import './actions.css';
 
 export function useFlash(id?: string) {
@@ -13,7 +12,6 @@ export function useFlash(id?: string) {
   const serial = useRef(0);
   const pending = useRef(false);
   const refresh = useCallback(async () => {
-    if (preview) return;
     const n = ++serial.current;
     pending.current = true;
     try {
@@ -68,9 +66,9 @@ export const progress = (m: FlashMeet) =>
       : m.state === 'CANCELLED'
         ? '已取消'
         : '差 ' + (m.goal - m.count) + ' 人';
-export function FlashPanel({ id, name, changed }: { id: string; name: string; changed?: () => void }) {
+export function FlashPanel({ id, name, changed, compose = false }: { compose?: boolean;  id: string; name: string; changed?: () => void }) {
   const { rows, refresh, error, loaded } = useFlash(id);
-  const [draft, edit] = useState(false),
+  const [draft, edit] = useState(compose),
     [busy, wait] = useState(false),
     [err, warn] = useState('');
   const [title, describe] = useState(''),
@@ -79,11 +77,8 @@ export function FlashPanel({ id, name, changed }: { id: string; name: string; ch
     [minutes, duration] = useState(30);
   const key = useRef(''),
     lock = useRef(false);
-  const validGoal = Number.isInteger(goal) && goal >= 2 && goal <= 30;
   async function act(cmd: FlashCommand) {
     if (lock.current) return;
-    if (cmd.op === 'create' && !validGoal) return warn('成局人数须为 2–30 的整数（含发起人）。');
-    if (cmd.op === 'cancel' && !window.confirm('取消后，已经加入的人也会看到取消状态。确定取消？')) return;
     lock.current = true;
     wait(true);
     warn('');
@@ -105,7 +100,7 @@ export function FlashPanel({ id, name, changed }: { id: string; name: string; ch
     <section className="flashPanel">
       <header>
         <b>
-          <Zap size={17} fill="currentColor" /> 约一约
+          <Zap size={17} fill="currentColor" /> 此刻闪聚
         </b>
         {!draft && loaded && !error && !rows.some((m) => m.mine && live(m)) && (
           <button
@@ -117,7 +112,7 @@ export function FlashPanel({ id, name, changed }: { id: string; name: string; ch
             }}
           >
             <Plus size={14} />
-            发起邀约
+            发起闪聚
           </button>
         )}
       </header>
@@ -127,7 +122,7 @@ export function FlashPanel({ id, name, changed }: { id: string; name: string; ch
             e.preventDefault();
             void act({
               op: 'create',
-              key: key.current,
+              key: key.current ||= newId(),
               entityId: id,
               title: title.trim(),
               place: place.trim(),
@@ -165,8 +160,6 @@ export function FlashPanel({ id, name, changed }: { id: string; name: string; ch
                   min="2"
                   max="30"
                   required
-                  step="1"
-                  aria-invalid={!validGoal}
                   value={goal || ''}
                   onChange={(e) => need(Number(e.target.value))}
                 />
@@ -183,7 +176,6 @@ export function FlashPanel({ id, name, changed }: { id: string; name: string; ch
               </label>
             </div>
           </fieldset>
-          {!validGoal && <small role="alert">成局人数须为 2–30 的整数（含发起人）。</small>}
           <small>免费 · 发起人计 1 人，达标后仍可加入。集合点会公开，请勿填写私人地址。</small>
           <div className="line">
             <button
@@ -197,7 +189,7 @@ export function FlashPanel({ id, name, changed }: { id: string; name: string; ch
             >
               返回
             </button>
-            <button type="submit" className="primary" disabled={busy || !!error || !title.trim() || !place.trim() || !validGoal}>
+            <button type="submit" className="primary" disabled={busy || !!error || !title.trim() || !place.trim()}>
               立即发起
             </button>
           </div>
@@ -207,38 +199,7 @@ export function FlashPanel({ id, name, changed }: { id: string; name: string; ch
           {!loaded && <small>正在看有没有人发起邀约…</small>}
           {loaded && !rows.length && !error && <small>围绕「{name}」，免费约附近的人做一件小事。</small>}
           {rows.map((m) => (
-            <article key={m.id} className={live(m) ? m.state === 'READY' ? 'meetReady' : '' : 'ended'}>
-              <strong>{m.title}</strong>
-              <small>
-                <MapPin size={13} />
-                {m.place} ·{' '}
-                {new Date(m.until).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })} 结束
-              </small>
-              <div className="meter">
-                <i style={{ width: Math.min(100, (100 * m.count) / m.goal) + '%' }} />
-              </div>
-              <div className="line">
-                <b aria-live="polite">
-                  {m.count}/{m.goal} 人 · {progress(m)}
-                </b>
-                {live(m) && (
-                  <button
-                    className={m.joined ? 'basic' : 'primary'}
-                    disabled={busy || !!error}
-                    onClick={() => act({ op: m.mine ? 'cancel' : m.joined ? 'leave' : 'join', id: m.id })}
-                  >
-                    {m.mine ? '取消邀约' : m.joined ? '退出邀约' : '我也想'}
-                  </button>
-                )}
-              </div>
-              {!m.joined && live(m) && <small>免费 · 点「我也想」就加入，结束前可退出。</small>}
-              {m.joined && live(m) && (
-                <small>
-                  {m.mine ? '我发起的' : '已加入'} ·{' '}
-                  {m.state === 'READY' ? '人齐了，现在去集合吧' : '人数达标后在此集合'}
-                </small>
-              )}
-            </article>
+            <FlashEntry key={m.id} m={m} disabled={busy || !!error} refresh={() => { changed?.(); void refresh(); }} />
           ))}
         </>
       )}
@@ -247,23 +208,52 @@ export function FlashPanel({ id, name, changed }: { id: string; name: string; ch
     </section>
   );
 }
-export function FlashSheet({
-  id,
-  name,
-  close,
-  changed,
-}: {
-  id: string;
-  name: string;
-  close: () => void;
-  changed: () => void;
-}) {
-  return (
-    <Sheet title="约一约" close={close}>
-      <div className="cardText meetSheet">
-        <h2>{name}</h2>
-        <FlashPanel id={id} name={name} changed={changed} />
+
+export function FlashEntry({ m, refresh, disabled }: {m: FlashMeet; refresh: () => void; disabled?: boolean}) {
+  const [busy, wait] = useState(false);
+  const [error, warn] = useState('');
+  async function respond() {
+    if (busy || (m.mine && !window.confirm('确定取消这场闪聚？已加入的人也会看到取消状态。'))) return;
+    wait(true);
+    warn('');
+    try {
+      await server.act({ op: m.mine ? 'cancel' : m.joined ? 'leave' : 'join', id: m.id });
+    } catch (err) { warn(message(err)); }
+    finally { await refresh(); wait(false); }
+  }
+  return <>
+    <article className={live(m) ? m.state === 'READY' ? 'meetReady' : '' : 'ended'}>
+      <strong>{m.title}</strong>
+      <small>
+        <MapPin size={13} />
+        {m.place} ·{' '}
+        {new Date(m.until).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })} 结束
+      </small>
+      <div className="meter">
+        <i style={{ width: Math.min(100, (100 * m.count) / m.goal) + '%' }} />
       </div>
-    </Sheet>
-  );
+      <div className="line">
+        <b aria-live="polite">
+          {m.count}/{m.goal} 人 · {progress(m)}
+        </b>
+        {live(m) && (
+          <button
+            className={m.joined ? 'basic' : 'primary'}
+            disabled={busy || disabled}
+            onClick={() => respond()}
+          >
+            {m.mine ? '取消闪聚' : m.joined ? '退出闪聚' : '我也想'}
+          </button>
+        )}
+      </div>
+      {!m.joined && live(m) && <small>免费 · 结束前可退出</small>}
+      {m.joined && live(m) && (
+        <small>
+          {m.mine ? '我发起的' : '已加入'} ·{' '}
+          {m.state === 'READY' ? '人齐了，现在去集合吧' : '人数达标后在此集合'}
+        </small>
+      )}
+    </article>
+    {error && <p role="alert">{error}</p>}
+  </>;
 }

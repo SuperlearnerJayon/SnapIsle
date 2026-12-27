@@ -2,15 +2,19 @@
 import { createContext, useContext, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import {Camera,ArrowLeft,BookOpen,Map,TreePalm,UserRound,X,ImageOff,LoaderCircle} from 'lucide-react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import './navigation.css'
-import {preview} from '@/client/api'
 export function dateText(date:string){return new Date(date).toLocaleDateString('zh-CN',{year:'numeric',month:'long',day:'numeric'})}
 export function Photo({src,alt='',className=''}:{src:string,alt?:string,className?:string}){
  const [broken,set]=useState('')
  return broken===src?<span className={'broken '+className} aria-label="照片暂不可见"><ImageOff/></span>:<img onError={()=>set(src)} className={className} alt={alt} src={src}/>
 }
+/** 用同一张照片的缩略图延伸画面；原图始终按完整比例展示。 */
+export function PhotoMat({ thumb }: { thumb: string }) {
+  return <span aria-hidden="true" className="photoMat" style={{ backgroundImage: 'url(' + JSON.stringify(thumb) + ')' }} />;
+}
 export function Top({title,back='/',children}:{title:string,back?:string,children?:ReactNode}){
- return <header className="top"><Link className="circle" href={back} aria-label="返回"><ArrowLeft/></Link><strong>{title}</strong>{children||<span className="topTag">{preview?'本机样例':'拍拍岛'}</span>}</header>
+ return <header className="top"><Link className="circle" href={back} aria-label="返回"><ArrowLeft/></Link><strong>{title}</strong>{children||<span className="topTag">拍拍岛</span>}</header>
 }
 const destinations = [
   { id: 'island', href: '/', label: '我的空间', icon: TreePalm },
@@ -21,10 +25,10 @@ const destinations = [
 ] as const
 
 type Destination = typeof destinations[number]['id']
-type DockOrigin = { slot: number; night: boolean }
+type DockOrigin = { slot: number }
 const LastDock = createContext<RefObject<DockOrigin | null> | null>(null)
 
-// The dock floats on all tabs. Island editing temporarily owns the controls.
+// Routes own visibility (e.g. editing an island or taking a picture hides the dock).
 // Only the starting point of the next transition survives a route change.
 export function NavigationMotion({ children }: { children: ReactNode }) {
   const origin = useRef<DockOrigin | null>(null)
@@ -34,7 +38,24 @@ export function NavigationMotion({ children }: { children: ReactNode }) {
 export function Nav({ active = 'island' }: { active?: Destination }) {
   const origin = useContext(LastDock)
   const ref = useRef<HTMLElement>(null)
+  const router = useRouter()
   const slot = destinations.findIndex(item => item.id === active)
+  // 底栏在整个过渡中都接收点击。快照转场会暂停命中测试，只用于照片展开。
+  const departure = useRef<number | undefined>(undefined)
+  function leave(id: Destination, href: string) {
+    const nav = ref.current!
+    clearTimeout(departure.current)
+    if (active === id) {
+      delete nav.dataset.leaving
+      return
+    }
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || document.querySelector('canvas[data-flying]')) {
+      router.push(href)
+      return
+    }
+    nav.dataset.leaving = id
+    departure.current = window.setTimeout(() => router.push(href), 130)
+  }
 
   useLayoutEffect(() => {
     const nav = ref.current!
@@ -43,21 +64,24 @@ export function Nav({ active = 'island' }: { active?: Destination }) {
     if (from && from.slot !== slot) {
       nav.style.setProperty('--from-slot', String(from.slot))
       nav.dataset.from = destinations[from.slot].id
-      nav.dataset.fromNight = String(from.night)
     }
     return () => {
-      origin.current = { slot, night: document.documentElement.dataset.sky==='night' }
+      clearTimeout(departure.current)
+      origin.current = { slot }
     }
   }, [origin, slot])
 
   return (
-    <nav ref={ref} className="dock isleNav" data-floating="true" aria-label="主导航"
+    <nav ref={ref} className="dock isleNav" aria-label="主导航"
       style={{ '--slot': slot } as CSSProperties}>
       <div className="dockSurface">
         <div className="dockTrack">
           <i className="dockMarker" aria-hidden="true" />
           {destinations.map(({id, href, label, icon: Icon}) => (
-            <Link key={id} href={href} aria-current={active === id ? 'page' : undefined}
+            <Link key={id} href={href} onNavigate={event => {
+              event.preventDefault()
+              leave(id, href)
+            }} aria-current={active === id ? 'page' : undefined}
               className={id === 'capture' ? 'shutter' : undefined}>
               <span><Icon aria-hidden="true" size={22} /></span>
               {label}
@@ -83,7 +107,7 @@ export function Sheet({ title, close, children }: { title: string; close: () => 
         event.stopPropagation()
         close()
       }}
-      onClick={event => { if (event.target === event.currentTarget) close() }}>
+      onPointerDown={event => { if (event.target === event.currentTarget) close() }}>
       <div className="sheet">
         <button type="button" aria-label="关闭" className="circle close" onClick={close}><X /></button>
         {children}

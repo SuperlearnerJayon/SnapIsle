@@ -1,81 +1,83 @@
 'use client';
-import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useState, useEffect, useRef, useCallback } from 'react';
-import {
-  Compass,
-  TreePalm,
-  ChevronRight,
-  Minus,
-  Plus,
-  ArrowDown,
-  ChevronDown,
-  Move,
-  Check,
-  X,
-  Map as Atlas,
-} from 'lucide-react';
-import { api, preview } from '@/client/api';
+import { Brand } from '@/ui/Brand';
+import { Keepsake } from './Keepsake';
+import { useIslandLights } from './useIslandLights';
+import { ArrowLeft, Mail, Compass, Move, Check, Sailboat, X } from 'lucide-react';
 import { useResource } from '@/client/useResource';
 import { Photo, Nav, Loading } from '@/ui/common';
 import Lighting, { useDaylight } from './Lighting';
-import MemoryTag from './MemoryTag';
-import { EntityCard } from '../entity/EntityCard';
 import type { Scene } from './scene/three.js';
-import { Archipelago, ThemeIcon, islandOf, readLayout, persist } from './Archipelago';
+import { Archipelago, islandOf } from './Archipelago';
 import { originalWorld, type World, type Place } from '@/contracts/world';
-import { message } from '@/client/api';
+import { message, server } from '@/client/api';
+import './harbor.css';
 import { readySlots } from './scene/model';
-const load = async () => {
-  const data = await (await api()).island();
-  const world = await readLayout();
-  const items = data.items.filter((p) => p.onIsland);
-  const params = new URLSearchParams(location.search);
-  const focus = params.get('open');
-  const target = focus ? islandOf(world, focus) : localStorage.getItem('snap:active');
-  return { ...data, items, world, target };
-};
-export default function Island() {
+import { myIsland } from './myIsland';
+import type { GuestIsland } from '@/contracts/harbor';
+import { GuestRoutes, VisitorBar } from '../harbor/GuestRoutes';
+
+export default function Island({ guest }: { guest?: GuestIsland }) {
+  const router = useRouter();
+  const load = useCallback(() => guest ? Promise.resolve({ ...guest, dates: new Map<string, string>(), target: 'home' }) : myIsland(), [guest]);
   const { data, error, reload } = useResource(load);
   const [saved, save] = useState<World>(),
     [current, change] = useState<string>(),
-    [panel, menu] = useState<'move' | 'list'>(),
+    [voyage, sail] = useState(false),
+    [panel, menu] = useState(false),
     [editing, edit] = useState(false),
     [saving, wait] = useState(false),
-    [errorMsg, report] = useState(''),
-    [overview, overviewMode] = useState(false);
+    [errorMsg, report] = useState('');
+  const [picked, pick] = useState<string>();
+  const [brought, remember] = useState<string>();
+  const [returnToBook, setBook] = useState(false);
+  const { photos, letter } = useIslandLights(!guest && !!data);
+  // Layout edits update the existing Three scene. Only a different world structure needs a remount.
+  const [structure, rebuild] = useState<World>();
   const world = saved ?? data?.world ?? originalWorld;
   const active = world.islands.find((t) => t.id === (current ?? data?.target)) ?? world.islands[0];
   const visit = useCallback((id: string) => {
-    localStorage.setItem('snap:active', id);
+    if (!guest) localStorage.setItem('snap:active', id);
+    if (id !== active.id) {
+      remember(undefined);
+      rebuild(world);
+      draw(false);
+      sail(true);
+    }
+    pick(undefined);
     change(id);
-    menu(undefined);
-    overviewMode(false);
-    set(undefined);
-    scene.current?.overview(false);
-  }, []);
+    menu(false);
+  }, [active.id, guest, world]);
   async function commit(next: World, id: string) {
     try {
-      const fresh = await persist(next);
+      const fresh = await server.saveWorld(next);
+      if (editing) scene.current?.edit(false, true);
       save(fresh);
       visit(id);
+      if (!editing) rebuild(fresh);
     } catch (error) {
       if (!(error instanceof Error) || !('code' in error) || error.code !== 'CONFLICT') throw error;
-      menu(undefined);
+      menu(false);
       edit(false);
       save(undefined);
+      rebuild(undefined);
       draw(false);
       report('另一处已更新，已放弃本次布置，正在读取最新布局。');
       reload();
     }
   }
   async function finish() {
-    if (!scene.current || saving) return;
+    if (guest || !scene.current || saving) return;
+    scene.current.lock(true);
     wait(true);
     report('');
     try {
       const changes: Place[] = scene.current.positions().map((p) => ({ ...p, island: active.id }));
+      const presets = scene.current.presets();
       const next = {
         ...world,
+        islands: world.islands.map(i => i.id === active.id ? { ...i, presets } : i),
         places: [...world.places.filter((p) => !changes.some((c) => c.id === p.id)), ...changes],
       };
       await commit(next, active.id);
@@ -83,70 +85,64 @@ export default function Island() {
     } catch (e) {
       report(message(e));
     } finally {
+      scene.current?.lock(false);
       wait(false);
     }
   }
   const scene = useRef<Scene | null>(null),
-    host = useRef<HTMLDivElement>(null);
+    host = useRef<HTMLDivElement>(null),
+    boatMarker = useRef<HTMLButtonElement>(null);
   const lighting = useDaylight(),
     night = lighting.light === 'night',
     [flat, fallback] = useState(false),
     [ready, draw] = useState(false),
     [renderError, sceneError] = useState('');
+  const [print, displayPrint] = useState(false);
+  useEffect(() => {
+    if (!ready || !brought || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    displayPrint(true);
+    const timer = setTimeout(() => displayPrint(false), 1400);
+    return () => clearTimeout(timer);
+  }, [ready, brought]);
   const [omitted, leaveInBook] = useState<string[]>([]);
-  const [choice, set] = useState<{ id: string; memory?: string; contribution?: string }>(),
-    [seen, mark] = useState<string[]>([]);
-  const [empty, personal] = useState(false);
-  const choose = useCallback(
-    (id: string, memory?: string, contribution?:string) => {
-      set({ id, memory, contribution });
-      menu(undefined);
-      mark((s) => [...s, id]);
-      const hint = data?.items.find((p) => p.personalEntityId === id)?.pendingHints[0];
-      if (hint) sessionStorage.setItem('seen:' + id, hint.createdAt);
-    },
-    [data],
-  );
-  useEffect(() => {
-    personal(localStorage.getItem('snap:empty') === '1');
-  }, []);
-  useEffect(() => {
-    if (!data || !host.current) return;
-    const params = new URLSearchParams(location.search);
-    const focus = params.get('open');
-    // 地图的原片入口也能指向没有上岛的相遇。
-    if (focus && !data.items.some((p) => p.personalEntityId === focus)) {
-      const memory = params.get('memory');
-      location.replace('/me?' + new URLSearchParams(memory ? { memory } : { personal: focus }));
+  const selected = data?.items.find(p => p.id === picked);
+  const arrival = data?.items.find(p => p.id === brought);
+  function openArchive(id: string) {
+    const item = data?.items.find(p => p.id === id);
+    if (item?.entityId === null) {
+      if (!guest) router.push('/memory/' + encodeURIComponent(item.memory) + '?from=island');
       return;
     }
-    const el = host.current;
-    localStorage.setItem('snap:active', active.id);
-    if (sessionStorage.getItem('snap:arrived-home')) {
-      sessionStorage.removeItem('snap:arrived-home');
-      report('照片已存到主岛，可在「我的群岛」中移动。');
+    const entity = item?.entityId;
+    const from = guest ? 'visit:' + guest.host.userId : 'island';
+    if (entity) {
+      const query = new URLSearchParams({ from });
+      const latest = photos.get(entity);
+      if (latest) query.set('contribution', latest);
+      router.push('/e/' + encodeURIComponent(entity) + '?' + query);
     }
+  }
+  const sceneWorld = structure ?? data?.world ?? originalWorld;
+  const sceneIsland = sceneWorld.islands.find(i => i.id === active.id) ?? sceneWorld.islands[0];
+  useEffect(() => {
+    const marker = boatMarker.current;
+    if (!data || !host.current || !marker) return;
+    const params = new URLSearchParams(location.search);
+    const focus = guest ? null : params.get('open');
+    const el = host.current;
+    if (!guest) localStorage.setItem('snap:active', active.id);
     draw(false);
     fallback(false);
     sceneError('');
     let disposed = false;
     const life = new AbortController();
-    const requested = params.get('memory') || undefined;
     if (focus) {
-      choose(focus, requested);
+      remember(focus);
+      setBook(params.get('source') === 'album');
       history.replaceState(history.state, '', '/');
     }
-    mark(
-      data.items
-        .filter(
-          (p) =>
-            p.pendingHints[0] &&
-            sessionStorage.getItem('seen:' + p.personalEntityId) === p.pendingHints[0].createdAt,
-        )
-        .map((p) => p.personalEntityId),
-    );
     const canvas = document.createElement('canvas');
-    canvas.setAttribute('aria-label', '我的小岛，点地面行走，拖动旋转，双指缩放');
+    canvas.setAttribute('aria-label', guest ? guest.host.nickname + '的小岛' : '我的小岛');
     const degrade = () => {
       if (!disposed) {
         scene.current?.destroy();
@@ -162,7 +158,7 @@ export default function Island() {
     Promise.all([
       import('./scene/three.js'),
       readySlots(
-        data.items.filter((p) => islandOf(world, p.personalEntityId) === active.id),
+        data.items.filter((p) => islandOf(sceneWorld, p.id) === sceneIsland.id),
         life.signal,
       ),
     ])
@@ -172,17 +168,10 @@ export default function Island() {
         const context = canvas.getContext('webgl2', { alpha: false, antialias: true, powerPreference: 'high-performance' });
         if (!context) return degrade();
         el.appendChild(canvas);
-        scene.current = createWalk(
-          canvas,
-          slots,
-          choose,
-          () => set(undefined),
-          lighting.light,
-          { context, world, active, visit, arrivalId: requested ? focus ?? undefined : undefined },
-        );
-        const missing = scene.current.omitted();
-        leaveInBook(missing);
-        if (focus && !missing.includes(focus)) scene.current.focusItem(focus);
+        scene.current = createWalk(canvas, slots, id => pick(prev => prev === id ? undefined : id), lighting.light, {
+          context, world: sceneWorld, active: sceneIsland, boatMarker: marker, onGround: () => pick(undefined), onBoat: () => { pick(undefined); menu(true); }, arrivalId: focus ?? undefined,
+        });
+        leaveInBook(scene.current.omitted());
         draw(true);
       })
       .catch((error) => {
@@ -203,218 +192,100 @@ export default function Island() {
       scene.current = null;
       canvas.remove();
     };
-  }, [choose, data, active, world, visit]);
+  }, [data, sceneIsland, sceneWorld, guest]);
   useEffect(() => {
-    scene.current?.day(lighting.light);
-  }, [ready, lighting.light]);
-  const items = (data?.items ?? []).filter((p) => islandOf(world, p.personalEntityId) === active.id),
-    item = items.find((p) => p.personalEntityId === choice?.id);
-  const news = items.find((p) => p.pendingHints.length && !seen.includes(p.personalEntityId));
-  function switchIsland() {
-    localStorage.setItem('snap:empty', empty ? '0' : '1');
-    location.assign('/');
-  }
-  function openChoice(id: string, memory?: string, contribution?:string) {
-    if (!flat && !omitted.includes(id)) scene.current?.focusItem(id);
-    choose(id, memory, contribution);
-  }
-  const closeChoice = useCallback(() => {
-    set(undefined);
-    scene.current?.release();
-  }, []);
-  const anchor = useCallback(() => choice ? scene.current?.anchor(choice.id) ?? null : null, [choice]);
-  const detail = flat || (choice && omitted.includes(choice.id));
+    if (ready && data) scene.current?.illuminate(
+      data.items.filter(p => p.entityId && photos.has(p.entityId)).map(p => p.id), !!letter);
+  }, [ready, data, photos, letter]);
+  useEffect(() => { scene.current?.day(lighting.light); }, [ready, lighting.light]);
+  useEffect(() => {
+    if (!voyage || !ready) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { sail(false); return; }
+    const timer = setTimeout(() => sail(false), 740);
+    return () => clearTimeout(timer);
+  }, [voyage, ready]);
+  const items = (data?.items ?? []).filter(p => islandOf(world, p.id) === active.id);
   return (
     <main className={'world ' + (night ? 'night' : '')}>
-      <div ref={host} className="stage" hidden={flat} />
+      <div ref={host} className="stage" hidden={flat}>
+        <button ref={boatMarker} className="boatMarker" hidden={!ready || editing || panel || voyage}>
+          {letter && !guest && <span className="mailPennant" aria-hidden="true"><Mail size={19}/></span>}
+          <Sailboat aria-hidden="true" size={16} />前往其他岛屿
+        </button>
+      </div>
+      {ready && !editing && !panel && !voyage && <>
+        {scene.current && selected && <Keepsake key={selected.id} scene={scene.current} item={selected}
+          date={data?.dates.get(selected.id)} fresh={!!selected.entityId && photos.has(selected.entityId)}
+          open={() => openArchive(selected.id)} close={() => pick(undefined)} />}
+        {arrival && !selected && <button className="backToStory" onClick={() => {
+          if (returnToBook) {
+            const q = new URLSearchParams({ page:arrival.id, shelf:arrival.entityId ? 'public' : 'private', read:'1' });
+            router.push('/archive?' + q);
+          } else openArchive(arrival.id);
+        }}>
+          <ArrowLeft size={16}/>回到档案</button>}
+        {arrival && print && !flat && <div className="homePrint" aria-hidden="true"><img src={arrival.cover} alt="" /></div>}
+        {letter && !guest && <button className="isleLetter" onClick={() => {
+          router.push('/e/' + encodeURIComponent(letter.entityId) + '?from=island&chapter=wishes&reply=' + encodeURIComponent(letter.replyId));
+        }}><Mail size={18}/>心愿有回信</button>}
+      </>}
       {flat && (
         <section className="flat">
-          <h2>我的照片岛</h2>
+          <h2>{guest ? '岛上的公开收藏' : '我的照片岛'}</h2>
           <div>
             {items.map((p) => (
-              <button key={p.personalEntityId} onClick={() => openChoice(p.personalEntityId)}>
-                <Photo src={p.coverMedia.thumbUrl} />
-                {p.privateName}
+              <button key={p.id} onClick={() => openArchive(p.id)}>
+                <Photo src={p.cover} />
+                {p.title}
               </button>
             ))}
           </div>
         </section>
       )}
       <header className="sky">
-        <div className="brand">
-          <span>
-            <TreePalm size={23} />
-          </span>
-          <div>
-            拍拍岛<small>SNAPISLE</small>
-          </div>
-        </div>
-        {preview ? (
-          <button className="pill" onClick={switchIsland} aria-label="切换样例和个人岛">
-            <span className={!empty ? 'on' : ''}>示例岛</span>
-            <span className={empty ? 'on' : ''}>我的岛</span>
-          </button>
-        ) : (
-          <button
-            className="pill islandSelect"
-            aria-label="我的群岛"
-            disabled={!ready || editing || !!item}
-            onClick={() => menu('list')}
-          >
-            <ThemeIcon theme={active.theme} />
-            <span>
-              {active.name}
-              <small>
-                {items.length} 个偏爱 · {world.islands.length} 座岛
-              </small>
-            </span>
-            <ChevronDown size={16} />
-          </button>
-        )}
+        <Brand />
+        <h1 className="islandName">{guest ? guest.host.nickname + ' · ' : ''}{active.name}</h1>
         <Lighting {...lighting} />
       </header>
-      {!ready && (
+      {voyage && !error && !renderError ? (
+        <div className="crossingSea" data-arrived={ready} role="status">
+          <svg viewBox="0 0 116 96" aria-hidden="true">
+            <path d="M5 82h32m42 0h32M28 90h60" stroke="#fff9d6" strokeWidth="3" strokeLinecap="round" />
+            <g>
+              <path d="M55 9v63" stroke="#764931" strokeWidth="4" />
+              <path d="M57 9h24l-7 6 7 5H57Z" fill="#ea6341" />
+              <path d="M50 16 19 61h31Z" fill="#fffae6" /><path d="M60 23v38h31Z" fill="#ffc255" />
+              <path d="M37 35h13v8H31Z" fill="#ff8350" />
+              <path d="M11 66h94L90 80H26Z" fill="#20536a" /><path d="M11 66h94" stroke="#ffedc4" strokeWidth="5" />
+            </g>
+          </svg>
+          正在驶向{active.name}
+        </div>
+      ) : !ready && (
         <div className="floatLoad">
           <Loading error={error || renderError} retry={reload} />
         </div>
       )}
-      {ready && !flat && (
+      {ready && !editing && !guest && !panel && !data?.items.length && !flat &&
+        <button className="firstPrint" onClick={() => router.push('/capture')}>
+          <img width="26" src="/favicon.svg" alt=""/>拍下喜欢的，带回岛上
+        </button>}
+      {ready && !editing && !flat && (
         <div className="toolbox">
-          {!editing && !item && (
-            <>
-              {preview && (
-                <button className="circle" aria-label="我的群岛" onClick={() => menu('list')}>
-                  <TreePalm />
-                </button>
-              )}
-              {items.length > 0 && (
-                <button
-                  className="circle layoutTool"
-                  aria-label="布置岛屿"
-                  onClick={() => {
-                    edit(true);
-                    overviewMode(false);
-                    scene.current?.edit(true);
-                  }}
-                >
-                  <Move />
-                  <span>布置</span>
-                </button>
-              )}
-              <button
-                className="circle"
-                aria-label="群岛全景"
-                aria-pressed={overview}
-                onClick={() => {
-                  scene.current?.overview(!overview);
-                  overviewMode(!overview);
-                }}
-              >
-                <Atlas />
-                <span>全景</span>
-              </button>
-            </>
-          )}
-          {!item && <button
-            className="circle"
-            onClick={() => {
-              overviewMode(false);
-              scene.current?.reset();
-            }}
-            aria-label="回到岛中央"
-          >
-            <Compass />
-          </button>}
-          <div>
-            <button aria-label="放大" onClick={() => scene.current?.zoom(1.22)}>
-              <Plus />
-            </button>
-            <button aria-label="缩小" onClick={() => scene.current?.zoom(1 / 1.22)}>
-              <Minus />
-            </button>
-          </div>
+          {!guest && <button className="circle arrange" aria-label="布置岛屿" onClick={() => {
+            pick(undefined); edit(true); scene.current?.edit(true);
+          }}><Move aria-hidden="true" />布置</button>}
+          <button className="circle" onClick={() => scene.current?.reset()} aria-label="回到岛中央"><Compass /></button>
         </div>
       )}
-      {ready && !editing && !item && (
-        <div className="islandHint">
-          {errorMsg ? (
-            <button className="guide" onClick={() => report('')}>
-              {errorMsg}
-            </button>
-          ) : overview ? (
-            world.islands.length === 1 ? (
-              <button className="guide" onClick={() => menu('list')}>
-                新建主题岛，架起第一座桥
-              </button>
-            ) : (
-              <div className="bridges">
-                {world.islands
-                  .filter((t, i) => {
-                    const here = world.islands.indexOf(active);
-                    return t !== active && ((here < 3 && i < 3) || Math.abs(i - here) === 1);
-                  })
-                  .map((t) => (
-                    <button key={t.id} onClick={() => scene.current?.cross(t.id)}>
-                      <ThemeIcon theme={t.theme} />
-                      <span>过桥去{t.name}</span>
-                      <ChevronRight size={15} />
-                    </button>
-                  ))}
-              </div>
-            )
-          ) : !flat && omitted.length ? (
-            <button className="guide" onClick={() => menu('list')}>
-              {omitted.length} 件暂时放不下，点开目录查看或换岛
-            </button>
-          ) : news ? (
-            <button
-              className="hint"
-              onClick={() => {
-                openChoice(news.personalEntityId, undefined, news.pendingHints[0].contributionId);
-              }}
-            >
-              <Photo src={news.coverMedia.thumbUrl} />
-              <span>
-                <b>{news.privateName} · 有了后来</b>
-                <small>{news.pendingHints[0].label}</small>
-              </span>
-              <ChevronRight size={16} />
-            </button>
-          ) : items.length ? (
-            <span className="guide">
-              {renderError || (flat ? '点照片，回到那一天' : '点地面走走 · 点偏爱看照片')}
-            </span>
-          ) : data?.items.length ? (
-            <button className="guide" onClick={() => menu('move')}>
-              从其他岛搬来收藏 <ChevronRight size={15} />
-            </button>
-          ) : data?.guestVisitor ? (
-            <Link className="hint" href={'/e/' + encodeURIComponent(data.guestVisitor.entityId)}>
-              <Photo src={data.guestVisitor.coverMedia.thumbUrl} />
-              {data.guestVisitor.label} · {data.guestVisitor.currentName}
-              <ChevronRight size={16} />
-            </Link>
-          ) : (
-            <Link href="/capture" className="guide">
-              拍下喜欢的，带回岛上 <ArrowDown size={15} />
-            </Link>
-          )}
+      {ready && !editing && !panel && (errorMsg || flat || omitted.length > 0) && (
+        <div className="islandHint" role="status">
+          <span className="guide">{errorMsg || (flat ? renderError : omitted.length + ' 件超出容量，已留在档案馆')}</span>
         </div>
       )}
-      {panel && (
-        <Archipelago
-          world={world}
-          active={active}
-          items={data?.items ?? []}
-          visit={visit}
-          commit={commit}
-          initial={panel}
-          inspect={openChoice}
-          omitted={flat ? [] : omitted}
-          close={() => menu(undefined)}
-        />
-      )}
-      {editing ? (
+      {guest && panel && <GuestRoutes world={world} items={guest.items} visit={visit} choose={openArchive} close={() => menu(false)} />}
+      {!guest && panel && <Archipelago world={world} active={active} visit={visit} commit={commit} close={() => menu(false)} />}
+      {guest ? <VisitorBar key={String(guest.host.following)} host={guest.host} explore={() => menu(true)} /> : editing ? (
         <div className="editBar">
           <button
             aria-label="取消布置"
@@ -428,8 +299,7 @@ export default function Island() {
             <X />
           </button>
           <span>
-            {errorMsg || '拖动摆放 · 轻点转向'}
-            <small>双指缩放 · 空处拖动旋转</small>
+            {errorMsg || '布置岛屿'}
           </span>
           <button disabled={saving} aria-label="保存布局" onClick={finish}>
             <Check />
@@ -438,26 +308,6 @@ export default function Island() {
         </div>
       ) : (
         <Nav />
-      )}
-      {item && ready && !detail && (
-        <MemoryTag key={item.personalEntityId} item={item} contribution={choice?.contribution} zoom={factor=>scene.current?.zoom(factor)} anchor={anchor} close={closeChoice} />
-      )}
-      {item && ready && detail && (
-        <EntityCard
-          key={choice?.memory ?? item.primaryMemoryId}
-          item={item}
-          memoryId={choice?.memory}
-          close={async (changed: boolean, removed = false) => {
-            if (changed) {
-              const currentScene = scene.current;
-              if (removed) await currentScene?.depart(item.personalEntityId);
-              if (currentScene !== scene.current) return;
-              closeChoice();
-              draw(false);
-              reload();
-            } else closeChoice();
-          }}
-        />
       )}
     </main>
   );

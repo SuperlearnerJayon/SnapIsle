@@ -2,6 +2,7 @@
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const { chromium } = require('playwright');
+const register = require('./register.cjs');
 const { getSharp } = require('next/dist/server/image-optimizer');
 
 const baseURL = process.env.TEST_ORIGIN;
@@ -35,9 +36,9 @@ async function setup(page) {
       location: { lat: tall.lat, lng: tall.lng, zoneLabel: tall.zoneLabel, source: 'MANUAL_ZONE' },
     },
   }));
-  // #19 有位置的记录就能进入私人足迹，收藏后仍为同一张。
+  // 仅记录不进入足迹；主动收藏后，同一竖幅私照才应出现在个人地图。
   const personalMap = async () => (await json(await page.request.get('/api/map?mode=PERSONAL'))).markers;
-  assert.deepEqual((await personalMap()).map(p => p.photoMedia.thumbUrl), [memory.media.thumbUrl]);
+  assert.deepEqual(await personalMap(), []);
   const saved = await json(await page.request.patch('/api/me/collections/' + personalEntity.personalEntityId, {
     data: { collected: true },
   }));
@@ -83,17 +84,23 @@ async function checkFrame(page, src, portrait) {
 }
 
 async function choose(page, src, id) {
-  await button(page, '照片列表').click();
-  const list = page.getByRole('dialog', { name: '地图照片' });
-  await list.locator('.flashChoice').filter({ has: page.locator(`img[src="${src}"]`) }).click();
-  await page.locator(`.mapPeek a[href="/e/${id}?from=map"]`).waitFor();
+  assert.equal(await button(page, '照片列表').count(), 0);
+  const pin = page.locator('.photoPin').filter({ has: page.locator('img[src="' + src + '"]') });
+  await pin.waitFor();
+  await pin.click();
+  const choice = page.locator('.flashChoice').filter({ has: page.locator('img[src="' + src + '"]') });
+  if (await choice.count()) await choice.click();
+  await page.waitForURL('**/e/' + id + '?from=map');
+  await page.getByRole('link', { name: '返回', exact: true }).click();
+  await pin.waitFor();
 }
 
 async function mapTour(page, label) {
   const { user, wide, portrait } = await setup(page);
-  await page.addInitScript(()=>{ if(!localStorage.getItem('snap:island-lighting')) localStorage.setItem('snap:island-lighting','day') });
   await page.goto('/map', { waitUntil: 'domcontentloaded' });
   await page.locator('.photoPin').first().waitFor();
+  await button(page, '切换光照').click();
+  await button(page, '晴日').click();
   await choose(page, wide.photoMedia.thumbUrl, 'E17');
   const wideSize = await checkFrame(page, wide.photoMedia.thumbUrl, false);
   await page.getByRole('tab', { name: '我的足迹' }).click();
@@ -103,8 +110,9 @@ async function mapTour(page, label) {
 
   const pin = page.locator(selected);
   const day = await pin.evaluate(el => getComputedStyle(el).boxShadow);
-  await button(page, '地图切换夜晚').click();
-  await button(page, '地图切换白天').waitFor();
+  await button(page, '切换光照').click();
+  await button(page, '星夜').click();
+  await page.locator('html[data-sky="night"] .mapPage.afterDark').waitFor();
   await page.waitForFunction(selector => {
     const tiles = document.querySelector('.leaflet-tile-pane');
     const current = document.querySelector(selector);
@@ -113,28 +121,34 @@ async function mapTour(page, label) {
   }, selected);
   assert.notEqual(await pin.evaluate(el => getComputedStyle(el).boxShadow), day);
   const before = await pin.boundingBox();
-  await page.locator('.mapPeek a').click();
+  await pin.click();
   await page.waitForURL('**/e/E18?from=map');
-  await page.locator('.calendar').waitFor();
-  assert.equal(await page.locator('.flashPanel').count(),0);
+  await button(page, '心愿').click();
+  assert.equal(await page.locator('.flashPanel').count(), 0);
   await page.getByRole('link', { name: '返回', exact: true }).click();
   await page.waitForURL('**/map');
   await page.getByRole('tab', { name: '我的足迹', selected: true }).waitFor();
-  await button(page, '地图切换白天').waitFor();
-  await page.locator(`.mapPeek img[src="${portrait}"]`).waitFor();
+  await page.locator('html[data-sky="night"] .mapPage.afterDark').waitFor();
+  await page.locator(`.photoPin img[src="${portrait}"]`).waitFor();
   await pin.waitFor();
   const after = await pin.boundingBox();
   assert.ok(Math.abs(before.x - after.x) < 2 && Math.abs(before.y - after.y) < 2, 'Map moved on return');
-  console.log(`PASS ${label}: landscape/portrait, night, list → E18 → footprint`);
+  console.log(`PASS ${label}: landscape/portrait, night, pin → E18 → footprint`);
   return user;
 }
 
 async function meet(host, guest) {
-  // archipelago.cjs covers creation from the map. Exercise the reverse direction here.
+  async function openMeet(page) {
+    await page.getByRole('tab', { name: '附近发现' }).click();
+    await page.getByRole('button', { name: /^附近闪聚/ }).click();
+    await page.locator('.meetSheet .flashChoice').filter({ hasText: '图书馆监考官' }).click();
+    await page.locator('.flashPanel').waitFor();
+  }
   const title = `图书馆草坪见 · ${randomUUID().slice(0, 8)}`;
-  await host.locator('.peekFlash').click();
+  await guest.getByRole('tab', {name:'附近发现'}).click();
+  await openMeet(host);
   const panel = host.locator('.flashPanel');
-  await button(panel, '发起邀约').click();
+  await button(panel, '发起闪聚').click();
   await panel.getByLabel('想一起做什么？').fill(title);
   await panel.getByLabel('在哪儿碰面？').fill('图书馆北侧草坪');
   await panel.getByRole('spinbutton').fill('2');
@@ -151,9 +165,9 @@ async function meet(host, guest) {
   const both = text => Promise.all([status(host, text), status(guest, text)]);
   const one = '1/2 人 · 差 1 人';
   const two = '2/2 人 · 已成局';
-  const peek = guest.locator('.mapPeek .peekFlash');
+  const peek = guest.locator('.photoPin.activeMeet');
   await peek.filter({ hasText: '差 1 人' }).waitFor();
-  await peek.click();
+  await openMeet(guest);
   await both(one);
   await button(row(guest), '我也想').click();
   await both(two);
@@ -162,23 +176,24 @@ async function meet(host, guest) {
   const repeated = await json(await join());
   assert.deepEqual([repeated.id, repeated.count, repeated.state, repeated.joined], [created.id, 2, 'READY', true]);
   // Reopen to force a server read instead of asserting the pre-replay DOM a second time.
-  await button(guest.getByRole('dialog'), '关闭').click();
-  await peek.filter({ hasText: '已成局' }).click();
+  await guest.reload();
+  await openMeet(guest);
   await both(two);
-  await button(row(guest), '退出邀约').click();
+  await button(row(guest), '退出闪聚').click();
   await both(one);
   // 真实点击会触发浏览器确认框，默认关闭等同于放弃取消。
   host.once('dialog', dialog => dialog.accept());
-  await button(row(host), '取消邀约').click();
+  await button(row(host), '取消闪聚').click();
   await status(host, '1/2 人 · 已取消');
   const rejected = await join();
   assert.equal(rejected.status(), 409);
   assert.equal((await rejected.json()).code, 'INVALID_STATE_TRANSITION');
+  // 退出后不再是参与者；取消记录只保留在仍参与的人一侧。
   await row(guest).waitFor({ state: 'detached' });
   const final = await json(await host.request.get(`${flash}?entityId=E18`));
   const saved = final.find(m => m.id === created.id);
   assert.deepEqual([saved?.state, saved?.count], ['CANCELLED', 1]);
-  console.log('PASS E18: map → map, 1 → 2 → replay 2 → 1, cancellation rejects late join');
+  console.log('PASS E18: map flash panel, 1 → 2 → replay 2 → 1, cancellation rejects late join');
 }
 
 (async () => {
@@ -191,6 +206,7 @@ async function meet(host, guest) {
     const page = await browser.newPage({
       baseURL, viewport: { width, height }, isMobile: mobile, hasTouch: mobile, reducedMotion: 'reduce',
     });
+    await register(page.request);
     page.setDefaultTimeout(22000); // allow two 8-second polling cycles
     page.on('pageerror', error => errors.push(error.message));
     return page;

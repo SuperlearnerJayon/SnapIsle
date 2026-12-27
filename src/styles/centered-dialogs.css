@@ -1,0 +1,47 @@
+/* 只影响拍摄、地图与码头；原生 dialog 保留焦点锁定、遮罩与 Esc。 */
+:is(.capture, .explore, .world) dialog.isleSheet[open] {
+  margin: auto;
+  inset: 0;
+  width: min(394px, calc(100% - 36px));
+  color: #172344;
+  border-radius: var(--round-panel);
+  box-shadow: 0 22px 60px #060d2859, 0 5px 0 #18254529;
+}
+:is(.capture, .explore, .world) dialog.isleSheet::backdrop {
+  background: #03071b99;
+  backdrop-filter: blur(6px);
+}
+:is(.capture, .explore, .world) dialog.isleSheet .sheet > .close {
+  width: 36px;
+  height: 36px;
+  background: var(--paper); color: #182145; border-radius: 50%;
+  box-shadow: var(--float-lift);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(.capture, .explore, .world) dialog.isleSheet[open] {
+    animation: unfoldAtCenter 260ms var(--isle-out);
+  }
+  @keyframes unfoldAtCenter {
+    from { opacity: 0; scale: .93; }
+  }
+}
+
+/* 选点与地图共用的折地图。 */
+.explore dialog.isleSheet, .capture dialog.isleSheet:has(> .sheet > .cardText > .shotMap) {
+  background: linear-gradient(90deg, transparent 31%, #28306820 33%, #fff 33.5%, transparent 39%,
+    transparent 63%, #ffffffcd 66%, #28306819 66.5%, transparent 70%), #f3f5ff;
+}
+.explore .isleSheet .sheet::before, .capture .isleSheet:has(> .sheet > .cardText > .shotMap) .sheet::before {
+  content: '';
+  display: block;
+  height: 58px;
+  background: url('/illustrations/chart.svg') left center / cover no-repeat;
+}
+.explore .isleSheet h2, .capture .isleSheet:has(> .sheet > .cardText > .shotMap) h2 {
+  font: bold 22px/1.35 'Songti SC', 'Noto Serif CJK SC', serif;
+  margin-bottom: 12px;
+}
+
+:is(.explore, .world) .isleSheet :is(.sharePick,.flashChoice,input) { border-radius: var(--round-card); }
+.explore .isleSheet .primary { background: #233e60; }
+.explore .isleSheet .basic { background: #e1e6fa; color: #18254e; }

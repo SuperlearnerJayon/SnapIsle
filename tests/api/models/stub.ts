@@ -1,8 +1,6 @@
 import { EventEmitter, once } from 'node:events';
 import { createServer } from 'node:http';
 
-export const slowModel = 'local-slow-3d';
-
 /** 由用例决定何时放行；连接断开也释放并发计数。 */
 export async function startSlowModel() {
   const arrivals = new EventEmitter();
@@ -18,14 +16,15 @@ export async function startSlowModel() {
     let body = '';
     for await (const chunk of req) body += chunk;
     // 建档可能触发快速特征提取；不提供识别结果。
-    if (JSON.parse(body).model !== slowModel) {
+    const { model, stream, messages } = JSON.parse(body);
+    if (model !== 'gpt-6.3-astra' || stream !== true || !messages[0].content.startsWith('SNAPISLE_MODEL3D')) {
       res.writeHead(503).end();
       return;
     }
     peak = Math.max(peak, ++active);
     res.once('close', () => { active--; });
     calls.push({ body, reply(draft) {
-      const message = { role: 'assistant', content: JSON.stringify(draft) };
+      const message = { role: 'assistant', content: typeof draft === 'string' ? draft : JSON.stringify(draft) };
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ choices: [{ index: 0, message, finish_reason: 'stop' }] }));
     } });

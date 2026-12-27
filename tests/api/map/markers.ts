@@ -16,6 +16,7 @@ function save(
   who: Browser, entityId: string | null, idempotencyKey: string, extra: Partial<SaveToIslandRequest> = {},
 ) {
   return who.json<SaveToIslandResponse>('/api/me/collections', 'POST', {
+    location: entityId ? { lat: 30.5362, lng: 114.3641, zoneLabel: '校门', source: 'GPS' } : null,
     intent: 'BRING_HOME', entityId, idempotencyKey, originalImageDataUrl: orange, ...extra,
   });
 }
@@ -60,33 +61,32 @@ export async function verifyMap(server: DemoServer) {
     await a.error(`/api/map?${query}`, 400, 'VALIDATION_ERROR');
   }
 
-  // 同一收藏只取最近有位置的遇见；同坐标的另一份纯私人收藏仍单列。
-  await save(a, 'E17', 'old', { location: { ...home, lat: 32 }, takenAt: '2024-01-01T00:00:00Z' });
+  // 同一收藏只取最近有位置的遇见；纯私人物件无地图点位。
+  await save(a, 'E17', 'old', { location: { ...home, lat: 30.521, lng:114.365 }, takenAt: '2024-01-01T00:00:00Z' });
   const cat = await save(a, 'E17', 'new', {
-    location: home, takenAt: '2024-02-01T00:00:00Z', originalImageDataUrl: blue, privateName: '阳台来客',
+    location: { lat: 30.5463, lng: 114.3619, zoneLabel: '我停留的草坪', source: 'GPS' }, takenAt: '2024-02-01T00:00:00Z', originalImageDataUrl: blue, privateName: '阳台来客',
   });
-  await save(a, 'E17', 'later', { takenAt: '2024-03-01T00:00:00Z' });
-  const mine = await save(a, null, 'mine', { location: home, originalImageDataUrl: green });
+  const mine = await save(a, null, 'mine', { originalImageDataUrl: green });
   await save(a, null, 'missing');
-  await save(a, 'E18', 'none', { location: { ...home, source: 'NONE' } });
   await save(a, 'E19', 'tree');
   await save(a, 'E20', 'cafe');
   const personal = await markers(a, 'PERSONAL');
-  assert.equal(personal.length, 2);
-  for (const { personalEntity, memory } of [cat, mine]) {
+  assert.equal(personal.length, 3);
+  assert.ok(!personal.some(p => p.personalEntityId === mine.personalEntity.personalEntityId));
+  for (const { personalEntity, memory } of [cat]) {
     const point = personal.find(p => p.personalEntityId === personalEntity.personalEntityId);
     assert.ok(point);
     assert.equal(point.entityId, memory.entityId);
     assert.equal(point.title, personalEntity.privateName);
     assert.deepEqual(point.photoMedia, memory.media);
-    assert.deepEqual([point.lat, point.lng, point.zoneLabel], [home.lat, home.lng, home.zoneLabel]);
+    assert.deepEqual([point.lat, point.lng, point.zoneLabel], [30.5463, 114.3619, '我停留的草坪']);
   }
-  assert.deepEqual(await markers(a, 'PERSONAL', '&bbox=121,31.9,122,32.1'), [], '先选照片，再裁剪');
+  assert.deepEqual(await markers(a, 'PERSONAL', '&bbox=114.36,30.52,114.37,30.53'), [], '先选照片，再裁剪');
   assert.deepEqual(await markers(b, 'PERSONAL'), []);
   assert.deepEqual(await markers(b, 'PUBLIC', nearHome), []);
 
   // E18 甲没选，E19 乙没收藏，E20 乙没选。重复选 E17 也只有一个点。
-  const other = await save(b, 'E17', 'other', { location: home, privateName: '乙的猫' });
+  const other = await save(b, 'E17', 'other', { privateName: '乙的猫' });
   await save(b, 'E18', 'grass');
   await save(b, 'E20', 'cafe');
   await b.error(shares, 400, 'VALIDATION_ERROR', 'POST', { entityIds: ['E17', 'E19'] });
@@ -122,7 +122,7 @@ export async function verifyMap(server: DemoServer) {
     location: home, originalImageDataUrl: green, takenAt: '2024-04-01T00:00:00Z', idempotencyKey: 'tower',
   });
   const id = tower.entity.entityId;
-  const { memory } = await save(b, id, 'tower', { takenAt: '2024-05-01T00:00:00Z' });
+  const { memory } = await save(b, id, 'tower', { location: home, takenAt: '2024-05-01T00:00:00Z' });
   const { contribution } = await b.json<PublishContributionResponse>(`/api/entities/${id}/contributions`, 'POST', {
     memoryId: memory.memoryId,
   });

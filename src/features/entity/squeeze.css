@@ -1,59 +1,14 @@
-.sheet .squeeze:has(.gelPad) {
-  background:
-    radial-gradient(ellipse 30% 4% at 50% 81%, #7d4d322e, transparent),
-    radial-gradient(circle at 45% 38%, #fffdec, #ffe6c7 62%, #e7eee1);
-  overflow: hidden;
-}
-html[data-sky='night'] .sheet .squeeze:has(.gelPad) {
-  background:
-    radial-gradient(ellipse 30% 4% at 50% 81%, #06102580, transparent),
-    radial-gradient(circle at 45% 38%, #45627e, #203953 70%, #172d43);
-}
-.gelPad {
-  position: relative;
-  isolation: isolate;
-  width: min(100%, 45dvh);
-  margin: auto;
-}
-.gelPad canvas {
-  filter: drop-shadow(0 12px 9px #652f151f);
-  -webkit-touch-callout: none;
-  user-select: none;
-}
-.gelBits,
-.gelPad::after {
-  pointer-events: none;
-  position: absolute;
-  left: var(--glint-x, 50%);
-  top: var(--glint-y, 50%);
-}
-.gelPad:after {
-  content: '';
-  width: 34px;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  translate: -50% -50%;
-  background: radial-gradient(ellipse at 31% 22%, white, transparent 32%);
-  box-shadow:
-    inset 0 1px 4px #fff9,
-    0 0 22px #fff9;
-  opacity: 0;
-}
-.gelPad[data-pressed]:after {
-  opacity: 0.78;
-}
-.gelBits svg {
-  position: absolute;
-  opacity: 0;
-  translate: -50% -50%;
-  color: #ff8768;
-  filter: drop-shadow(0 2px 1px #883a152b);
-}
-.gelBits svg:nth-child(even) {
-  color: #ffcb59;
-}
-@media (prefers-reduced-motion: reduce) {
-  .gelPad:after {
-    display: none;
-  }
-}
+.squeeze .toyStage {position:relative;width:min(100%,45dvh);aspect-ratio:1;margin:auto;isolation:isolate}
+.entityPage .squeeze {overflow:hidden;background:
+  radial-gradient(ellipse 38% 4.5% at 50% 83%,#77371830,transparent),
+  radial-gradient(ellipse at 52% 37%,#fff8df 14%,#f4dfc2 56%,#dcddc3)}
+html[data-sky=night] .entityPage .squeeze {background:
+  radial-gradient(ellipse 34% 6% at 50% 83%,#190f2855,transparent),
+  radial-gradient(ellipse at 53% 42%,#ffdfaf 2%,#936470 56%,#38304b)}
+.entityPage .squeeze .toyStage canvas {display:block;width:100%;height:100%;user-select:none;-webkit-touch-callout:none}
+.squeezeFX {position:absolute;inset:0;pointer-events:none}
+.squeezeFX i {display:block;position:absolute;translate:-50% -50%}
+.touchRing {border-radius:50%;width:17%;aspect-ratio:1;border:2px solid #fff8de;box-shadow:0 0 16px #ffba6d88,inset 0 0 12px #ffbf8e66}
+.heartMote {height:18px;width:18px;filter:drop-shadow(0 1px 2px #a6442b55)}
+.heartMote::before {content:'';display:block;height:100%;background:currentColor;clip-path:path('M9 16C7 14 0 10 0 6C0 1 6 -1 9 4C12 -1 18 1 18 6C18 10 11 14 9 16Z')}
+.shineMote {width:13px;height:18px;background:currentColor;clip-path:polygon(50% 0%,65% 38%,100% 50%,65% 62%,50% 100%,35% 62%,0% 50%,35% 38%)}

@@ -4,6 +4,8 @@
 
 基线为 [eac9f97](https://github.com/SuperlearnerJayon/SnapIsle/commit/eac9f977abbd3e943ff581b754b59a3794e715e3)。本轮由我方**统一修改整个仓库**（前端、后端、3D 场景、数据库、接口与测试），不再按双人前后端切分。以下按仓库实现、类型和已有联调文档核对，列出整仓改造顺序与验收清单。
 
+> 本文保留较早的交付计划。当前版本以[启动说明](../../README.md)、[实拍导入](../integration/import.md)和[独立验收](../integration/frontend.md)为准。
+
 ## 1. 可以依赖什么
 
 | 模块 | 现有能力与限制 | 下一步 |
@@ -17,13 +19,13 @@
 | [实拍地图](../map/backend.md)与[地图界面](../../src/features/map) | 真实底图、明暗切换、个人、公共、双人授权重叠。公共点为实体位置配可用公开封面 | 先统一裁切、聚合和活动可读性。移动对象近期目击、密度推荐和多人重叠须另做 |
 | [闪聚](../../src/contracts/flash.ts) | 独立免费接口，创建、加入、退出、取消。轮询约 8 秒，发起者计入，达标后仍可加入 | 地图与档案反馈一致。预约、收费、结束总结均需补状态 |
 | [心愿](../actions/backend.md)与[账本](../../src/server/ledger.ts) | 单人 WISH 可回信、采纳、退款。众筹只有预览 | 保住结算幂等。共同出资、服务履约、赠礼不能复用单人结算假装完成 |
-| [会话](../session/backend.md)与[社群信息](../archive/qq-group.md) | 匿名 Cookie 会话，已有受控外部群号和分享码 | 好友、跨设备身份、访岛可见范围、赠礼收件方和长期通知需要独立设计 |
+| [会话](../session/backend.md)与[社群信息](../archive/qq-group.md) | 账号密码注册、跨设备登录、退出，已有受控外部群号和分享码 | 好友、访岛可见范围、赠礼收件方和长期通知需要独立设计 |
 
 ## 2. 先约定数据归谁
 
 **现有标识与写入顺序**
 
-1. 先建立同源会话。客户端不要用昵称、照片 URL、坐标或模型名代替 ID。共享定义见 [types.ts](../../src/contracts/types.ts)，边界样例见[相似的两只猫](../../src/contracts/examples/similar-cats.ts)和[同一实体两份记忆](../../src/contracts/examples/shared-entity.ts)。
+1. 先建立同源会话。客户端不要用昵称、照片 URL、坐标或模型名代替 ID。共享定义见 [types.ts](../../src/contracts/types.ts)，边界样例见[相似的两只猫](../../tests/fixtures/examples/similar-cats.ts)和[同一实体两份记忆](../../tests/fixtures/examples/shared-entity.ts)。
 2. `POST /api/ai/identify` 只找候选。只有 NO_MATCH 且允许建档，或 MATCHED / AMBIGUOUS 后本人明确排除（REJECTED_CANDIDATES），才进入公共建档确认。TIMEOUT、REJECTED_NON_PHYSICAL、409 和 502 都不能作为无匹配。建档需要 GPS 或 MANUAL_ZONE 及单独确认公开。
 3. `POST /api/me/collections` 建立私人收藏。个人形象用 `personalEntityId`，每次相遇用 `memoryId`，主记忆用 `primaryMemoryId`，可选公共关联用 `entityId`。未关联项不能因为都为空就合并。再次遇到同一公共对象沿用原收藏。
 4. 已私存再认出时走 `POST /api/me/collections/[personalEntityId]/link`。目标已收藏则按 409 提示打开已有收藏，保留旧原片。主动新建公共档案走 `POST /api/entities`，直接使用响应中的个人与公共结果。已有私存再新建时先核对去重能力，避免额外生成一份收藏。
@@ -73,13 +75,9 @@
 - [x] **降级**　无云端密钥仍可私存；`models`、`stickers`、`archive-updates` 验生成失败、退款和来源撤回；禁用 WebGL 仍可用照片目录取原片。另用 Chromium 模拟摄像头确认关闭后视频轨道从 live 变为 ended，离岛后原 WebGL 上下文已释放；模拟相遇列表连接中断一次，点重试找回同一私照。持续离线未测。
 - [ ] **目标体验**　浏览器 360×760 触摸模拟、390×844 窄屏以及 1140×780、1280×800 桌面场景已验证。五栏首页悬浮、内页贴底，拍摄、带回、翻牌、旧照和过桥均有运行记录。仍需用实体手机单手操作并请新用户无提示走一遍；手机 GPU 帧率未知。
 
-### 复现与结果
+### 当前复现方式
 
-1. 在独立工作副本依次运行 `pnpm typecheck`、`pnpm typecheck:scene`（显式检查两个场景 JS 文件）、`pnpm build`、`pnpm test:api`，均通过，API 50/50。另在空库生产服务运行 `scripts/import-demo.ts`：5 份公开档案、1 条评论、1 个免费心愿、1 票，第二次导入被拒。
-2. 按[联调说明](../integration/frontend.md)给每套分配独立的 `SNAPISLE_DB_PATH` 和 `SNAPISLE_UPLOAD_DIR`，设置 `TEST_ORIGIN` 为本机回环生产服务、`CHROME_BIN` 为 Chromium、`SHOTS` 为已创建的截图目录，确保 Node 能解析 Playwright。依次运行 `node tests/e2e/<名称>.cjs`：`atmosphere`、`archive-map`、`map-meet`、`archipelago`、`integrated`、`capture-memory`、`island-keepsakes`，7/7 通过。首套和末两套用空库，其余四套先 `pnpm seed`。每套结束关闭服务。禁止指向共享数据。
-3. [光影用例](../../tests/e2e/atmosphere.cjs)检查 WebGL2 上下文和实际画面，390×844 视口中截取左上角 (30,170)、大小 275×460 的区域。晴日、落日、星夜、刷新恢复落日的平均 RGB 分别为 (174,176,110)、(151,122,66)、(94,98,94)、(151,123,66)。人工复看首页、双岛、三岛、过桥途中、抵岸与各功能页截图。模拟摄像头、断网、候选失效和改时过期为额外独立检查，不计入七套。
-
-云端模型和生图不在本次实测范围。样例图、概念图和图标的公开分发授权见 [README](../../README.md)，私有仓库合并不改变素材授权范围。双众筹履约、模型市场、好友与赠礼仍保留在设计中。
+按[验收文档](../integration/frontend.md)从全新临时目录独立运行。测试数据不会随应用启动导入。真实演示使用参与者授权的实拍照片。
 
 ## 5. 交付记录怎么写
 

@@ -15,7 +15,7 @@
 - `DELETE /api/contributions/[contributionId]` → `RevokeContributionResponse`。仅作者撤回。刷新详情后贡献消失，旧公开缩略图和原图均返回 `404`。作者记忆的 `activeContributionId` 恢复为 `null`，双方原片仍可由本人读取。
 - 撤回封面时重选有效公开图。最后一张撤回后 `publicPhotoCount: 0`、`entity.coverMedia: null`，详情和名称历史保留，跳过公开照片对照。无图档案不进入依赖照片的识图候选、访客和公共地图，不借用私人原片。
 
-示例：[甲私存、乙公开和撤回](../../src/contracts/examples/shared-entity.ts)。
+示例：[甲私存、乙公开和撤回](../../tests/fixtures/examples/shared-entity.ts)。
 
 ## 文字评论
 

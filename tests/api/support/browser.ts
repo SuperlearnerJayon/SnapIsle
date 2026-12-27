@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import type { ApiError, SessionResponse } from '../../../src/contracts/types';
 
 /** 一个实例模拟一个浏览器上下文；重启服务后沿用该用户的 Cookie。 */
@@ -29,7 +30,11 @@ export class Browser {
   }
 
   async session() {
-    const { user } = await this.json<SessionResponse>('/api/session', 'POST');
+    const { user } = this.cookie
+      ? await this.json<SessionResponse>('/api/session', 'POST')
+      : await this.json<SessionResponse>('/api/session/account', 'POST', {
+        action: 'register', username: randomUUID().slice(0, 24), password: randomUUID(),
+      });
     assert.ok(this.cookie && user.userId, '会话应设置 Cookie 并返回用户');
     return user;
   }

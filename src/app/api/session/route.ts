@@ -1,1 +1,1 @@
-export { startSession as POST } from '@/server/http';
+export { readSession as POST } from '@/server/http';

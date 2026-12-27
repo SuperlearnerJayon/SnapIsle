@@ -1,0 +1,219 @@
+/* 左侧从当前照片取光，右侧留给名字、留言和心愿。 */
+body .page.entityPage {
+  --thread:#a1383a; --petal:#f8e8e4; --leaf:#943e37; --quiet:#776669; --paper:#fffaf7;
+  --ink-cocoa:#322628; --button-lift:0 2px 10px #571b1112; --float-lift:0 4px 20px #52190b12;
+  background:none; box-shadow:none; isolation:isolate; color:var(--ink-cocoa); max-width:none; padding:0;
+}
+.photoLight { position:fixed; inset:0; overflow:hidden; pointer-events:none; z-index:-1; background:#3b3339; }
+.photoLight img { width:100%; height:100%; filter:blur(44px) saturate(1.4); scale:1.26; opacity:.83; }
+.photoLight::after { content:''; position:absolute; inset:0; background:linear-gradient(#180e209e,#160e1ea8 56%,#17101eab); }
+.entityPage .top { min-height:0; padding:var(--head) 0 10px; margin:0 auto; color:white; width:min(91%,1320px); }
+.entityPage .top .circle,.sharedJournal .storyTrack .circle { color:white; background:#fff1; box-shadow:none; border:1px solid #ffffff24; height:38px; width:38px; }
+.entityPage .top strong { font-weight:500; letter-spacing:.09em; }
+.journalSpread { margin:0 auto; max-width:690px; }
+.journalLeft,.journalRight { min-width:0; }
+.journalLeft { color:white; padding:0 max(12px,3.2vw) 8px; }
+.journalRight { background:var(--paper); border-radius:26px 26px 0 0; padding:17px clamp(15px,4.5vw,26px) calc(40px + var(--safe)); }
+.entityPage .publicStory { background:none; padding:0; border:0; box-shadow:none; margin:0; }
+.entityPage .storyFrame,.entityPage .storySplit { height:clamp(206px,34dvh,435px); max-height:none; aspect-ratio:auto; border-radius:18px; background:#251d27; overflow:hidden; }
+.storyFrame:has(.storyZoom) { view-transition-name:selected-photo; }
+.storyZoom { touch-action:pan-y pinch-zoom; }
+.entityPage .storySplit img { position:relative; object-fit:contain; }
+.entityPage .storyStamp { font-size:12px; font-weight:450; color:white; background:#130d1eb5; backdrop-filter:blur(18px); }
+.entityPage .storyToy { width:57px; border:1px solid #ffffff7a; color:#5c2329; background:#ffefe4ed; box-shadow:0 2px 16px #1607172b; backdrop-filter:blur(14px); font-weight:580; }
+.entityPage .storyToy svg { rotate:none; }
+.entityPage .storyCaption { display:flex; flex-wrap:wrap; align-items:baseline; padding:10px 4px 4px; gap:4px 10px; }
+.entityPage .storyCaption > div { order:1; margin-left:auto; }
+.entityPage .storyCaption > small { margin:0; }
+.entityPage .storyCaption time,.entityPage .storyCaption span { font:inherit; font-size:12px; color:white; }
+.entityPage .storyCaption p { flex-basis:100%; order:2; padding:0; font:inherit; font-size:15px; line-height:1.55; margin:1px 0; border:0; }
+.journalLeft :is(.storyUpdates .textBtn,.visitAuthor,.storyPair small,.storyCaption small,.storyUpdates small,.muted,.storyUpdates strong) { color:#fff; }
+.journalLeft .storyUpdates .textBtn[aria-pressed=true] { color:#ffe6d6; }
+.entityPage .emptyStory { background:#fff1; }
+.entityPage .storyTrack { gap:6px; margin:5px 0 0; padding:0; }
+.sharedJournal .storyTrack .circle { width:32px; height:38px; border:none; background:none; }
+.sharedJournal .storyTrack .circle svg { width:20px; }
+.entityPage .storyTrack .textBtn { color:white; padding:6px 9px; margin:0; min-height:38px; border-radius:11px; background:#ffffff20; }
+.entityPage .storyTrack .textBtn[aria-pressed=true] { background:#fff2ea; color:#582938; }
+.photoColophon { display:flex; justify-content:space-between; align-items:center; gap:4px; margin:2px 3px 0; }
+.photoColophon > a { display:flex; align-items:center; gap:4px; font-size:13px; min-height:38px; }
+.photoColophon .storyUpdates { max-width:64%; margin:0; padding:0; background:none; box-shadow:none; justify-content:end; }
+.photoColophon .storyUpdates::before { content:none; }
+.photoColophon .storyUpdates .textBtn { min-height:36px; padding:4px 0 4px 6px; font-size:13px; margin:0; }
+.sharedJournal .storyTitle { margin:0 0 5px; }
+.sharedJournal .storyTitle h1 { font-family:inherit; font-weight:640; font-size:clamp(24px,6.9vw,38px); letter-spacing:.012em; }
+.sharedJournal .storyTitle span { color:var(--thread); background:none; padding:0; font-size:13px; }
+.moreNames { display:flex; align-items:center; gap:6px; }
+.moreNames { flex-wrap:wrap; }
+.moreNames .nameChoice { display:flex; align-items:center; justify-content:center; gap:4px; padding:7px 10px; font-size:13px; min-height:36px; background:var(--petal); border-radius:22px; white-space:nowrap; color:var(--thread); flex:none; }
+.nameChoice[aria-pressed=true] { background:var(--thread); color:white; }
+.nameChoice span { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.nameChoice b,.nameChoice svg { flex:none; font-size:12px; }
+.moreNames .nameChoice { max-width:100%; white-space:normal; overflow-wrap:anywhere; }
+.voteTime { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; min-height:33px; gap:4px; }
+.voteTime small { font-size:13px; margin:0; color:var(--dusk); }
+.voteTime .textBtn { padding:4px 1px; color:var(--thread); font-size:13px; min-height:36px; margin:0; }
+.entityPage .moreNames .nameChoice[aria-pressed=true] { color:white; background:#a3402b; }
+.entityPage .nameChoice:disabled { opacity:1; cursor:default; }
+.titleEditor h3 { margin-top:18px; }
+.titleEditor .loveInput { margin-block:15px; }
+.storyActions { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin:10px 0 16px; }
+.storyActions > * { display:flex; align-items:center; justify-content:center; gap:6px; min-height:52px; padding:8px 0; border-radius:15px; color:#563b41; background:#f3ece8; font-size:clamp(12px,3.3vw,15px); font-weight:580; }
+.storyActions > :first-child { background:#ad423d; color:white; }
+.storyActions > [role=status]:first-child { color:var(--leaf); background:#ffebe5; }
+.storyActions svg { width:19px; height:19px; stroke-width:1.7; }
+.chapterBody .storyIdentity { display:block; border:0; padding:18px 0; background:none; }
+.chapterBody .storyIdentity h2 { font-size:16px; margin-bottom:12px; }
+.oldNames { list-style:none; margin:18px 0; padding:0; }
+.oldNames li { position:relative; display:flex; align-items:baseline; gap:14px; padding:8px 14px; border-left:1px solid #d7b3ae; }
+.oldNames li::before { content:''; position:absolute; left:-4px; top:14px; width:7px; height:7px; background:var(--thread); border-radius:50%; }
+.oldNames time,.comment time { color:var(--quiet); font-size:12px; flex:none; }
+.comment time { margin-left:10px; }
+.chapterBody .privateSettings { padding:0; border:none; }
+
+.privateJournal .personalActions h2 { font-size:clamp(23px,6vw,34px); line-height:1.3; }
+.privateJournal .personalActions > .line { justify-content:space-between; gap:10px; }
+.privateJournal .personalActions > .line button { flex:none; background:none; min-height:36px; font-size:14px; }
+.privateJournal .personalActions > .line:has(.basic) { justify-content:flex-end; }
+.privateJournal .personalActions > .line .basic { font-size:13px; color:var(--dusk); }
+.privateJournal .storyCaption > div { margin:0 auto; gap:15px; }
+.privateNote { border-top:1px dashed var(--line); margin-top:16px; padding-top:12px; }
+.privateNote > .line { justify-content:space-between; }
+.privateNote time { color:var(--dusk); font-size:14px; }
+.privateNote > p { white-space:pre-wrap; line-height:1.7; margin-bottom:16px; }
+.privateNote > .cutTool { margin:12px 0 8px; justify-content:flex-start; }
+.privateNote > small { line-height:1.6; }
+.privateJournal > .status { color:white; }
+.sheet .modelStep { text-align:center; gap:12px; }
+.modelStep h2 { padding-inline:20px; }
+.littlePier { display:grid; place-items:center; padding:14px; }
+.littlePier img { width:clamp(94px,23dvh,170px); aspect-ratio:1; border-radius:16px; box-shadow:var(--lift); }
+@media(max-width:420px) {
+  .storyActions > * { flex-direction:column; gap:4px; }
+}
+@media(min-width:820px) {
+  .entityPage .top { padding-top:clamp(20px,4dvh,48px); padding-bottom:clamp(20px,4dvh,48px); }
+  .journalSpread { display:grid; grid-template-columns:minmax(0,1.28fr) minmax(365px,1fr); gap:clamp(25px,4.5vw,72px); width:92%; max-width:1320px; align-items:start; padding-bottom:6dvh; }
+  .journalLeft { padding:0; }
+  .journalRight { border-radius:26px; padding:clamp(21px,2.4vw,38px); }
+  .entityPage .storyFrame,.entityPage .storySplit { height:clamp(350px,56dvh,760px); border-radius:22px; }
+  .entityPage .storyCaption { padding:18px 4px 9px; }
+  .entityPage .storyCaption p { font-size:18px; }
+  .storyActions { margin:20px 0; }
+  .storyActions > * { flex-direction:column; gap:7px; min-height:71px; font-size:14px; }
+
+  .privateJournal .journalRight { align-self:center; }
+  .privateJournal dialog.isleSheet { margin:auto; }
+}
+@media(min-width:820px) and (min-height:680px) {
+  .journalLeft { position:sticky; top:4dvh; }
+}
+@media(prefers-reduced-motion:no-preference) {
+  .photoLight img { animation:lightIn .6s ease-out; }
+  @keyframes lightIn { from { opacity:0; } }
+}
+/* The same journal opens from the shelf, a map pin and the island. */
+body .page.entityPage { --paper:#fffaf0; --leaf:#854234; --thread:#a54230; --ink-cocoa:#3e3429; --petal:#f5e7d5; }
+.entityPage .photoLight { background:var(--horizon); }
+.entityPage .photoLight img { opacity:.09; }
+.entityPage .photoLight::after { background:none; }
+.entityPage .top,.entityPage .journalLeft { color:var(--pine); }
+.entityPage .top .circle,.entityPage .storyTrack .circle,
+.entityPage .storyTrack .textBtn { color:var(--pine); background:var(--vellum); }
+.entityPage .journalLeft :is(.storyUpdates .textBtn,.visitAuthor,.storyPair small,.storyCaption small,.storyUpdates small,.muted,.storyUpdates strong,.storyCaption time,.storyCaption span) { color:var(--pine); }
+.entityPage .journalLeft .storyUpdates .textBtn[aria-pressed=true] { color:var(--seal); }
+.entityPage .journalLeft { padding-top:12px; }
+.entityPage .storyPrint,.entityPage .privateFrame {
+  margin:12px auto 16px; padding:10px 10px 34px; background:#fffdf7; rotate:-1.7deg; width:94%;
+  box-shadow:0 3px 4px #68412121,0 15px 30px -8px #5d371f50; border-radius:6px;
+}
+.entityPage .storyPrint::before { height:8%; top:-3%; rotate:-5deg; }
+.entityPage .storyPrint::after { content:"♡"; position:absolute; bottom:1px; right:18px; color:#db5e42; font:bold 28px Georgia; rotate:-12deg; }
+.entityPage .storyPrint .storyFrame,.entityPage .privateFrame .cover { border-radius:3px; background:#e9dfcc; }
+.entityPage .storyPrint .storyStamp { position:absolute; top:auto; bottom:5px; left:12px; background:none; color:#735944; backdrop-filter:none; padding:4px 0; }
+.entityPage .storyTitle h1 { font-family:var(--title); letter-spacing:.04em; }
+.entityPage .journalRight,.entityPage .privateLetter { background:var(--paper); box-shadow:0 7px 28px #41201216; }
+.entityPage .storyActions > button:first-child { background:#316658; }
+.entityPage .storyActions > [role=status] { color:#205444; background:#e1ecd9; }
+.entityPage .storyActions button { border-radius:14px; }
+.entityPage .storyActions button:not(:first-child) { background:#f4ecdf; }
+.storyStream .page.entityPage { padding:18px 0 0; }
+.storyStream .journalSpread,.storyStream .privateCollection { padding-bottom:26px; }
+@media(max-width:819px){
+  .entityPage .storyPrint .storyFrame { height:clamp(212px,min(82vw,39dvh),426px); }
+  .entityPage .journalRight { margin-top:10px; border-radius:24px; }
+  .entityPage .journalLeft { padding-inline:max(16px,4.8vw); }
+  .storyStream .journalRight { margin-inline:8px; }
+}
+@media(min-width:820px) {
+  .storyStream .journalSpread { padding-top:4dvh; }
+  .entityPage .journalLeft { padding-top:12px; }
+}
+
+.storyOrigins,.privateSectionTitle { border-top:1px dashed #93523039; margin-top:18px; padding:16px 0 0; }
+.storyOrigins summary { cursor:pointer; color:var(--quiet); font-size:14px; padding:6px 0; }
+.privateSectionTitle,.moreVoices { display:flex; align-items:center; gap:6px; }
+.privateSectionTitle { font:700 20px var(--title); margin-bottom:16px; }
+.privateSectionTitle small { font:400 12px system-ui; color:var(--quiet); }
+#personal { scroll-margin-top:24px; }
+@media(min-width:820px) {
+  .storyStream .journalLeft { top:1dvh; }
+  .storyStream .entityPage .storyPrint .storyFrame,.storyStream .entityPage .storySplit { height:clamp(245px,calc(100dvh - 390px),610px); }
+  .entityPage .journalLeft { align-self:start; }
+}
+
+/* Let the photo, its caption and the first voice lead the reading order. */
+.entityPage .journalRight,.entityPage .privateLetter {
+  background:var(--vellum); color:var(--pine); --ink-cocoa:var(--pine); --quiet:var(--dusk);
+  --leaf:var(--seal); --thread:var(--seal);
+  padding:clamp(22px,6vw,36px); box-shadow:0 12px 54px #6031170d;
+}
+.entityPage .storyTitle h1 button {text-align:left;line-height:1.35;font:inherit;overflow-wrap:anywhere}
+.entityPage .storyTitle h1 svg {opacity:.55;margin-left:4px;vertical-align:middle}
+.entityPage .storyPrint .storyStamp {font:italic 14px Georgia,var(--title);letter-spacing:.05em;white-space:nowrap;max-width:80%;text-overflow:ellipsis;overflow:hidden}
+.entityPage .storyCaption {padding:14px 4px 0;align-items:baseline;gap:8px}
+.entityPage .storyCaption p {font:16px/1.75 var(--title);flex:1 1 60%;margin:0}
+.entityPage .storyCaption small {order:3;font-size:12px;opacity:.85}
+.entityPage .storyTrack {gap:4px;font-size:12px;justify-content:center;color:var(--dusk)}
+.entityPage .journalLeft .storyTrack .circle,.entityPage .journalLeft .storyTrack .textBtn {color:var(--pine);background:none;box-shadow:none;min-width:40px;font-size:13px}
+.entityPage .journalLeft .storyTrack .textBtn {margin-left:auto;padding-inline:0}
+.entityPage .journalLeft .storyTrack .textBtn[aria-pressed=true] {color:var(--seal)}
+.entityPage .photoColophon {margin-block:6px}
+.entityPage .storyActions {margin:16px 0 0;display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+.entityPage .storyActions > :is(button,a,span):nth-child(n) {
+  background:none;color:var(--dusk);font-size:13px;font-weight:500;min-height:42px;padding:0;flex-direction:row;gap:5px;
+}
+.entityPage .storyActions > button:first-child {color:var(--seal)}
+.entityPage .storyActions svg {width:16px;height:16px}
+.entityPage .storyOrigins,.entityPage .privateSectionTitle,.privateLetter details {margin-top:10px;border-top:1px solid var(--line);padding-top:10px}
+.entityPage details summary {cursor:pointer;color:var(--dusk);font:14px/2.2 system-ui;padding:4px 0}
+.privateSectionTitle svg:last-child {margin-left:auto}
+details[open]>.privateSectionTitle svg:last-child {rotate:90deg}
+.privateLetter h1 {font:600 27px var(--title);margin-top:15px}
+.subscriptionPrefs {display:grid;gap:12px;color:var(--pine)}
+.subscriptionPrefs button.textBtn {color:var(--seal)}
+@media (max-width:819px) {
+  .entityPage .journalSpread,.entityPage .privateCollection {padding-bottom:calc(116px + var(--safe))}
+  .entityPage .journalRight {margin:8px 10px 0;border-radius:20px}
+}
+
+.entityPage .titleEditor .moreNames .nameChoice {background:#f4e7d7;color:#703726}
+.entityPage .titleEditor .moreNames .nameChoice[aria-pressed=true] {background:#964131;color:white}
+.entityPage .storyUpdates .subscriptionPrefs .textBtn {min-height:44px;justify-self:start;color:var(--seal);gap:6px}
+.entityPage .storyUpdates .subscriptionPrefs strong {color:var(--pine)}
+.entityPage .storyUpdates .subscriptionPrefs {text-align:left}
+
+/* Arrows sit outside the print on both sides, including the narrow two-column layout. */
+.entityPage .photoStage:has(.filmArrow) {
+  --arrow-width:clamp(44px,5vw,68px);
+  --arrow-gap:-12px;
+  margin-inline:calc(var(--arrow-width) - 12px);
+}
+.entityPage .photoStage:has(.filmArrow) :is(.storyPrint,.privateFrame) {width:100%}
+.entityPage .storyTrack {margin-top:0}
+.entityPage .storyTrack > span {font:italic 14px Georgia,serif;letter-spacing:.12em}
+@media(max-width:819px) {
+  .entityPage .journalLeft .photoStage:has(.filmArrow) {margin-inline:calc(38px - max(16px,4.8vw));--arrow-gap:-6px}
+  .entityPage .photoStage:has(.filmArrow) .storyPrint .storyFrame {height:clamp(190px,min(76vw,39dvh),426px)}
+  .entityPage .privateCollection .photoStage:has(.filmArrow) {margin-inline:24px;--arrow-gap:-6px}
+}

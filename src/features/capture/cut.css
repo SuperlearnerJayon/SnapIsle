@@ -1,0 +1,24 @@
+.cutTool { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:4px 8px; }
+.cutTool img.cutResult { width:58px; height:58px; object-fit:contain; filter:drop-shadow(0 3px 4px #2e1c182e); }
+.cutTool > button.textBtn { padding:7px 10px; background:#faeae3; color:#823832; border-radius:14px; font-size:14px; }
+.cutTool > button.textBtn + button { background:none; }
+.cutEditor { display:grid; gap:12px; text-align:left; color:#453624; }
+.cutEditor h2 { padding-right:30px; font-size:20px; }
+.cutEditor.cardText :is(small,.primary) { margin:0; }
+.cutEditor .line { justify-content:space-between; }
+.cutEditor.cardText p[role=alert] { margin:0; font-size:14px; color:#8e321f; }
+.cutEditor .cropArea { display:grid; place-items:center; background:#312631; border-radius:13px; }
+.cutEditor .crop { max-width:100%; }
+.cutEditor .crop img { display:block; width:auto; height:auto; max-width:100%; max-height:42dvh; }
+.cutEditor .slider input { flex:1; min-width:0; }
+.cutEditor .crop span { border:2px solid #ffda70; border-radius:0; }
+.cutCanvas { display:block; margin:auto; position:relative; background:#2c2422; cursor:crosshair; overflow:hidden; border-radius:8px; touch-action:none; }
+.cutCanvas img, .cutCanvas svg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+.cutCanvas img:first-child { opacity:0.43; }
+.cutCanvas:disabled img:first-child { opacity:1; }
+.cutCanvas:active, .cutEditor .crop:active { transform:none; }
+.cutTool dialog.isleSheet[open] { margin:auto; color:#392627; background:#fffaf5; }
+@media (min-width:840px) {
+  .cutTool dialog.isleSheet[open] { width:min(580px,82vw); }
+  .cutEditor .crop img { max-height:46dvh; }
+}

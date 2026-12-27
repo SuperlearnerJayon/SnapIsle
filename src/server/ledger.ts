@@ -41,6 +41,6 @@ export function moveCoins({ db }: Store, movement: Movement): void {
 export function grantSignupBonus(store: Store, userId: string, now: string): void {
   moveCoins(store, {
     userId, businessRefId: userId, idempotencyKey: `SIGNUP_BONUS:${userId}`, reason: 'SIGNUP_BONUS',
-    deltaAvailable: 100, deltaFrozen: 0, createdAt: now,
+    deltaAvailable: 100_000, deltaFrozen: 0, createdAt: now,
   });
 }

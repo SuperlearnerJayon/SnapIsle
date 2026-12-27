@@ -1,7 +1,8 @@
+import { subjectCheckEnabled } from '@/server/recognition/check-photo';
+import { visionEnabled } from '@/server/recognition/model';
 import Capture from '@/features/capture/Capture';
-import { identifyAvailable } from '@/server/recognition/model';
 export const dynamic = 'force-dynamic';
 export default function CapturePage() {
-  const enabled = identifyAvailable();
-  return <Capture enabled={enabled} />;
+  const enabled = visionEnabled();
+  return <Capture enabled={enabled} canTrace={enabled} checkSubject={subjectCheckEnabled()} />;
 }

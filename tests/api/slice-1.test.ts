@@ -22,19 +22,20 @@ test('拍拍岛首轮 API 联调', { timeout: 60_000 }, async t => {
   await t.test('甲私存、乙公开与撤回，旧公开链接失效，双方私照完好', () => sharedEntity(server));
   assert.equal(model.requests.length, 0, '私存、公开已有照片均不触发识图');
   await t.test('拒绝纯软件建档，真实钟楼撤回末图后保留无图档案', () => publicArchive(server));
-  await t.test('同名复用、换票和撤票不覆盖私人爱称', () => voteAndRename(server));
+  await t.test('一人一档案每周一票：撤回、重启、并发和换名均不能刷票，私名不变', () => voteAndRename(server));
   for (const body of model.requests) {
     assert.match(body, /SNAPISLE_FINGERPRINT/);
+    assert.equal(JSON.parse(body).model, 'gpt-6.3-astra');
     assert.match(body, /data:image\/webp;base64,/);
     assert.doesNotMatch(body, /data:image\/png;base64,/, '后台抽取不能发送私人原片');
   }
   await t.test('相似猫交给人选，超时和解析失败均不等于未命中', () => identify(server, model));
 });
 
-test('OpenAI 两阶段流式识图：中文分片、精排中断、读取超时和整包 JSON', { timeout: 30_000 }, async t => {
+test('Astra 流式识图：中文分片、响应中断、读取超时和整包 JSON', { timeout: 30_000 }, async t => {
   const model = await startVisionStub('stream');
   t.after(() => model.close());
-  const server = new DemoServer(model.url, 'openai');
+  const server = new DemoServer(model.url);
   t.after(() => server.stop());
   server.seed();
   await server.start();

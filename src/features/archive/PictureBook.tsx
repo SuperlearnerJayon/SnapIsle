@@ -1,300 +1,221 @@
-import { useEffect, useRef, useState } from 'react';
-import dynamic from 'next/dynamic';
-import Link from 'next/link';
-import { ChevronLeft, ChevronRight, ChevronDown, LayoutGrid, MapPin, Search, Camera } from 'lucide-react';
-import type { GetMemoryResponse } from '@/contracts/types';
-import { Sheet, Photo } from '@/ui/common';
-import { InkDate } from './Print';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Bookmark, ChevronDown, List, LockKeyhole, Search, X } from 'lucide-react';
+import type { BookEntry } from './Encounters';
+import { EntityDetail } from '../entity/EntityCard';
+import { PrivateDetail } from '../entity/PrivateDetail';
+import { localDay } from '../capture/image';
+import { PageArrows } from '@/ui/PageArrows';
+import { bookMotion } from './bookMotion';
+import { dateText } from '@/ui/common';
 import { matches } from './Encounters';
-import { useSwipe } from './Calendar';
-import { Journal, PrivateJournal } from './Journal';
-const Miniature = dynamic(() => import('./Miniature'), { ssr: false });
 
 export function SearchField({ value, change }: { value: string; change: (term: string) => void }) {
   return (
     <label className="archiveSearch">
       <Search size={18} />
-      <input
-        type="search"
-        aria-label="搜索档案"
-        placeholder="搜名字、地点、日期或故事"
-        value={value}
-        onChange={(event) => change(event.target.value)}
-      />
+      <input type="search" aria-label="搜索档案" placeholder="搜索私名、公共名、日期或故事" value={value}
+        onChange={event => change(event.target.value)} />
     </label>
   );
 }
 
-// A little illustrated piece of the island, printed beneath each keepsake.
-function Landscape({ entry }: { entry?: GetMemoryResponse }) {
-  return (
-    <div className="vignette" aria-hidden="true">
-      <svg viewBox="0 0 200 110">
-        <circle cx="136" cy="43" r="29" fill="#f6c37a" opacity=".72" />
-        <path fill="#c2d9ca" d="M16 73 42 51 64 62 105 35 132 54 151 42 186 74Z" />
-        <path fill="#8eb3a1" d="M16 74 70 52 121 70 167 52 186 74Z" />
-        <path fill="#d6e7dc" d="m12 76 174-2-17 9-35 12-82-2Z" />
-        <path fill="#c28e63" d="m34 80 62-15 66 10-4 12-52 12-55-6Z" />
-        <path fill="#a6b86c" d="m34 80 17-10 56-10 50 7 5 8-46 16-50-3Z" />
-        <path fill="#426855" d="m33 70 12-30 11 30h-9v8h-4v-8zm105-1 10-27 10 27h-8v7h-4v-7Z" />
-        <path fill="#6b9163" d="m51 72 8-21 8 21h-6v6h-4v-6zm104-5 12-33 11 33h-9v7h-4v-7Z" />
-        <path
-          d="M25 31q5-1 9 4 2-6 9-8m5-6q5 0 7 4 2-5 8-6"
-          fill="none"
-          stroke="#85684a"
-          strokeWidth="1.7"
-          strokeLinecap="round"
-        />
-      </svg>
-      {entry && <Miniature kind={entry.personalEntity.modelHint} />}
-    </div>
-  );
-}
-
-function Spread({
-  entry,
-  open,
-  direction = 0,
-}: {
-  entry?: GetMemoryResponse;
-  open?: () => void;
-  direction?: number;
-}) {
-  const place = entry?.memory.location?.zoneLabel;
-  const name = entry?.personalEntity.privateName;
-  return (
-    <div className="hardback">
-      <div className="spread" key={entry?.memory.memoryId} data-turn={direction}>
-        <div className="paperLeaf verso">
-          {entry ? <InkDate value={entry.memory.takenAt} /> : <i>SnapIsle</i>}
-          <button
-            type="button"
-            disabled={!entry}
-            className="mountedPhoto"
-            aria-label="查看实体档案"
-            onClick={open}
-          >
-            <Photo src={entry?.memory.media.originalUrl ?? '/demo/autumn.webp'} alt={name ?? '银杏树样片'} />
-          </button>
-          <span>
-            <MapPin size={14} />
-            {place || '拍拍岛'}
-          </span>
-        </div>
-        <div className="paperLeaf recto">
-          <Landscape entry={entry} />
-          <h2>{name ?? '相遇的序章'}</h2>
-          <p>
-            {entry
-              ? entry.memory.note ||
-                (entry.personalEntity.publicCurrentName
-                  ? '大家叫它「' + entry.personalEntity.publicCurrentName + '」'
-                  : '我和它的第一次相遇。')
-              : '第一张照片，留给你想记住的那一刻。'}
-          </p>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-export function EmptyBook({ hasHistory, history }: { hasHistory: boolean; history: () => void }) {
-  return (
-    <div className="volumeIntro blankBook">
-      <h1 className="volumeTitle">相遇绘本</h1>
-      <div className="binding">
-        <Spread />
-      </div>
-      {hasHistory ? (
-        <button onClick={history}>从拍摄记录中挑一张</button>
-      ) : (
-        <Link href="/capture">
-          <Camera size={16} />
-          去拍第一张
-        </Link>
-      )}
-    </div>
-  );
-}
-
-export function PictureBook({
-  entries,
-  all,
-  page,
-  turn,
-}: {
-  entries: GetMemoryResponse[];
-  all: GetMemoryResponse[];
+export function PictureBook({ entries, page, turn, update, vision }: {
+  vision: boolean;
+  update: (item: BookEntry['personalEntity'], changed?: BookEntry['memory']) => void;
+  entries: BookEntry[];
   page: string | null;
   turn: (id: string) => void;
 }) {
-  const [indexOpen, show] = useState(false),
-    [term, search] = useState('');
-  const i = Math.max(
-    0,
-    entries.findIndex((e) => e.personalEntity.personalEntityId === page),
-  );
-  const entry = entries[i],
-    p = entry.personalEntity;
-  const root = useRef<HTMLElement>(null),
-    story = useRef<HTMLDivElement>(null);
-  const [direction, setDirection] = useState(0);
-  function readStory() {
-    window.scrollTo({
-      top: (story.current?.offsetTop ?? 20) - 20,
-      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
-    });
-  }
-  function jump(next: number) {
-    show(false);
-    search('');
-    if (!entries[next] || next === i) return;
-    setDirection(Math.sign(next - i));
-    turn(entries[next].personalEntity.personalEntityId);
-  }
-  const swipe = useSwipe((dx) => jump(i - Math.sign(dx)));
+  const [indexOpen, showIndex] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
+  const index = Math.max(0, entries.findIndex(e => e.personalEntity.personalEntityId === page));
+  const entry = entries[index];
+  const { personalEntity: item, memory, other } = entry;
+  const binding = useRef<HTMLDivElement>(null);
+  const story = useRef<HTMLDivElement>(null);
+  const [direction, setDirection] = useState(1);
+  const [unfold, expand] = useState(false);
   useEffect(() => {
-    function keys(ev: KeyboardEvent) {
-      if (
-        ev.altKey ||
-        ev.metaKey ||
-        ev.ctrlKey ||
-        document.querySelector('dialog[open]') ||
-        ev.defaultPrevented ||
-        window.scrollY > innerHeight * 0.4
-      )
-        return;
-      if (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') {
-        ev.preventDefault();
-        jump(i + (ev.key === 'ArrowLeft' ? -1 : 1));
+    const params = new URLSearchParams(location.search);
+    if (params.get('read') !== '1') return;
+    params.delete('read');
+    history.replaceState(history.state, '', '/archive?' + params);
+    expand(true);
+    requestAnimationFrame(() => story.current?.scrollIntoView());
+  }, []);
+  useEffect(() => {
+    const book = binding.current, stream = story.current;
+    if (!book || !stream) return;
+    return bookMotion(book, stream, () => expand(true));
+  }, [item.personalEntityId]);
+  function jump(next: number, reading = false) {
+    if (!entries[next]) return;
+    setDirection(next >= index ? 1 : -1);
+    expand(reading);
+    turn(entries[next].personalEntity.personalEntityId);
+    showIndex(false);
+  }
+  useEffect(() => {
+    function key(event: KeyboardEvent) {
+      if (document.querySelector('dialog[open]') || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (window.scrollY > innerHeight * .36 || /INPUT|TEXTAREA|SELECT/.test((event.target as HTMLElement).tagName)) return;
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        event.preventDefault();
+        jump(index + (event.key === 'ArrowLeft' ? -1 : 1));
       }
     }
-    window.addEventListener('keydown', keys);
-    return () => window.removeEventListener('keydown', keys);
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
   });
-  useEffect(() => {
-    const intro = root.current!.firstElementChild as HTMLElement,
-      detail = story.current!;
-    const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-    const clamp = (n: number) => Math.min(1, Math.max(0, n));
-    // One progress value drives both pages. Let the browser own momentum and direction.
-    const coast = document.querySelector<HTMLElement>('.coastscape');
-    let frame = 0;
-    function paint() {
-      frame = 0;
-      const progress = clamp(window.scrollY / Math.max(1, detail.offsetTop - 20));
-      const ease = (n: number) => n * n * (3 - 2 * n);
-      const exit = reduce.matches ? 0 : ease(clamp(progress / 0.82));
-      const enter = reduce.matches ? 1 : ease(clamp((progress - 0.03) / 0.69));
-      coast?.style.setProperty('--pale', String(ease(clamp(progress / 0.74))));
-      intro.style.opacity = String(1 - exit);
-      intro.style.transform = 'translateY(' + -32 * exit + 'px) scale(' + (1 - exit * 0.05) + ')';
-      detail.style.opacity = String(enter);
-      detail.style.transform = 'translateY(' + (1 - enter) * 26 + 'px)';
-      intro.inert = exit >= 0.99;
-      detail.style.pointerEvents = enter < 0.1 ? 'none' : '';
-    }
-    const scroll = () => {
-      if (!frame) frame = requestAnimationFrame(paint);
-    };
-    paint();
-    const resize = new ResizeObserver(scroll);
-    resize.observe(intro);
-    reduce.addEventListener('change', scroll);
-    window.addEventListener('scroll', scroll, { passive: true });
-    window.addEventListener('resize', scroll);
-    return () => {
-      coast?.style.removeProperty('--pale');
-      resize.disconnect();
-      reduce.removeEventListener('change', scroll);
-      window.removeEventListener('scroll', scroll);
-      window.removeEventListener('resize', scroll);
-      cancelAnimationFrame(frame);
-    };
-  }, []);
+
+  const drag = useRef<{ id: number; x: number; y: number } | null>(null);
+  const moved = useRef(false);
+
+  const source = memory?.media ?? item.coverMedia;
+  function release(stage: HTMLElement) {
+    drag.current = null;
+    stage.removeAttribute('data-moving');
+    stage.style.removeProperty('--tilt');
+  }
   return (
-    <section className="pictureBook" ref={root} aria-label="珍藏绘本">
-      <div className="volumeIntro">
-        <h1 className="volumeTitle">相遇绘本</h1>
-        <div className="binding" {...swipe}>
-          <Spread entry={entry} direction={direction} open={readStory} />
-          {entries.length > 1 && (
-            <>
-              {' '}
-              <button
-                className="filmArrow"
-                aria-label="上一页"
-                disabled={i === 0}
-                onClick={() => jump(i - 1)}
-              >
-                <ChevronLeft />
-              </button>
-              <button
-                className="filmArrow later"
-                aria-label="下一页"
-                disabled={i + 1 === entries.length}
-                onClick={() => jump(i + 1)}
-              >
-                <ChevronRight />
-              </button>
-            </>
-          )}{' '}
-        </div>
-        <div className="pageTurner">
-          <button aria-label="目录检索" onClick={() => show(true)}>
-            <LayoutGrid size={17} />
-            目录
-            <span aria-live="polite">
-              {i + 1} / {entries.length}
-            </span>
-          </button>
-        </div>
-        <button className="readBelow" onClick={readStory}>
-          上滑查看档案 <ChevronDown size={16} />
+    <section className="pictureBook" aria-label="我的相遇绘本">
+      <div className="archiveToolbar">
+        <button ref={opener} aria-label="目录检索" aria-haspopup="dialog" aria-expanded={indexOpen} onClick={() => showIndex(true)}>
+          <List size={18}/>目录
         </button>
       </div>
-      <div ref={story} className="unfold">
-        {p.entityId ? (
-          <Journal key={p.entityId} id={p.entityId} />
-        ) : (
-          <PrivateJournal
-            key={p.personalEntityId}
-            name={p.privateName}
-            memories={all
-              .filter((x) => x.personalEntity.personalEntityId === p.personalEntityId)
-              .map((x) => x.memory)}
-          />
-        )}
-      </div>
-      {indexOpen && (
-        <Sheet title="绘本目录" close={() => show(false)}>
-          <div className="bookIndex">
-            <header>
-              <h2>
-                绘本目录 <small>{entries.length}</small>
-              </h2>
-              <SearchField value={term} change={search} />
-            </header>
-            <div className="contactPrints">
-              {entries.map(
-                (item, n) =>
-                  matches(item, term) && (
-                    <button
-                      key={item.memory.memoryId}
-                      aria-current={i === n ? 'page' : undefined}
-                      onClick={() => jump(n)}
-                    >
-                      <Photo src={item.memory.media.thumbUrl} />
-                      <small>{String(n + 1).padStart(2, '0')}</small>
-                      <strong>{item.personalEntity.privateName}</strong>
-                    </button>
-                  ),
-              )}
+      {indexOpen && <BookIndex entries={entries} current={index} anchor={opener.current!}
+        finish={position => {
+          showIndex(false);
+          if (position !== undefined && position !== index) jump(position);
+        }} />}
+        <div className="bookDeck" ref={binding}>
+          <div className="turnStage bookStage">
+          <div className="binding" onPointerDown={event => {
+            if (!event.isPrimary || event.button !== 0) return;
+            moved.current = false;
+            drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+            event.currentTarget.setPointerCapture(event.pointerId);
+          }} onPointerMove={event => {
+            const start = drag.current;
+            if (start?.id !== event.pointerId) return;
+            const dx = event.clientX - start.x;
+            if (!moved.current && Math.abs(dx) <= Math.max(7, Math.abs(event.clientY - start.y))) return;
+            moved.current = true;
+            const factor = entries[index - Math.sign(dx)] ? .62 : .14;
+            event.currentTarget.dataset.moving = 'true';
+            event.currentTarget.style.setProperty('--tilt', Math.max(-22, Math.min(22, dx * factor * .22)) + 'deg');
+          }} onPointerUp={event => {
+            const start = drag.current;
+            if (start?.id !== event.pointerId) return;
+            const dx = event.clientX - start.x;
+            release(event.currentTarget);
+            if (Math.abs(dx) > Math.max(40, Math.abs(event.clientY - start.y) * 1.3)) {
+              moved.current = true;
+              jump(index - Math.sign(dx));
+            }
+          }} onPointerCancel={event => release(event.currentTarget)}>
+            <div className="openBook" data-direction={direction} key={item.personalEntityId} aria-live="polite">
+              <div className="leftLeaf">
+                <div className="mountedPrint">
+                  {source ? <img draggable={false} src={source.originalUrl} alt={item.privateName} /> : '照片已撤回'}
+                  <time>{localDay(memory?.takenAt ?? item.createdAt).replaceAll('-', ' . ')}</time>
+                </div>
+                <small>{memory?.location?.zoneLabel || (memory ? '那天，我拍下了它' : '收藏于这一天')}</small>
+              </div>
+              <div className="rightLeaf">
+                <i aria-hidden="true"/>
+                {other && other.media.originalUrl !== source?.originalUrl ?
+                  <img className="secondPrint" src={other.media.thumbUrl} draggable={false} alt="另一次相遇" />
+                  : <img className="bookSeal" src="/favicon.svg" alt="" draggable={false} />}
+                <h2>{item.privateName}</h2>
+                <p>{other?.caption || (other ? dateText(other.takenAt) + '，也有人拍下了它。' : memory?.note ||
+                  (item.publicCurrentName && item.publicCurrentName !== item.privateName
+                  ? '大家叫它「' + item.publicCurrentName + '」' : item.entityId ? '等待下一次相遇。' : '这一页，只留给自己。'))}</p>
+                <small>{other ? (other.caption ? '— ' : '摄影 · ') + other.authorNickname : item.entityId ? '拍拍岛' : <><LockKeyhole size={12} /> 我的私藏</>}</small>
+              </div>
             </div>
-            {!entries.some((item) => matches(item, term)) && <p>没有找到这一页</p>}
           </div>
-        </Sheet>
-      )}
+          <PageArrows index={index} count={entries.length} go={jump} previous="上一页" next="下一页"/>
+          </div>
+          <div className="folioCount">{index+1}　/　{entries.length}</div>
+          <button className="readMore" onClick={() => {
+            expand(true);
+            story.current?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+          }}>上滑读{item.entityId ? '大家的故事' : '我的回忆'}<ChevronDown size={18} /></button>
+        </div>
+        <div className="storyStream" ref={story}>
+          {unfold && (item.entityId ?
+            <EntityDetail inline update={update} key={item.entityId} id={item.entityId} contribution={null} from="archive" /> :
+            item.primaryMemoryId ? <PrivateDetail canName={vision} canTrace={vision} inline update={update} key={item.primaryMemoryId} id={item.primaryMemoryId}
+              paging={{ index, count:entries.length, go:next => jump(next,true) }}/> :
+            <p>这张原片暂时无法查看。</p>)}
+        </div>
     </section>
   );
+}
+
+// Keep the spread mounted below the index, including its current page and scroll position.
+function BookIndex({ entries, current, anchor, finish }: {
+  entries:BookEntry[]; current:number; anchor:HTMLButtonElement; finish:(position?:number) => void;
+}) {
+  const [term, search] = useState('');
+  const modal = useRef<HTMLDialogElement>(null);
+  const closing = useRef(false);
+  const results = entries.map((entry, position) => ({entry, position})).filter(({entry}) => matches(entry,term));
+  useLayoutEffect(() => {
+    const el = modal.current!;
+    function position() {
+      const r = anchor.getBoundingClientRect();
+      const top = Math.min(innerHeight * .19, Math.max(10, r.top - 12));
+      el.style.top = top+'px';
+      el.style.right = Math.max(12,innerWidth-r.right-12)+'px';
+      el.style.maxHeight = 'min(660px, calc(100dvh - '+(top+20)+'px))';
+    }
+    position();
+    el.showModal();
+    const row = el.querySelector<HTMLElement>('[aria-current=page]');
+    if (row) row.parentElement!.scrollTop = row.offsetTop - row.parentElement!.clientHeight / 2;
+    window.addEventListener('resize', position);
+    return () => {
+      window.removeEventListener('resize',position);
+      el.close();
+    };
+  }, [anchor]);
+
+  function close(position?:number) {
+    const el = modal.current;
+    if (!el || closing.current) return;
+    closing.current = true;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return finish(position);
+    el.dataset.closing = 'true';
+    const fade = el.animate([{opacity:1,transform:'none'}, {opacity:0,transform:'translateY(-4px) scale(.91,.84)'}],
+      {duration:195,easing:'cubic-bezier(.48,0,.7,.7)',fill:'forwards'});
+    fade.onfinish = () => { if (el.isConnected) finish(position); };
+  }
+  return <dialog className="bookIndex" aria-label="绘本目录" ref={modal}
+    onCancel={e => {e.preventDefault();close();}}
+    onClick={e => { if (e.target === e.currentTarget) close(); }}>
+    <div className="indexPaper">
+      <header><h2>绘本目录</h2><small>共 {entries.length} 页</small>
+        <button onClick={() => close()} aria-label="回到绘本"><X size={19}/></button>
+      </header>
+      <SearchField value={term} change={search}/>
+      <div className="indexRows">
+        {results.map(({entry,position}) => {
+          const item = entry.personalEntity;
+          const photo = entry.memory?.media ?? item.coverMedia;
+          return <button key={item.personalEntityId} aria-current={position === current ? 'page' : undefined}
+            onClick={() => close(position)}>
+            {photo ? <img src={photo.thumbUrl} loading="lazy" alt=""/> : <i/>}
+            <span>{item.privateName}</span>
+            <i className="leader"/>
+            {position === current && <Bookmark size={14} fill="currentColor" aria-label="当前页"/>}
+            <em>{String(position+1).padStart(2,'0')}</em>
+          </button>;
+        })}
+        {!results.length && <p>没有找到这一页，换个词试试。</p>}
+      </div>
+    </div>
+  </dialog>;
 }

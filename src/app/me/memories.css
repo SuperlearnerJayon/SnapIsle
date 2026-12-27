@@ -1,149 +1,52 @@
 .islandProfile.page {
-  max-width: 900px;
-  padding: var(--head) clamp(14px, 4vw, 28px) calc(110px + var(--safe));
-  overflow-wrap: anywhere;
+  --account:#40262d; --subtitle:#765253; --divider:#723c4126; --counter:#9d3535;
+  min-height:100dvh; max-width:615px; padding:max(var(--head),5dvh) clamp(22px,6vw,44px) calc(94px + var(--safe)); color:var(--account); overflow-wrap:anywhere;
 }
-.myPostcard {
-  color: var(--leaf);
-  background: var(--paper);
-  border: 1px solid #e9dbc4;
-  border-radius: 25px 25px 15px 15px;
-  box-shadow: 0 7px 22px #5639120c;
-  margin-bottom: 18px;
-}
-.profileSky {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  border-radius: 24px 24px 0 0;
-  background: linear-gradient(115deg, #fae7c9, #fff5db 54%, #f9d4a9);
-  padding: 22px 32% 22px clamp(14px, 4vw, 32px);
-  min-height: clamp(128px, 21vw, 172px);
-  display: grid;
-  align-items: center;
-}
-.profileCoast {
-  position: absolute;
-  z-index: -1;
-  bottom: 0;
-  right: 0;
-  width: min(58%, 290px);
-  mask-image: linear-gradient(to right, transparent, black 37%);
-}
-.profileSky header, .myShortcuts, .myShortcuts a, .myRecordTitle, .myRecordTitle a,
-.firstMemory, .moreMemories, .myStickers h2 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.profileSky header { gap: clamp(10px, 3vw, 20px); }
+html[data-sky=night] .islandProfile { --account:#fff5e9; --subtitle:#edcfc9; --divider:#ffebdf38; --counter:#ffb090; }
+.profileSky header { display:flex; align-items:center; gap:18px; }
 .profileSky header > span {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: clamp(48px, 14vw, 76px);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  font-size: clamp(22px, 6vw, 32px);
-  font-weight: 700;
-  color: white;
-  text-shadow: 0 1px 4px #39200888;
-  background-image: linear-gradient(#32240724, #32240755);
-  border: 3px solid var(--paper);
-  box-shadow: var(--lift);
+  position:relative; flex:none; display:grid; place-items:center; width:clamp(64px,20vw,98px); aspect-ratio:1; border-radius:50%;
+  color:#fff; font-weight:540; font-size:30px; text-shadow:0 2px 9px #250e1aba;
+  background-image:radial-gradient(circle at 30% 16%,#ffffff70,transparent 34%,#35051d55 83%);
+  box-shadow:0 15px 30px #76273e26, inset 0 0 0 1px #fff4;
 }
-.profileSky h1 {
-  margin: 4px 0;
-  font: 700 clamp(23px, 6vw, 31px)/1.25 Georgia, 'Songti SC', serif;
+.profileSky h1 { font-size:clamp(29px,6vw,42px); font-weight:600; letter-spacing:.01em; margin-bottom:5px; }
+.profileSky small,.coinBalance dt,.profileBrand small,.profileBrand p,.portSettings small { color:var(--subtitle); }
+.accountAccess { display:flex; align-items:center; flex-wrap:wrap; gap:6px 14px; margin-top:14px; font-size:14px; }
+.accountAccess button { display:flex; align-items:center; gap:7px; min-height:42px; padding:0 15px; border:1px solid var(--divider); border-radius:30px; font-weight:550; }
+.accountForm { display:grid; gap:16px; padding:24px; }
+.accountForm h2 { margin:0 40px 0 0; font-size:22px; }
+.accountForm p { color:var(--quiet); font-size:14px; line-height:1.6; margin:0; }
+.accountForm p[role=alert] { color:#a32b23; }
+.coinBalance { margin-block:clamp(20px,4dvh,42px); }
+.coinBalance h2 { display:flex; align-items:center; gap:7px; font-size:17px; font-weight:570; }
+.coinBalance dl { display:grid; grid-template-columns:1.3fr 1fr; margin:12px 0 0; }
+.coinBalance dl div { display:flex; flex-direction:column-reverse; gap:4px; }
+.coinBalance dt { font-size:13px; }
+.coinBalance dd { color:var(--counter); font-size:clamp(28px,7vw,38px); font-variant-numeric:tabular-nums; font-weight:500; margin:0; letter-spacing:-.025em; }
+.portDoors > *,.portSettings button { width:100%; display:flex; align-items:center; gap:14px; min-height:clamp(54px,7.5dvh,79px); font-size:16px; font-weight:540; }
+.portDoors > * { border-bottom:1px solid var(--divider); }
+.portDoors svg,.portSettings svg { stroke-width:1.65; width:21px; }
+.portDoors > * svg:last-child { margin-left:auto; width:17px; opacity:.65; }
+.portSettings small { display:block; margin-left:35px; line-height:1.6; font-size:13px; }
+.portSettings button[aria-checked=true] i { background:var(--counter); }
+.profileBrand { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:6px; margin-top:clamp(24px,6dvh,84px); }
+.profileBrand h2 { font-size:16px; display:flex; align-items:center; gap:8px; }
+.profileBrand p { text-align:center; width:100%; font-size:13px; line-height:1.65; }
+@media(min-width:830px) {
+  .islandProfile .isleSheet { margin:auto; width:min(500px,90vw); }
+  .islandProfile.page { max-width:1240px; display:grid; align-content:center; align-items:center; grid-template-columns:1fr 1fr; gap:9vh 8vw; }
+  .profileSky header { flex-direction:column; align-items:flex-start; gap:26px; }
+  .profileSky header > span { width:114px; font-size:42px; }
+  .coinBalance { margin-bottom:0; }
+  .portDoors > *,.portSettings button { font-size:18px; min-height:80px; }
+  .profileBrand { grid-column:1/-1; margin-top:0; }
 }
-.profileSky small { color: #695536; }
-.profileSky small:first-child { letter-spacing: .12em; }
-.myShortcuts { padding: 5px 0; gap: 0; }
-.myShortcuts a { flex: 1; justify-content: center; min-height: 44px; font-size: 14px; }
-.myShortcuts a + a { border-left: 1px solid var(--border-warm); }
-@media (max-width: 620px) {
-  .myShortcuts a { flex-direction: column; font-size: 12px; gap: 4px; padding-block: 5px; }
-}
-.encounters .encounterFilters { display: flex; gap: 8px; margin-bottom: 12px; }
-.encounters .encounterFilters button { padding: 10px; border-radius: 16px; font-size: 13px; }
-.encounters .encounterFilters [aria-pressed=true] { color: var(--leaf); background: #e3ecdf; }
-.myShortcuts svg { color: #ac512f; }
-.profileDesk { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
-.profileDesk :is(.myRecordTitle, .actionsHeading) h2 { font-size: 18px; color: var(--leaf); margin: 0; }
-.islandProfile :is(#letters, #stickers) { scroll-margin-top: var(--head); }
-.myRecordTitle { justify-content: space-between; flex-wrap: wrap; }
-.myRecordTitle a, .moreMemories, .firstMemory {
-  color: var(--leaf);
-  font-size: 13px;
-  min-height: 44px;
-  gap: 4px;
-}
-.firstMemory { gap: 9px; padding-inline: 4px; }
-.firstMemory svg:last-child, .myStickers h2 small { margin-left: auto; }
-.islandProfile .encounterRow { padding-top: 6px; border: 0; }
-.islandProfile .encounterRow + .encounterRow { border-top: 1px dashed var(--border-warm); padding-top: 15px; }
-.moreMemories { margin: -6px auto 0; }
-.moreMemories[aria-expanded=true] svg { rotate: 180deg; }
-.myStickers {
-  border-top: 1px dashed #dacbb6;
-  margin-top: 6px;
-  padding: 16px 4px 0;
-}
-.myStickers h2 { font-size: 16px; flex-wrap: wrap; }
-.myStickers h2 > svg { color: #ad572f; rotate: -10deg; }
-.myStickers small { font-weight: 400; }
-.myStickers > p { margin: 8px 0 0 28px; }
-.stickerStrip {
-  display: flex;
-  overflow-x: auto;
-  scroll-snap-type: x proximity;
-  gap: 14px;
-  padding: 14px 6px 8px;
-}
-.stickerStrip button { flex: none; width: 100px; scroll-snap-align: center; }
-.stickerStrip button > :first-child {
-  width: 100%;
-  aspect-ratio: 1;
-  object-fit: contain;
-  rotate: -4deg;
-  filter: drop-shadow(0 4px 3px #49230724);
-}
-.stickerStrip button:nth-child(even) > :first-child { rotate: 4deg; }
-.stickerStrip small { justify-content: center; margin-top: 8px; }
-.islandProfile .wishes {
-  margin: 0;
-  padding: 15px clamp(12px, 3vw, 20px) 18px;
-  border: 0;
-  border-radius: 5px 5px 18px 18px;
-  background:
-    repeating-linear-gradient(115deg, #c97352 0 12px, transparent 12px 19px, #769783 19px 31px, transparent 31px 38px) top / 100% 4px no-repeat,
-    linear-gradient(125deg, #fff5e1, #f6ecda);
-}
-.islandProfile .wishes > .wallet { margin: 4px 0 10px; }
-.islandProfile .coinPill { color: #764619; background: #f9e2b5; font-variant-numeric: tabular-nums; }
-.islandProfile .wishes .wish { border: 0; margin: 12px 0 0; border-radius: 12px; box-shadow: 0 3px 10px #5639120a; }
-.islandProfile .wish > .wallet { margin: 4px 0 -6px; }
-.islandProfile .wish > .wallet a { padding-inline: 0; font-size: 14px; }
-.islandProfile .wish .letter { background: #edf1e7; border-radius: 4px 12px 12px 4px; }
-.islandProfile .wishes > [role=status] { font-weight: 650; }
-@media (min-width: 760px) {
-  .profileDesk:has(#letters) { grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); gap: 32px; align-items: start; }
-  .myPostcard { margin-bottom: 28px; }
-}
-@media (max-width: 410px) {
-  .profileSky { padding-right: 25%; }
-  .profileCoast { width: 49%; mask-image: linear-gradient(to right, transparent 15%, black 56%); }
-  .profileSky small:last-child { max-width: 10em; }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .profileCoast { animation: coastArrive 320ms ease-out; }
-  .moreMemories svg, .stickerStrip button > :first-child { transition: rotate 220ms ease-out, translate 220ms ease-out; }
-  .stickerStrip button:is(:hover, :focus-visible, :active) > :first-child { rotate: 0deg; translate: 0 -4px; }
-  .islandProfile :is(.encounterRow + .encounterRow, .wish, .wishes > [role=status], .stickerStrip) {
-    animation: isleReveal 240ms ease-out;
-  }
-  @keyframes coastArrive { from { opacity: .4; translate: 12px 5px; } }
-}
-@media (prefers-reduced-motion: reduce) {
-  .islandProfile :is(button, a):active { transform: none; }
-}
+.profileSky header>span img,.avatarPick img {width:100%;height:100%;border-radius:50%}
+.profileSky .editProfile {display:flex;gap:6px;align-items:center;color:var(--seal);font-size:13px;min-height:36px}
+.profileForm.cardText {display:grid;gap:14px}
+.profileForm .avatarPick {width:96px;aspect-ratio:1;position:relative;justify-self:center;border-radius:50%;background:#64876a;display:grid;place-items:center;font:36px var(--title);color:white;cursor:pointer}
+.profileForm .avatarPick i {position:absolute;right:0;bottom:0;border-radius:50%;background:#aa503b;box-shadow:0 0 0 3px var(--sunlit);width:31px;height:31px;display:grid;place-items:center}
+.profileForm .avatarPick input {position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.avatarPick:focus-within {outline:2px solid var(--seal);outline-offset:4px}
+.profileForm button[type=button] {font-size:13px;color:var(--seal)}

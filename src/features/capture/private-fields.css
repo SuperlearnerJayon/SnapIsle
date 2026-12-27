@@ -1,0 +1,16 @@
+.privateNames { display:flex; align-items:center; flex-wrap:wrap; gap:5px 8px; margin-top:4px; }
+.privateNames > button { font-size:14px; color:#873e35; min-height:33px; }
+.privateNames > button:not(.textBtn) { background:#f8e5dc; border-radius:13px; padding:5px 10px; }
+.privateNames > button.textBtn { padding:2px 0; margin:0; }
+.privateNames small { margin:0; font-size:12px; color:#725653; }
+.privateDate { display:flex; align-items:center; gap:6px; color:#684139; }
+.shotNotes .privateDate input[type=date], .photoNotes .privateDate input[type=date] {
+  width:auto; min-width:135px; margin:0 0 0 auto; color:#562f24; background:#faeee5; border:none; padding:6px 8px;
+}
+.photoNotes { display:grid; gap:14px; text-align:left; }
+.photoNotes textarea { margin-top:6px; height:130px; resize:vertical; }
+.capture > .top strong { max-width:78%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+@media (max-width:839px) {
+  .pocketDraft .shotNotes, .pocketDraft .shotDetails { gap:9px; }
+  .pocketDraft figure > img { max-height:28dvh; }
+}

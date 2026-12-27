@@ -1,124 +1,107 @@
+import type { GeoPoint } from '@/contracts/types';
 import { useEffect, useState } from 'react';
-import { Check, ChevronDown, ChevronsLeftRight, Columns2, MapPin, ScanLine } from 'lucide-react';
-import { message, preview } from '@/client/api';
-import { dateText, Photo } from '@/ui/common';
-import { candidate, publicPhotos, type Candidate, type SearchArea } from './lookup';
+import { ArrowRight, Camera, Check, ChevronLeft, ChevronRight, MapPin, Sparkles } from 'lucide-react';
+import { message } from '@/client/api';
+import { Photo } from '@/ui/common';
+import { candidate, publicPhotos, type Candidate } from './lookup';
 import type { useDiscovery } from './useDiscovery';
 
-type Discovery = ReturnType<typeof useDiscovery>;
-export function Compare({ discovery: d, src, date }: { discovery: Discovery; src: string; date: string }) {
-  const { state, scope, result, data, selected } = d;
-  const [manual, setManual] = useState(false);
-  const [picked, setPicked] = useState<Candidate>();
+type Props = {
+  discovery: ReturnType<typeof useDiscovery>;
+  src: string;
+  aspect: number;
+  retake: () => void;
+  confirm: (item: Candidate) => void;
+  create?: () => void;
+};
+
+export function Compare({ discovery: d, src, aspect, retake, confirm, create }: Props) {
+  const [index, select] = useState(0);
+  const { state, data, result } = d;
+  const items = data?.candidates ?? [];
+  const match = items[index];
+  const certain = result?.status === 'MATCHED' && index === 0;
   const blocked = result?.status === 'REJECTED_NON_PHYSICAL';
-  const canBrowse = (state.status === 'ready' || state.status === 'error') && !blocked && scope && (scope.area.trim() || scope.point) && !preview;
-  const items = selected ? [selected] : picked ? [picked] : manual ? [] : data?.candidates || [];
-  const canReject = !picked && !selected && (result?.status === 'MATCHED' || result?.status === 'AMBIGUOUS');
+  const error = state.status === 'error' ? state.error : undefined;
+  const near = !!match && !certain;
+  const headline = d.searching ? '有人遇见过 TA 吗？' : error ? '这次没看清' : blocked ? '换个主角吧'
+    : !match ? '还没有找到 TA' : certain ? '原来 TA 叫' : '是 TA 吗？';
   return (
-    <section className="compareShot">
-      {!picked && !selected && (
-        <div aria-live="polite">
-          {d.searching && <div className="meta shotSeeking"><ScanLine size={17} />正在翻找以前的照片…</div>}
-          {state.status === 'error' && <p role="alert">{state.error}</p>}
-          {data?.notice && <small role="status">{data.notice}</small>}
-          {blocked && <p>{result.rejectionReason || '暂时无法为这个画面建档。可以换一个主体再试。'}</p>}
-          {result?.status === 'NO_MATCH' && <p>暂时没找到相同的档案。可以先把这张照片留给自己。</p>}
-          {data && !result && !data.candidates.length && <p>本机没找到相似画面。也可以手动翻翻公共档案。</p>}
-          {(state.status === 'error' || blocked) && <button className="textBtn" onClick={() => d.restart(d.search)}>重新查找</button>}
+    <section className="discovery" data-looking={d.searching} data-near={near}>
+      <div className="developing" style={{ width: `min(100%, var(--photo-height) * ${aspect})` }}>
+        <img src={src} alt="这次拍到的照片" />
+        {near && match.entity.coverMedia && (
+          <figure key={match.entity.entityId}>
+            <img src={match.compared?.thumbUrl ?? match.entity.coverMedia.thumbUrl} alt="档案里的照片" onError={() => d.fail('这张照片已撤回。')} />
+          </figure>
+        )}
+        {d.searching && <i />}
+      </div>
+      <div aria-live="polite" className="revelation" key={match?.entity.entityId ?? headline}>
+        <p><Sparkles size={16} />{headline}</p>
+        {match && (
+          <>
+            <h1>{match.entity.currentName}</h1>
+            {match.compared && <small>{match.reason}</small>}
+            <small><MapPin size={14} />{match.entity.publicLocation.zoneLabel}</small>
+            {items.length > 1 && (
+              <div className="otherMatches">
+                <button aria-label="上一位" disabled={index === 0} onClick={() => select(index - 1)}><ChevronLeft /></button>
+                {index + 1} / {items.length}
+                <button aria-label="下一位" disabled={index + 1 === items.length} onClick={() => select(index + 1)}><ChevronRight /></button>
+              </div>
+            )}
+          </>
+        )}
+        {blocked && <small>{result.rejectionReason}</small>}
+        {error && <small role="alert">{error}</small>}
+      </div>
+      {!d.searching && (
+        <div className="discoverChoices">
+          {match ? (
+            <>
+              <button className="primary" onClick={() => confirm(match)}>
+                {certain ? <>认识 TA <ArrowRight size={18} /></> : <><Check size={19} />是</>}
+              </button>
+              <small>打开档案时收藏这次相遇，原片仅自己可见</small>
+            </>
+          ) : error ? (
+            <button className="primary" onClick={() => d.restart()}>再找一次</button>
+          ) : create ? (
+            <button className="primary" onClick={create}>为 TA 创建档案</button>
+          ) : null}
+          <div className="secondThought">
+            <button onClick={retake}><Camera size={17} />{near ? '不是，拍拍别的' : '重新拍'}</button>
+            {match && create && <button onClick={create}>{near ? '不是，为 TA 创建档案' : '认错了，另建档案'}</button>}
+
+          </div>
         </div>
-      )}
-      {!!items.length && (
-        <div className="shotMatches" data-linked={!!selected}>
-          <strong aria-live="polite">{selected ? selected.viewerPersonal ? '又见面了，再记一次？' : '记在同一份档案下' : '是你遇见的它吗？'}</strong>
-          {items.map((item) => {
-            const { entity, viewerPersonal } = item;
-            const last = selected && viewerPersonal?.memories[0];
-            const old = last ? last.media : entity.coverMedia;
-            const when = last ? last.takenAt : item.takenAt;
-            return (
-              <article key={entity.entityId} aria-label={entity.currentName}>
-                {old && <PhotoPair key={old.mediaId} old={old.thumbUrl} when={when} last={!!last} src={src} date={date}
-                  fail={() => { setPicked(undefined); d.fail('照片已失效，请重新查找。'); }} />}
-                <b>{entity.currentName}</b>
-                <small><MapPin size={13} />{entity.publicLocation.zoneLabel}</small>
-                <p>{last ? `你叫它「${viewerPersonal.personalEntity.privateName}」。这张照片会追加到原来的相遇里。` : item.reason}</p>
-                {selected ? (
-                  <button className="textBtn" onClick={() => { d.choose(); setPicked(undefined); }}>取消关联</button>
-                ) : (
-                  <button className="basic" onClick={() => { d.choose(item); setPicked(undefined); }}><Check size={17} />就是它</button>
-                )}
-              </article>
-            );
-          })}
-          {canReject && !d.rejected && <button className="textBtn" onClick={d.exclude}>都不是，想为它建档</button>}
-          {!selected && <button className="textBtn" onClick={() => d.restart(null)}>不确定，先不关联</button>}
-        </div>
-      )}
-      {canBrowse && !selected && (
-        <>
-          <button className="textBtn" aria-expanded={manual} onClick={() => {
-            setManual(!manual);
-            setPicked(undefined);
-            d.choose();
-          }}><ChevronDown size={16} />{manual ? '收起公共档案' : '从公共档案手选'}</button>
-          {manual && <Picker scope={scope} pick={(item) => { setManual(false); setPicked(item); }} />}
-        </>
       )}
     </section>
   );
 }
 
-function PhotoPair({ old, when, last, src, date, fail }: {
-  old: string; when?: string; last: boolean; src: string; date: string; fail: () => void;
-}) {
-  const [layered, setLayered] = useState(false);
-  const [split, setSplit] = useState(50);
-  return (
-    <div className="shotPair" data-layered={layered}>
-      <div className="shotFrames">
-        <img src={src} alt="这次相遇" onLoad={(e) => { e.currentTarget.dataset.ready = 'true'; }} />
-        <img src={old} alt={last ? '我的上次相遇' : '档案旧照'} onError={fail}
-          onLoad={(e) => { e.currentTarget.dataset.ready = 'true'; }}
-          style={layered ? { clipPath: `inset(0 ${100 - split}% 0 0)` } : undefined} />
-        {layered && (
-          <>
-            <i style={{ left: `${split}%` }} aria-hidden="true"><ChevronsLeftRight size={20} /></i>
-            <input type="range" aria-label="滑动对比两张照片" aria-valuetext={`旧照占 ${split}%`}
-              min={0} max={100} value={split} onChange={(event) => setSplit(Number(event.target.value))} />
-          </>
-        )}
-      </div>
-      <div className="shotDates">
-        <div>{last ? '我上次拍的' : '档案照片'}{when && <time dateTime={when}>{dateText(when)}</time>}</div>
-        <button aria-pressed={layered} onClick={() => setLayered(!layered)}>
-          {layered ? <Columns2 size={15} /> : <ChevronsLeftRight size={16} />}
-          {layered ? '并排看' : '叠图对比'}
-        </button>
-        <div>这一次<time dateTime={date}>{dateText(date)}</time></div>
-      </div>
-    </div>
-  );
-}
-
-function Picker({ scope, pick }: { scope: SearchArea; pick: (value: Candidate) => void }) {
+export function Picker({ point, pick }: { point: GeoPoint; pick: (value: Candidate) => void }) {
+  const [term, search] = useState('');
   const [rows, setRows] = useState<Awaited<ReturnType<typeof publicPhotos>>>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     let gone = false;
-    publicPhotos(scope).then((list) => { if (!gone) setRows(list); }, (e) => { if (!gone) setError(message(e)); });
+    publicPhotos(point).then((list) => { if (!gone) setRows(list); }, (e) => { if (!gone) setError(message(e)); });
     return () => { gone = true; };
-  }, [scope]);
+  }, [point]);
   return (
     <div className="results picker">
       {error && <p role="alert">{error}</p>}
       {!rows && !error && <small>正在打开公共档案…</small>}
       {rows && !rows.length && <small>暂无可关联的公开照片</small>}
-      {rows?.map((row) => (
+      <input type="search" placeholder="在附近搜索名字或地点" value={term} onChange={e => search(e.target.value)} />
+      {rows?.filter(row => (row.title + row.zoneLabel).includes(term.trim())).map((row) => (
         <button key={row.entityId} disabled={busy} onClick={async () => {
           setBusy(true);
           try {
-            pick(await candidate(row.entityId, '你选的公共档案，看看细节是否相同。', row.photoMedia.mediaId));
+            pick(await candidate(row.entityId, '', row.photoMedia.mediaId));
           } catch (e) {
             setError(message(e));
             setBusy(false);

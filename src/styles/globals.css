@@ -1,10 +1,10 @@
 :root {
-  --bg-paper: #fbf9f5;
+  --bg-paper: #fff6e6;
   --bg-card: #ffffff;
-  --bg-soft: #f3ede2;
+  --bg-soft: #f8e9d8;
   --accent-terracotta: #d67a5d;
   --accent-sage: #64876a;
-  --ink-cocoa: #342b24;
+  --ink-cocoa: #432a24;
   --ink-muted: #7a6d62;
   --border-warm: #e6ddd0;
 }
@@ -25,9 +25,14 @@ body {
 }
 :root {
   --paper: #fffdf5;
-  --leaf: #284c40;
+  --round-panel: 28px;
+  --round-card: 18px;
+  --round-pill: 999px;
+  --float-lift: inset 0 2px 0 #fff8, inset 0 -3px 0 #7257361a, 0 4px 0 #253b541c, 0 7px 14px #112a4329;
+  --button-lift: inset 0 2px 0 #ffffff47, inset 0 -3px 0 #2d1a292e, 0 3px 6px #33241216;
+  --leaf: #803c2b;
   --spice: #ce5838;
-  --quiet: #776c60;
+  --quiet: #755f54;
   --lift: 0 5px 22px #40331e18, 0 1px 4px #40321a0d;
   --safe: max(16px, env(safe-area-inset-bottom));
   --head: max(16px, env(safe-area-inset-top));
@@ -72,6 +77,13 @@ a:focus-visible {
 img {
   display: block;
   object-fit: cover;
+}
+.photoMat {
+  position: absolute;
+  inset: -10%;
+  background: center / cover no-repeat;
+  filter: blur(22px) saturate(.85) brightness(.64);
+  pointer-events: none;
 }
 svg {
   flex: none;
@@ -131,7 +143,7 @@ small {
   min-height: 48px;
   justify-content: center;
   padding: 11px 17px;
-  border-radius: 17px;
+  border-radius: var(--round-pill);
   font-weight: 650;
   font-size: 15px;
 }
@@ -142,9 +154,11 @@ small {
 .primary {
   background: var(--leaf);
   color: white;
+  box-shadow: var(--button-lift);
 }
 .basic {
   background: var(--bg-soft);
+  color: var(--ink-cocoa);
 }
 .textBtn {
   color: var(--leaf);
@@ -191,10 +205,10 @@ small {
   position: relative;
   overflow: hidden;
   isolation: isolate;
-  background: #87cbb8;
+  background: #ffc38d;
 }
 .world.night {
-  background: #26315c;
+  background: #453151;
 }
 .stage,
 .stage canvas,
@@ -245,7 +259,7 @@ small {
 .brand small {
   font-size: 8px;
   letter-spacing: 1.5px;
-  color: #61766a;
+  color: #815b4c;
   font-weight: 650;
 }
 .pill {
@@ -258,7 +272,7 @@ small {
   border-radius: 99px;
   white-space: nowrap;
   font-size: 13px;
-  color: #58685e;
+  color: #794939;
   font-weight: 650;
 }
 .pill span {
@@ -285,7 +299,7 @@ small {
   overflow: hidden;
 }
 .toolbox > div button + button {
-  border-top: 1px solid #342b2421;
+  border-top: 1px solid #432a2421;
   border-radius: 0;
 }
 .dock {
@@ -393,7 +407,7 @@ small {
   }
 }
 .flat {
-  background: radial-gradient(ellipse at center, #bfc774 0 44%, #ffe2a0 45% 47%, #4ebfb8 48%);
+  background: radial-gradient(ellipse at center, #bfc774 0 44%, #ffe2a0 45% 47%, #fab683 48%);
   text-align: center;
   padding: 100px 24px 190px;
   overflow: auto;
@@ -490,10 +504,10 @@ body:has(dialog[open]) {
 dialog {
   border: none;
   padding: 0;
-  border-radius: 26px;
+  border-radius: var(--round-panel);
   width: min(410px, calc(100% - 24px));
   margin: auto auto max(12px, env(safe-area-inset-bottom));
-  color: inherit;
+  color: var(--ink-cocoa);
   max-height: 90dvh;
   background: var(--paper);
   overscroll-behavior: contain;
@@ -581,7 +595,6 @@ dialog::backdrop {
   aspect-ratio: 0.93;
 }
 .start p {
-  color: var(--quiet);
   margin: 14px auto 28px;
   max-width: 285px;
 }
@@ -1312,15 +1325,6 @@ textarea {
   font-size: 13px;
   margin-top: 4px;
 }
-.notice {
-  position: sticky;
-  bottom: 20px;
-  background: #264c40;
-  color: white;
-  border-radius: 15px;
-  padding: 11px 14px;
-  z-index: 5;
-}
 .sharePick {
   display: flex;
   align-items: center;
@@ -1531,7 +1535,7 @@ textarea {
   translate: -50% 0;
   padding: 11px 15px;
   border-radius: 18px;
-  background: #284c40;
+  background: #803c2b;
   color: white;
   box-shadow: var(--lift);
   font-size: 12px;
@@ -1558,7 +1562,7 @@ textarea {
   width: 15px;
 }
 .createKinds button.selected {
-  background: #284c40;
+  background: #803c2b;
   color: white;
 }
 .formLabel {
@@ -2028,20 +2032,24 @@ textarea {
   left: 50%;
   translate: -50% 0;
   background: var(--paper);
-  border-radius: 28px;
-  box-shadow: var(--lift);
+  border-radius: 34px;
+  box-shadow: var(--float-lift);
   width: min(420px, 94%);
   padding: 12px;
   font-size: 14px;
   justify-content: space-between;
 }
 .editBar button {
-  border-radius: 22px;
+  min-width: 44px;
+  justify-content: center;
+  border-radius: var(--round-pill);
   background: var(--bg-soft);
   padding: 10px;
 }
 .editBar button:last-child {
+  padding-inline: 16px;
   background: var(--leaf);
+  box-shadow: var(--button-lift);
   color: white;
 }
 .editBar svg {
@@ -2065,38 +2073,7 @@ textarea {
   padding: 12px;
   margin: 0 0 10px;
 }
-.toolbox .layoutTool,
-.toolbox button[aria-label='群岛全景'] {
-  width: 46px;
-  height: 53px;
-  gap: 2px;
-  padding: 7px 0;
-  border-radius: 18px;
-  color: var(--leaf);
-  font-size: 10px;
-  font-weight: 650;
-}
-.bridges,
-.bridges button {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.bridges button {
-  font-size: 13px;
-  color: var(--leaf);
-  background: var(--paper);
-  padding: 6px 10px 6px 6px;
-  border-radius: 24px;
-  font-weight: 650;
-  box-shadow: var(--lift);
-  white-space: nowrap;
-}
-.bridges button > span:nth-child(2) {
-  max-width: 25vw;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
+
 @media (max-height: 650px) {
   .toolbox {
     bottom: 110px;
@@ -2112,18 +2089,19 @@ textarea {
   }
 }
 
-.world .bridges {
-  max-width: 92vw;
-  overflow-x: auto;
-  scrollbar-width: none;
-  padding: 5px 3px;
-}
-.world .bridges button { flex: none; }
-.world .toolbox button[aria-pressed='true'] { background: var(--leaf); color: #fff5db; }
 .world .stage canvas { outline: none; }
 @media (prefers-reduced-motion: no-preference) {
   .world .stage canvas[data-rendered] { animation: island-arrive 320ms ease-out; }
   .world .islandHint > *, .world .toolbox, .editBar { animation: island-rise 250ms ease-out; }
   @keyframes island-arrive { from { opacity: .4; } }
   @keyframes island-rise { from { opacity: 0; transform: translateY(9px); } }
+}
+
+.world .sky { justify-content: flex-end; }
+.world .sky .islandName {
+  position:absolute; left:50%; translate:-50% 0; margin:0; max-width:calc(100% - 120px);
+  font-size:16px; font-weight:700; letter-spacing:.06em; color:#254f43;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  background:var(--paper); border:1px solid #fffefa; border-radius:var(--round-pill);
+  padding:10px 24px; box-shadow:var(--float-lift); pointer-events:none;
 }

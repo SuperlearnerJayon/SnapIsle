@@ -1,7 +1,7 @@
 import type { CreatePublicEntityRequest } from '@/contracts/types';
 import { DomainError } from '@/server/errors';
 
-/** 建档只检查公开文字和位置；用户没有授权将私人原片送去二次识图。 */
+/** 解码前先排除明显的非实物描述；图像判断只使用缩略图。 */
 export function checkSubject({ initialPublicName, summary }: CreatePublicEntityRequest) {
   const name = initialPublicName.normalize('NFKC').replace(/\s+/g, '');
   const virtualName = /^(chatgpt|deepseek|claude|gemini|微信|抖音|微博|软件|爱情|自由)$/i;

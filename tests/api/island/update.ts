@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import type {
-  ApiError, LinkCollectionRequest, LinkCollectionResponse,
   CreatePublicEntityRequest, CreatePublicEntityResponse, EntityDetailResponse, GetMemoryResponse,
   ListMyCollectionsResponse, SaveToIslandResponse, UpdateCollectionRequest, UpdateCollectionResponse,
   UpdateQqGroupRequest, UpdateQqGroupResponse,
@@ -24,41 +23,21 @@ export async function verifyCollectionUpdate(server: DemoServer) {
   const detail = () => other.json<EntityDetailResponse>('/api/entities/E17');
   const before = await detail();
   await server.browser().error(path, 401, 'UNAUTHORIZED', 'PATCH', { privateName: '访客' });
-  const linkPath = `${path}/link`;
-  const request: LinkCollectionRequest = { entityId: 'E17', idempotencyKey: 'confirm' };
-  const link = () => me.json<LinkCollectionResponse>(linkPath, 'POST', request);
-  await server.browser().error(linkPath, 401, 'UNAUTHORIZED', 'POST', request);
-  await other.error(linkPath, 404, 'NOT_FOUND', 'POST', request);
+  assert.equal((await me.send(path + '/link', 'POST', { entityId: 'E17', idempotencyKey: 'confirm' })).status, 404);
+  await me.error('/api/entities/E17/contributions', 404, 'NOT_FOUND', 'POST', { memoryId: memory.memoryId });
   await other.error(path, 404, 'NOT_FOUND', 'PATCH', { privateName: '越权' });
   await me.error(path, 400, 'VALIDATION_ERROR', 'PATCH', {});
   await me.error(path, 400, 'VALIDATION_ERROR', 'PATCH', { entityId: 'E17', privateName: '作废' });
-  await me.error(linkPath, 400, 'VALIDATION_ERROR', 'POST', { entityId: 'E17' });
-  await me.error(linkPath, 404, 'NOT_FOUND', 'POST', { entityId: 'missing', idempotencyKey: 'miss' });
   assert.deepEqual((await me.json<ListMyCollectionsResponse>(collections)).items, [card]);
 
   const privateName = '我窗台边的小橘';
   const renamed = await patch({ privateName });
   assert.equal(renamed.personalEntity.privateName, privateName);
   assert.equal(renamed.personalEntity.entityId, null);
-  const { personalEntity: linked } = await link();
-  assert.equal(linked.entityId, 'E17');
-  assert.equal(linked.privateName, privateName);
-  assert.equal(linked.personalEntityId, card.personalEntityId);
-  assert.equal(linked.primaryMemoryId, memory.memoryId);
-  assert.deepEqual(linked.placement, card.placement);
-  assert.equal((await link()).personalEntity.personalEntityId, card.personalEntityId);
   const duplicate = await save('second');
-  await me.error(linkPath, 409, 'CONFLICT', 'POST', { entityId: 'E18', idempotencyKey: 'change' });
-  const conflict = await me.send(`${collections}/${duplicate.personalEntity.personalEntityId}/link`, 'POST', {
-    entityId: 'E17', idempotencyKey: 'duplicate',
-  });
-  assert.equal(conflict.status, 409);
-  const error: ApiError = await conflict.json();
-  assert.equal(error.code, 'CONFLICT');
-  assert.deepEqual(error.details, { existingPersonalEntityId: card.personalEntityId });
   const { items } = await me.json<ListMyCollectionsResponse>(collections);
   assert.equal(items.length, 2);
-  for (const expected of [linked, duplicate.personalEntity]) {
+  for (const expected of [renamed.personalEntity, duplicate.personalEntity]) {
     const actual = items.find(item => item.personalEntityId === expected.personalEntityId);
     assert.ok(actual);
     assert.equal(actual.privateName, expected.privateName);
@@ -94,7 +73,7 @@ export async function verifyQqGroup(server: DemoServer) {
   const detail = `/api/entities/${entity.entityId}`;
   const path = `${detail}/qq-group`;
   await keeper.json(collections, 'POST', {
-    intent: 'BRING_HOME', entityId: entity.entityId, originalImageDataUrl: orange, idempotencyKey: 'keeper',
+    intent: 'BRING_HOME', entityId: entity.entityId, location: request.location, originalImageDataUrl: orange, idempotencyKey: 'keeper',
   });
   assert.equal((await creator.json<EntityDetailResponse>(detail)).canEditQqGroup, true);
   assert.equal((await keeper.json<EntityDetailResponse>(detail)).canEditQqGroup, false);

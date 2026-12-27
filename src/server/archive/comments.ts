@@ -11,7 +11,8 @@ export const commentSchema = `
   CREATE INDEX IF NOT EXISTS entityCommentHistory ON entityComments(entityId, createdAt);
 `;
 
-const select = `SELECT c.commentId, c.entityId, c.authorUserId, u.nickname AS authorNickname, c.body, c.createdAt
+const select = `SELECT c.commentId, c.entityId, c.authorUserId, u.nickname AS authorNickname, c.body, c.createdAt,
+    (SELECT '/api/portraits/' || portraitId FROM portraits WHERE owner = c.authorUserId) AS avatarUrl
   FROM entityComments c JOIN users u ON u.userId = c.authorUserId`;
 
 export function listComments({ db }: Store, entityId: string): EntityComment[] {

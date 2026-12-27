@@ -1,0 +1,42 @@
+.islePost .mailSlot {display:flex;align-items:center;width:100%;gap:16px;text-align:left;padding:21px 0;border-block:1px solid var(--line);color:var(--leaf)}
+.mailSlot span {flex:1;min-width:0;font:600 18px var(--title)}
+.mailSlot small {display:block;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:400 14px/1.5 system-ui;color:var(--quiet)}
+.islePost .sheet:has(.postPaper) {background:var(--sunlit);color:var(--pine)}
+.islePost .cardText.postPaper {padding:30px clamp(20px,6vw,38px) 20px;background:none;overflow-wrap:anywhere}
+.postPaper header,.postPaper footer,.postPaper button,.postPaper small,.postPaper .byline {display:flex;align-items:center;gap:7px}
+.postPaper header {font-size:13px;color:var(--dusk);letter-spacing:.12em;margin-bottom:30px}
+.islePost .postPaper .islandMail,.islePost .postPaper .returnMail {position:relative;display:block;background:transparent;border:0;box-shadow:none;border-radius:0;padding:0;margin:0;color:var(--pine)}
+.postPaper .islandMail .byline {font-size:14px;color:var(--seal);margin-bottom:7px}
+.postPaper .islandMail>.byline {padding-right:95px}
+.postPaper .islandMail small {color:var(--dusk);font-size:12px;line-height:1.5}
+.postPaper .islandMail h2 {font:650 24px/1.4 var(--title);margin:32px 0 12px;color:var(--pine)}
+.islePost .postPaper p {white-space:pre-line;color:var(--pine);font:17px/1.95 var(--title);margin:10px 0 14px}
+.islePost .postPaper .returnMail {padding-top:24px;margin-top:24px;border-top:1px dashed var(--line)}
+.postPaper .returnPrint {display:block;max-width:100%;padding:7px;margin:18px auto;background:#fffef6;rotate:-1.6deg;box-shadow:0 6px 18px #5b34262b}
+.postPaper .returnPrint img {display:block;width:auto;max-width:100%;max-height:34dvh;object-fit:contain;border-radius:0}
+.postPaper button {min-height:40px;justify-content:center}
+.postPaper .postAction {background:#356758;color:#fffaef;border-radius:22px;padding:0 22px;margin:18px 0 0 auto;font-size:14px}
+.postPaper .postCancel {font-size:13px;color:var(--dusk);margin-left:auto}
+.postPaper footer {margin-top:16px;color:var(--dusk);font-size:13px}
+.postPaper footer button {width:38px}
+.postPaper footer button:last-child {width:auto;color:var(--seal);margin-left:auto;font-size:14px}
+.postStamp {position:absolute;top:-12px;right:4px;rotate:8deg;width:50px;padding:10px 6px;background:#f5dab5;mask:linear-gradient(#000 0 0) center/calc(100% - 6px) calc(100% - 6px) no-repeat,radial-gradient(circle,#000 3.2px,transparent 3.6px) round 0 0/7px 7px}
+.postStamp img {display:block;width:100%;background:#f5dab5}
+@media(prefers-reduced-motion:no-preference){
+ .islandMail {animation:unfoldLetter .32s ease-out}
+ @keyframes unfoldLetter {from{opacity:0;translate:0 9px}}
+}
+
+.islePost .sheet .writeMail {padding:30px clamp(20px,6vw,38px) 24px;overflow-wrap:anywhere}
+.islePost .writeMail h2 {display:flex;gap:10px;align-items:center;padding-right:30px;font:600 21px/1.5 var(--title)}
+.writeMail h2 svg {color:var(--seal);flex:none}
+.writeMail p.wishRecipient {font:16px/1.7 var(--title);color:var(--dusk);margin:10px 0 22px}
+.writeMail .wishRecipient small {display:flex;align-items:center;gap:5px;margin-top:6px}
+.writeMail fieldset {display:grid;gap:12px}
+.writeMail fieldset small {color:var(--dusk);line-height:1.7}
+.writeMail fieldset small[role=alert] {color:var(--seal)}
+.writeMail fieldset textarea {min-height:112px;line-height:1.8}
+.writeMail fieldset label.basic {justify-self:start;width:auto;padding:0 15px;min-height:40px;font-size:14px}
+.writeMail fieldset button.primary {background:#316658;color:white}
+.writeMail fieldset .letter {color:#73402c}
+.islePost .sheet .expanded {max-width:100%;max-height:75dvh;object-fit:contain}

@@ -15,12 +15,7 @@ export function useDetail(id: string, initial: string | null) {
       if (token !== serial.current) return;
       set(result);
       warn('');
-      select(before => {
-        if (!before) return null;
-        if (result.contributions.some(c=>c.status==='ACTIVE' && c.contributionId===before)) return before;
-        const original = result.viewerPersonal?.memories.find(m=>m.memoryId===before);
-        return original?.activeContributionId ?? original?.memoryId ?? null;
-      });
+      select((before) => before ?? result.contributions.find((c) => c.status === 'ACTIVE')?.contributionId ?? null);
     } catch (e) {
       if (token === serial.current) warn(message(e));
     }
@@ -28,14 +23,12 @@ export function useDetail(id: string, initial: string | null) {
   useEffect(() => {
     void reload();
     const refresh = () => { if (!document.hidden) void reload(); };
-    const timer = window.setInterval(refresh, 8000);
+    const timer = window.setInterval(refresh, 15000);
     document.addEventListener('visibilitychange', refresh);
-    window.addEventListener('focus', refresh);
     return () => {
       ++serial.current;
       clearInterval(timer);
       document.removeEventListener('visibilitychange', refresh);
-      window.removeEventListener('focus', refresh);
     };
   }, [reload]);
   return { data, error, selected, select, reload };

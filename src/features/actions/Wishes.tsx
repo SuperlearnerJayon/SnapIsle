@@ -1,7 +1,7 @@
 'use client';
-import { useCallback, useRef, useState } from 'react';
-import { Coins, Heart, RefreshCw, Camera, LockKeyhole } from 'lucide-react';
-import Link from 'next/link';
+import { useCallback, useRef, useState, useEffect } from 'react';
+import { Coins, ChevronLeft, ChevronRight, Camera, LockKeyhole, Feather, MailOpen } from 'lucide-react';
+import './letters.css';
 import { session, server, message, newId } from '@/client/api';
 import { useResource } from '@/client/useResource';
 import { Loading, Photo, Sheet } from '@/ui/common';
@@ -10,24 +10,33 @@ import type { ActionView } from '@/contracts/types';
 import './actions.css';
 
 type Dialog = { kind: 'new' } | { kind: 'reply'; id: string; recipient: string; title: string; reward: number };
-export function Wishes({ entityId, name }: { entityId?: string; name?: string }) {
-  const [modal, open] = useState<Dialog>(),
-    [busy, setBusy] = useState(false),
-    [view, show] = useState('');
+export function Wishes({ entityId, name, initialReply }: { entityId: string; initialReply?: string; name?: string }) {
+  const [reading, read] = useState(initialReply !== undefined);
+  const [selected, select] = useState<string>();
   const { data, error, reload } = useResource(
     useCallback(async () => {
       const { user } = await session(true);
       return { user, views: (await server.wishes(entityId)).items };
     }, [entityId]),
-    { intervalMs: 8000, paused: !!modal || !!view || busy },
   );
-  const [errorText, warn] = useState(''),
+  const [modal, open] = useState<Dialog>(),
+    [busy, setBusy] = useState(false),
+    [errorText, warn] = useState(''),
     [notice, say] = useState('');
   const [title, setTitle] = useState(''),
     [text, write] = useState(''),
     [amount, setAmount] = useState('0'),
     [image, setImage] = useState('');
-  const [suggestions, suggest] = useState<string[]>([]);
+  const [suggestions, suggest] = useState<string[]>([]),
+    [view, show] = useState('');
+  useEffect(() => {
+    if (modal || view || busy || !reading) return;
+    function refresh() {
+      if (document.visibilityState === 'visible') reload();
+    }
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
+  }, [modal, view, busy, reading, reload]);
   const locked = useRef(false);
   const attempt = useRef({ op: '', key: '' });
   function start(mode: Dialog) {
@@ -49,7 +58,8 @@ export function Wishes({ entityId, name }: { entityId?: string; name?: string })
     warn('');
     say('');
     try {
-      await task(attempt.current.key);
+      const result = await task(attempt.current.key);
+      select(result.action.actionId);
       attempt.current = { op: '', key: '' };
       open(undefined);
       setImage('');
@@ -108,128 +118,76 @@ export function Wishes({ entityId, name }: { entityId?: string; name?: string })
   const creating = modal?.kind === 'new';
   const invalidAmount = !amount || !Number.isSafeInteger(+amount) || +amount < 0;
   const insufficient = !!data && +amount > data.user.coinsAvailable;
+  const views = data?.views ?? [];
+  const index = Math.max(0, views.findIndex(v => selected ? v.action.actionId === selected
+    : v.replies.some(r => r.replyId === initialReply)));
+  const current = views[index];
+  const a = current?.action;
+  const mine = a?.creatorUserId === data?.user.userId;
+  const active = a?.status === 'OPEN' || a?.status === 'IN_PROGRESS';
+  const letters = current?.replies.filter(r => mine || r.responderUserId === data?.user.userId)
+    .sort((a,b) => Number(b.replyId === initialReply) - Number(a.replyId === initialReply)) ?? [];
+  const userId = data?.user.userId;
+  useEffect(() => {
+    if (!reading || !userId || !mine || modal || view || !current) return;
+    for (const r of current.replies) {
+      try { localStorage.setItem('snap:letter:' + userId + ':' + r.replyId, '1'); } catch {}
+    }
+  }, [reading, current, mine, userId, modal, view]);
+  function turn(i: number) {
+    select(views[i].action.actionId);
+    say('');
+    warn('');
+  }
   return (
-    <section className="entityCommunity wishes">
-      <div className="actionsHeading">
-        <h2>{entityId ? '心愿委托' : '我的心愿与回信'}</h2>
-        {entityId && data && <button className="journalAction" disabled={busy} onClick={() => start({kind:'new'})}><Heart size={14}/>许个心愿</button>}
-        {!entityId && <>
-        <button className="circle" disabled={busy} aria-label="刷新心愿" onClick={reload}>
-          <RefreshCw size={16} />
-        </button></>}
-      </div>
-      {!data ? (
-        <Loading error={error} retry={reload} />
-      ) : (
-        <>
-          {!entityId && <div className="wallet">
-            <span className="coinPill">
-              <Coins size={16} />
-              可用 {data.user.coinsAvailable} · 冻结 {data.user.coinsFrozen}
-            </span>
-          </div>}
-          {notice && (
-            <p className="muted" role="status">
-              {notice}
-            </p>
-          )}
+    <section className="islePost">
+      <button className="mailSlot" onClick={() => { read(true); reload(); }}>
+        <MailOpen strokeWidth={1.4}/>
+        <span>心愿委托<small>{a?.title || '给下一位路过的人，留个心愿'}</small></span>
+        <ChevronRight size={17}/>
+      </button>
+      {reading && !modal && !view && <Sheet title="心愿与回信" close={() => { if (!busy) read(false); }}>
+        <div className="cardText postPaper">
+          <header><MailOpen size={18}/>心愿与回信</header>
+          {!data ? <Loading error={error} retry={reload}/> : !a ?
+            <p>想知道「{name}」最近的样子吗？给下一位路过的人留句话吧。</p> :
+            <article key={a.actionId} className="wish islandMail">
+              <div className="postStamp" aria-hidden><img src="/favicon.svg" alt=""/></div>
+              <div className="byline">{a.creatorNickname} 的心愿</div>
+              <small><Coins size={14}/>{a.coinAmount ? a.coinAmount + ' Coins' : '无偿'}{!active && (a.status === 'COMPLETED' ? ' · 已完成' : ' · 已取消')}</small>
+              <h2>{a.title}</h2>
+              {a.description !== a.title && <p>{a.description}</p>}
+              {letters.map(r => <section className="letter returnMail" key={r.replyId}>
+                <div className="byline"><Feather size={16}/>{r.responderNickname} 的回信</div>
+                {r.text && <p>{r.text}</p>}
+                {r.media && <button className="returnPrint" onClick={() => show(r.media!.originalUrl)} aria-label="查看私密回图">
+                  <Photo src={r.media.thumbUrl}/>
+                </button>}
+                <small><LockKeyhole size={12}/>仅彼此可见{r.accepted && ' · 已采纳'}</small>
+                {mine && active && <button className="postAction" disabled={busy} onClick={() => {
+                  if (confirm(a.coinAmount ? '确认采纳并向回信人支付 ' + a.coinAmount + ' Coins？' : '确认采纳这封回信？'))
+                    void run('accept:' + r.replyId, key => server.accept(a.actionId, {replyId:r.replyId, idempotencyKey:key}), '已采纳这封回信');
+                }}>{a.coinAmount ? '采纳并结算' : '采纳回信'}</button>}
+              </section>)}
+              {active && (mine ? <button className="postCancel" disabled={busy} onClick={() => {
+                if (confirm(a.coinAmount ? '取消心愿并退回冻结的 ' + a.coinAmount + ' Coins？' : '取消这个心愿？'))
+                  void run('cancel:' + a.actionId, key => server.cancel(a.actionId, {idempotencyKey:key}), '心愿已取消');
+              }}>取消心愿</button> : <button className="postAction" disabled={busy} onClick={() => start({
+                kind:'reply', id:a.actionId, recipient:a.creatorNickname, title:a.title, reward:a.coinAmount,
+              })}>给 TA 回信</button>)}
+            </article>}
+          {notice && <small role="status">{notice}</small>}
           {!modal && errorText && <p role="alert">{errorText}</p>}
-          {error && <p role="alert">更新失败，当前显示上次结果。<button className="textBtn" onClick={reload}>重新获取</button></p>}
-          {!data.views.length && (
-            <p className="muted">
-              {entityId ? '等一张近照，或是问一句它最近还好吗？' : '你发起或回复的心愿会留在这里。'}
-            </p>
-          )}
-          {data.views.map(({ action: a, replies }) => {
-            const mine = a.creatorUserId === data.user.userId,
-              active = a.status === 'OPEN' || a.status === 'IN_PROGRESS';
-            const letters = replies.filter(r => mine || r.responderUserId === data.user.userId);
-            const openLabel = mine
-              ? letters.length ? '有了回信' : '等待回信'
-              : letters.length ? '已回信' : '可回信';
-            return (
-              <article key={a.actionId} className="wish">
-                <small>
-                  {mine ? '我' : a.creatorNickname} · {a.coinAmount ? a.coinAmount + ' Coins' : '免费'} ·{' '}
-                  {active
-                    ? openLabel
-                    : a.status === 'COMPLETED'
-                      ? '已验收'
-                      : '已取消'}
-                </small>
-                <strong>{a.title}</strong>
-                <p>{a.description}</p>
-                {letters.map((r) => (
-                  <div className="letter" key={r.replyId}>
-                    <small>
-                      <LockKeyhole size={13} />{mine ? r.responderNickname : '我'} · 私密回信
-                      {r.accepted && (mine ? ' · 已采纳' : ' · 已采纳，收到 ' + a.coinAmount + ' Coins')}
-                    </small>
-                    <p>{r.text}</p>
-                    {r.media && (
-                      <button onClick={() => show(r.media!.originalUrl)} aria-label="查看私密回图">
-                        <Photo src={r.media.thumbUrl} />
-                      </button>
-                    )}
-                    {mine && active && (
-                      <button
-                        disabled={busy}
-                        className="basic"
-                        onClick={() => {
-                          if (confirm('确认采纳这封回信并结算 ' + a.coinAmount + ' Coins？'))
-                            run(
-                              'accept:' + r.replyId,
-                              (key) =>
-                                server.accept(a.actionId, { replyId: r.replyId, idempotencyKey: key }),
-                              '已验收并结算',
-                            );
-                        }}
-                      >
-                        采纳并结算
-                      </button>
-                    )}
-                  </div>
-                ))}
-                <div className="wallet">
-                  {!entityId && (
-                    <Link className="textBtn" href={'/e/' + encodeURIComponent(a.entityId)}>
-                      打开档案
-                    </Link>
-                  )}
-                  {active &&
-                    (mine ? (
-                      <button
-                        disabled={busy}
-                        className="textBtn"
-                        onClick={() => {
-                          if (confirm('取消心愿并退回冻结的 ' + a.coinAmount + ' Coins？'))
-                            run(
-                              'cancel:' + a.actionId,
-                              (key) => server.cancel(a.actionId, { idempotencyKey: key }),
-                              '心愿已取消，冻结已解除',
-                            );
-                        }}
-                      >
-                        取消心愿
-                      </button>
-                    ) : (
-                      <button
-                        className="basic"
-                        disabled={busy}
-                        onClick={() => start({
-                          kind: 'reply', id: a.actionId, recipient: a.creatorNickname,
-                          title: a.title, reward: a.coinAmount,
-                        })}
-                      >
-                        给 TA 回信
-                      </button>
-                    ))}
-                </div>
-              </article>
-            );
-          })}
-        </>
-      )}
+          <footer>
+            {views.length > 1 && <>
+              <button disabled={busy || !index} aria-label="上一封" onClick={() => turn(index-1)}><ChevronLeft size={19}/></button>
+              {index+1} / {views.length}
+              <button disabled={busy || index === views.length-1} aria-label="下一封" onClick={() => turn(index+1)}><ChevronRight size={19}/></button>
+            </>}
+            <button disabled={busy || !data} onClick={() => start({kind:'new'})}><Feather size={16}/>许个心愿</button>
+          </footer>
+        </div>
+      </Sheet>}
       {view && (
         <Sheet title="私密回图" close={() => show('')}>
           <Photo className="expanded" src={view} />
@@ -247,10 +205,10 @@ export function Wishes({ entityId, name }: { entityId?: string; name?: string })
             }
           }}
         >
-          <div className="cardText">
-            <h2>{creating ? '替我看一眼' : '给 TA 回信'}</h2>
+          <div className="cardText wishes writeMail">
+            <h2><Feather aria-hidden size={20}/>{creating ? '心愿委托' : '回信给 ' + modal.recipient}</h2>
             {modal.kind === 'reply' && (
-              <p className="wishRecipient">寄给 {modal.recipient} ·「{modal.title}」· {modal.reward} Coins</p>
+              <p className="wishRecipient">{modal.title}{modal.reward > 0 && <small><Coins size={13}/> {modal.reward} Coins</small>}</p>
             )}
             <fieldset disabled={busy}>
               {creating ? (
@@ -328,7 +286,9 @@ export function Wishes({ entityId, name }: { entityId?: string; name?: string })
               <small>
                 {creating
                   ? '心愿标题和说明会公开。发布时冻结悬赏，取消退回，验收后全部给选中的回信人。'
-                  : '文字和照片只给你和发起人看，不进入地图或公共档案。仅选中者获赏，验收前可能取消。'}
+                  : modal?.kind === 'reply' && modal.reward > 0
+                    ? '只有你和发起人能看到。回信被采纳后获得悬赏，采纳前心愿可能取消。'
+                    : '这封信和照片，只有你和发起人能看到。'}
               </small>
               {errorText && <p role="alert">{errorText}</p>}
               {error && <button className="basic" onClick={reload}>重新获取余额与心愿</button>}

@@ -1,21 +1,83 @@
 'use client';
-import { ArrowLeft, Camera, ImagePlus, LockKeyhole, RotateCcw, Scan, X } from 'lucide-react';
+import { ArrowLeft, Camera, ImagePlus, LockKeyhole, MapPinned, Ellipsis, Scan, X } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { message, newId, preview } from '@/client/api';
-import { Nav, Photo } from '@/ui/common';
+import { api, message, newId } from '@/client/api';
+import { useResource } from '@/client/useResource';
+import { Nav, Loading } from '@/ui/common';
 import { original } from './image';
-import { Shore } from './Shore';
+import { CaptureHistory } from './CaptureHistory';
 import { Draft, type Shot, type SaveAction } from './Draft';
+import type { GeoPoint, PersonalEntity } from '@/contracts/types';
+import { SearchLocation } from './SearchLocation';
+import { PrivateDraft } from './PrivateDraft';
 import './capture.css';
+import './pocket.css';
 
-export default function Capture({ enabled }: { enabled: boolean }) {
+/** The front element doubles as the shutter. Only a deliberate press requests camera access. */
+function Lens({ take, disabled }: { take?: () => void; disabled: boolean }) {
+  return <button type="button" className="optics" aria-label={take ? '打开取景器' : undefined} aria-hidden={!take}
+    disabled={!take || disabled} onClick={take}
+    onPointerMove={event => {
+      if (event.pointerType !== 'mouse' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const el = event.currentTarget, r = el.getBoundingClientRect();
+      el.style.setProperty('--gx', ((event.clientX - r.left) / r.width - .5) * 14 + '%');
+      el.style.setProperty('--gy', ((event.clientY - r.top) / r.height - .5) * 14 + '%');
+    }}
+    onPointerLeave={event => {
+      event.currentTarget.style.removeProperty('--gx');
+      event.currentTarget.style.removeProperty('--gy');
+    }}>
+    <svg className="engraving" viewBox="0 0 240 240" aria-hidden="true">
+      <defs><path id="lens-edge" d="M 15,120 a105,105 0 1,1 210,0 a105,105 0 1,1 -210,0"/></defs>
+      <text><textPath href="#lens-edge" startOffset="25%">SNAPISLE</textPath></text>
+      <text><textPath href="#lens-edge" startOffset="75%">35 MM　·　1:1.8</textPath></text>
+      <circle cx="15" cy="120" r="1.8"/><circle cx="225" cy="120" r="1.8"/>
+    </svg>
+    <span className="frontGlass" aria-hidden="true">
+      <i className="innerLens"/>
+      <svg className="coastReflection" viewBox="0 0 200 200">
+        <path fill="#ffdb9c" opacity=".53" d="M0 116 20 108 32 109 49 103 70 108 93 107 115 111 145 105 154 106 183 99 200 104V119Q100 111 0 121Z"/>
+        <path fill="#fff2d5" d="M48 103h16l-3 4H51ZM55 102V85l-7 17ZM57 89v13h7Z"/>
+        <path stroke="#fff6d9" strokeLinecap="round" d="M28 121h25m3-2h9m3 8h24m-65 3h13m94-12h30m-38 7h19m-56 10h28m9-5h9M38 143h15"/>
+      </svg>
+      <i className="glassLight"/>
+    </span>
+  </button>;
+}
+
+type Mode = 'nearby' | 'private' | null;
+type Settings = { enabled: boolean; canTrace: boolean; checkSubject: boolean };
+
+export default function Capture(props: Settings) {
+  const params = useSearchParams();
+  const memory = params.get('private');
+  if (memory !== null) return <ContinuePrivate key={memory} memory={memory} {...props} />;
+  const target = params.get('entity');
+  return <CameraPage key={target} target={target} {...props} />;
+}
+
+function ContinuePrivate({ memory, ...props }: Settings & { memory: string }) {
   const router = useRouter();
-  const target = useSearchParams().get('entity');
+  const { data, error, reload } = useResource(useCallback(async () => {
+    const entry = await (await api()).memory(memory);
+    if (entry.personalEntity.entityId !== null) throw new Error('这不是一件私藏。');
+    return entry.personalEntity;
+  }, [memory]));
+  if (data) return <CameraPage {...props} target={null} item={data} />;
+  return <main className="page"><button className="textBtn" onClick={() => router.back()}>返回</button>
+    <Loading error={error} retry={reload} /></main>;
+}
+
+function CameraPage({ enabled, canTrace, checkSubject, target, item }: Settings & { target: string | null; item?: PersonalEntity }) {
+  const router = useRouter();
+  const [mode, choose] = useState<Mode>(item ? 'private' : target ? 'nearby' : null);
+  const [point, locate] = useState<GeoPoint | null>(null);
   const native = useRef<HTMLInputElement>(null);
   const album = useRef<HTMLInputElement>(null);
   const [shot, setShot] = useState<Shot>();
   const [camera, setCamera] = useState(false);
+  const [options, showOptions] = useState(false);
   const [reading, setReading] = useState(false);
   const [action, setAction] = useState<SaveAction | null>(null);
   const saving = action !== null;
@@ -23,10 +85,11 @@ export default function Capture({ enabled }: { enabled: boolean }) {
   const reset = useCallback(() => {
     setCamera(false);
     setShot(undefined);
+    showOptions(false);
     setError('');
   }, []);
   async function read(file?: File) {
-    if (!file || reading || saving) return;
+    if (!mode || !file || reading || saving) return;
     reset();
     setReading(true);
     try {
@@ -39,10 +102,21 @@ export default function Capture({ enabled }: { enabled: boolean }) {
       setReading(false);
     }
   }
+  function openCamera() {
+    reset();
+    if (!mode) return;
+    locate(null);
+    if (typeof navigator.mediaDevices?.getUserMedia === 'function') setCamera(true);
+    else native.current?.click();
+  }
   function back() {
-    if (camera) reset();
+    if (shot && options) showOptions(false);
+    else if (shot && point) locate(null);
+    else if (camera || shot) reset();
+    else if (mode && !target && !item) { reset(); choose(null); locate(null); }
     else if (window.history.length > 1) router.back();
-    else router.replace(target ? '/e/' + encodeURIComponent(target) : '/');
+    else router.replace(item?.primaryMemoryId ? '/memory/' + encodeURIComponent(item.primaryMemoryId)
+      : target ? '/e/' + encodeURIComponent(target) : '/');
   }
   return (
     <main className="page capture" onDragOver={(e) => e.preventDefault()} onDrop={(e) => {
@@ -50,60 +124,64 @@ export default function Capture({ enabled }: { enabled: boolean }) {
       if (!shot) void read(e.dataTransfer.files[0]);
     }}>
       <header className="top">
-        <button className="circle" aria-label="返回" disabled={saving} onClick={back}><ArrowLeft /></button>
-        <strong>拍一拍</strong>
-        {shot ? (
-          <button className="topTag" disabled={saving} onClick={reset}><RotateCcw size={15} /> 重选</button>
-        ) : <span className="topTag">{preview ? '本机样例' : '拍拍岛'}</span>}
+        <button className="circle" aria-label="返回" disabled={saving || reading} onClick={back}><ArrowLeft /></button>
+        <strong>{item ? '再拍一张 · ' + item.privateName : '拍一拍'}</strong>
+        {shot && mode === 'nearby' && point ? (
+          <button className="circle" aria-label="更多选项" aria-expanded={options} disabled={saving}
+            onClick={() => showOptions(!options)}>{options ? <X /> : <Ellipsis />}</button>
+        ) : null}
       </header>
-      <input hidden ref={native} type="file" accept="image/*" capture="environment" aria-label="相机拍摄"
+      {mode && <><input hidden ref={native} type="file" accept="image/*" capture="environment" aria-label="相机拍摄"
         onChange={(e) => { void read(e.target.files?.[0]); e.target.value = ''; }} />
       <input hidden ref={album} type="file" accept="image/*" aria-label="从相册选一张"
         onChange={(e) => { void read(e.target.files?.[0]); e.target.value = ''; }} />
-      {shot ? (
-        <Draft key={shot.id} shot={shot} enabled={enabled} target={target} action={action} setAction={setAction} />
+      </>}
+      {shot && mode === 'private' ? (
+        <PrivateDraft key={shot.id} item={item} shot={shot} canTrace={canTrace} canName={enabled} checkSubject={checkSubject} action={action} setAction={setAction} />
+      ) : shot && point ? (
+        <Draft key={shot.id} point={point} shot={shot} enabled={enabled} canTrace={canTrace} target={target} action={action} setAction={setAction}
+          options={options} closeOptions={() => showOptions(false)} retake={openCamera} />
       ) : (
-        <section className="start">
-          {camera ? (
-            <Viewfinder close={reset} take={(src) => {
-              setCamera(false);
-              setShot({ src, id: newId(), takenAt: new Date().toISOString() });
-            }} />
+        <section className="start" data-camera={camera}>
+          {shot && !point ? (
+            <div className="whereFirst"><img className="pickedPrint" src={shot.src} alt="拍摄预览" />
+              <SearchLocation targetId={target} point={point} change={locate} />
+              <p>在拍摄地周围 5 公里寻找。{enabled ? '选定位置后将发送裁片比对。' : '仅在本机比对。'}</p>
+            </div>
           ) : (
-            <>
-              <div className="polaroids" aria-hidden="true">
-                {['autumn', 'gate', 'cafe'].map((s) => <span key={s}><Photo src={'/demo/' + s + '.webp'} /></span>)}
-                <Shore />
-              </div>
-              <h1>今天，想带谁回家？</h1>
-              <p>一扇开着灯的窗，一棵等你路过的树。<br />把这一刻，留给以后的自己。</p>
-              <button className="primary" disabled={reading} onClick={() => {
-                setError('');
-                if (typeof navigator.mediaDevices?.getUserMedia === 'function') setCamera(true);
-                else native.current?.click();
-              }}><Camera />拍一张</button>
-            </>
+            <Viewfinder camera={camera} mode={mode} choose={choose} reading={reading}
+              close={reset} open={openCamera} album={() => album.current?.click()}
+              system={() => { reset(); native.current?.click(); }}
+              take={(src) => {
+                setCamera(false);
+                setShot({ src, id: newId(), takenAt: new Date().toISOString() });
+              }}/>
           )}
-          <button className="basic" disabled={reading} onClick={() => album.current?.click()}>
-            <ImagePlus />从相册选择
-          </button>
-          {camera && <button className="textBtn" onClick={() => { reset(); native.current?.click(); }}>使用系统相机</button>}
           {reading && <p role="status">正在展开照片…</p>}
           {error && <p role="alert">{error}</p>}
-          {!camera && <small className="dropTip">也可以把照片拖到这里</small>}
-          <small><LockKeyhole size={14} />{preview ? '样例模式 · 仅保存在本浏览器' : '选图后先在本机预览，随时可以重选'}</small>
         </section>
       )}
-      <Nav active="capture" />
+      {!camera && !shot && <>
+        <div className="recentShots" inert={!!mode}><CaptureHistory /></div>
+        <Nav active="capture" />
+      </>}
     </main>
   );
 }
 
-function Viewfinder({ close, take }: { close: () => void; take: (src: string) => void }) {
+function Viewfinder({ mode, choose, camera, reading, close, open, take, album, system }: {
+  mode: Mode; choose: (mode: Mode) => void; camera: boolean; reading: boolean;
+  close: () => void; open: () => void; take: (src: string) => void; album: () => void; system: () => void;
+}) {
   const video = useRef<HTMLVideoElement>(null);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => {
+    if (!camera) {
+      setReady(false);
+      setError('');
+      return;
+    }
     let disposed = false;
     let stream: MediaStream | undefined;
     const stop = () => {
@@ -137,7 +215,7 @@ function Viewfinder({ close, take }: { close: () => void; take: (src: string) =>
       document.removeEventListener('visibilitychange', leave);
       document.removeEventListener('keydown', escape);
     };
-  }, [close]);
+  }, [camera, close]);
   function shutter() {
     const el = video.current!;
     const canvas = document.createElement('canvas');
@@ -148,16 +226,40 @@ function Viewfinder({ close, take }: { close: () => void; take: (src: string) =>
     ctx.drawImage(el, 0, 0);
     take(canvas.toDataURL('image/jpeg', 0.94));
   }
+  const isPrivate = mode === 'private';
   return (
-    <>
-      <div className="shotFinder" data-ready={ready}>
-        <video ref={video} playsInline muted autoPlay onCanPlay={() => setReady(true)} />
-        <div className="shotGrid" aria-hidden="true" />
-        <Scan size={130} strokeWidth={0.5} aria-hidden="true" />
-        <button className="circle" onClick={close} aria-label="关闭相机"><X /></button>
-        <span role="status">{ready ? '靠近一点，让它留在画面中间' : error ? '相机暂不可用' : '等待相机权限…'}</span>
+    <div className="crossroads firstShot" data-step={camera ? 'camera' : mode ? 'shoot' : 'scope'}>
+      <div className="lensSeat">
+        <Lens take={mode && !camera ? open : undefined} disabled={reading}/>
+        <div className="shotFinder" data-ready={ready} inert={!camera}>
+          <video ref={video} playsInline muted autoPlay onCanPlay={() => { if (camera) setReady(true); }} />
+          <div className="shotGrid" aria-hidden="true" />
+          <Scan size={130} strokeWidth={0.5} aria-hidden="true" />
+          <button className="circle" onClick={close} aria-label="关闭相机"><X /></button>
+          {camera && !ready && <span role="status">{error ? '相机暂不可用' : '等待相机权限…'}</span>}
+        </div>
       </div>
-      {error ? <p role="alert">{error}</p> : <button className="primary shotShutter" disabled={!ready} onClick={shutter}><Camera />按下快门</button>}
-    </>
+      <div className="lensCopy" aria-live="polite">
+        <h1 key={mode ?? 'scope'}>{!mode ? '把喜欢的带回岛上' : isPrivate ? '私人档案' : '公共档案'}</h1>
+        {mode && !camera && <p>{isPrivate ? '只存进自己的绘本，不记录位置' : '看看附近谁也见过它，原片由你决定是否分享'}</p>}
+      </div>
+      <div className="choiceTickets" key={camera ? 'camera' : mode ?? 'scope'}>
+        {!mode ? <>
+          <button onClick={() => choose('nearby')} aria-label="在附近遇见" aria-description="公共档案">
+            <MapPinned size={18}/>在附近遇见<span>公共档案</span>
+          </button>
+          <button onClick={() => choose('private')} aria-label="只留给自己" aria-description="私人档案">
+            <LockKeyhole size={17}/>只留给自己<span>私人档案</span>
+          </button>
+        </> : <>
+          {camera ? <button disabled={!ready || reading || !!error} className="shotShutter" onClick={shutter}>
+            <Camera size={18}/>按下快门
+          </button> : <button disabled={reading} onClick={open}><Camera size={19}/>拍一张</button>}
+          <button disabled={reading} onClick={album}><ImagePlus size={18}/>从相册选择</button>
+        </>}
+      </div>
+      {camera && <button className="textBtn" onClick={system}>使用系统相机</button>}
+      {camera && error && <p role="alert">{error}</p>}
+    </div>
   );
 }

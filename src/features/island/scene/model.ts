@@ -1,44 +1,24 @@
-import { buildModel, type IslandModel } from '@/shared/island-model';
-import type { PersonalEntity, IslandModelHint } from '@/contracts/types';
-export type Slot = {
-  id: string;
-  entityId: string | null;
-  status?: PersonalEntity['modelStatus'];
-  photo: string;
-  memory: string;
-  kind: IslandModelHint;
-  model?: IslandModel;
-};
+import { server } from '@/client/api';
+import type { EntityThreeModelSpec, PersonalEntity } from '@/contracts/types';
 
-export function slotsFor(items: PersonalEntity[]): Slot[] {
-  return items.filter(p => p.onIsland)
+export function slotsFor(items: PersonalEntity[]) {
+  return items.filter((p) => p.onIsland && p.modelStatus === 'READY')
     .sort((a, b) => a.placement.slotIndex - b.placement.slotIndex || a.personalEntityId.localeCompare(b.personalEntityId))
-    .map(p => ({
-      kind: p.modelHint,
-      entityId: p.entityId,
-      status: p.modelStatus,
-      id: p.personalEntityId,
-      memory: p.primaryMemoryId,
-      photo: p.coverMedia.thumbUrl,
-    }));
+    .map(p => ({ kind: p.modelHint, entityId: p.entityId, id: p.personalEntityId, memory: p.primaryMemoryId }));
 }
 
-// Local parts are immutable. Never wait for the network before showing the island.
-export async function readySlots(items: PersonalEntity[], signal: AbortSignal) {
-  signal.throwIfAborted();
-  const slots = slotsFor(items);
-  const models = new Map<IslandModelHint, IslandModel>();
-  for (const slot of slots) {
-    if (!models.has(slot.kind)) models.set(slot.kind, buildModel(slot.kind));
-    slot.model = models.get(slot.kind);
-  }
-  return slots;
-}
+import type { PublicPiece } from '@/contracts/harbor';
+export type IslandPiece = PublicPiece | (Omit<PublicPiece, 'entityId'> & { entityId: null; memory: string });
+export type Slot = IslandPiece & { model: EntityThreeModelSpec };
 
-export async function tintedModel(memory: string, signal: AbortSignal): Promise<IslandModel> {
-  const response = await fetch('/api/me/memories/' + encodeURIComponent(memory) + '/keepsake?part=model', {
-    signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]), cache: 'no-store',
-  });
-  if (!response.ok) throw Error('暂时无法读取照片配色');
-  return response.json();
+export async function readySlots(items: IslandPiece[], signal: AbortSignal): Promise<Slot[]> {
+  const slots = await Promise.all(items.map(async slot => {
+    signal.throwIfAborted();
+    const { status, spec } = slot.entityId === null
+      ? await server.privateModel(slot.id, false, signal)
+      : await server.model(slot.entityId, false, signal);
+    if (status !== 'READY' || !spec || !spec.primitives.length) return null;
+    return { ...slot, model: spec };
+  }));
+  return slots.filter((slot): slot is Slot => slot !== null);
 }

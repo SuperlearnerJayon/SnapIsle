@@ -34,6 +34,6 @@ export function StoryTop({ from, contribution, privatePhoto }: {
         else history.back();
       }
     }}><ArrowLeft /></Link>
-    <strong>{privatePhoto ? '我的私藏 · 仅自己可见' : '相遇档案'}</strong>
+    <strong>{privatePhoto ? '私人档案 · 仅自己可见' : '相遇档案'}</strong>
   </header>;
 }

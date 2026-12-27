@@ -36,7 +36,7 @@ export function PrivateDraft({ shot, canTrace, canName, checkSubject, action, se
   }
   return <fieldset className="shotDraft pocketDraft" disabled={!!action}>
     <figure>
-      <img src={shot.src} alt="私藏原片预览" />
+      <img src={shot.src} alt="私人照片预览" />
       <figcaption><SubjectCut src={shot.src} value={outline} change={trace} enabled={canTrace} /></figcaption>
     </figure>
     <div className="shotDetails">
@@ -51,7 +51,7 @@ export function PrivateDraft({ shot, canTrace, canName, checkSubject, action, se
         {checkSubject && '保存时 AI 会看一张缩略图，确认主角是实物。'}</span></small>
       {error && <p role="alert">{error}</p>}
       {item ? <button className="primary" onClick={() => keep('RECORD')}>
-        <BookHeart size={19} />{action ? '正在保存…' : '追加到这件私藏'}
+        <BookHeart size={19} />{action ? '正在保存…' : '添加到这份档案'}
       </button> : <><button className="primary" onClick={() => keep('BRING_HOME')}>
         <BookHeart size={19} />{action === 'BRING_HOME' ? '正在收藏…' : '保存并加入收藏'}
       </button>

@@ -150,7 +150,7 @@ function Archive({ vision }: { vision: boolean }) {
               <PictureBook vision={vision} key={String(pocket)} update={update} entries={pages} page={params.get('page')} turn={id => select('page', id)} />
             ) : <div className="archiveBlank">
               <span className="emptyOrbit" aria-hidden="true"><Images size={38} /></span>
-              <h2>{pocket ? '还没有私藏' : '还没有收藏公共档案'}</h2>
+              <h2>{pocket ? '还没有私人档案' : '还没有收藏公共档案'}</h2>
               <p>{pocket ? '拍下想留在身边的东西，只有你能翻看。' : '拍下你喜欢的东西，看看还有谁也见过它。'}</p>
             </div>}
           </>

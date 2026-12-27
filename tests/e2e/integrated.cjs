@@ -37,9 +37,9 @@ const screenshot = async (p, id) => {
       page = p;
       await p.goto('/capture');
       await p.getByRole('button', { name: /^在附近遇见/ }).click();
+      await button(p, '使用当前位置').click();
       const [chooser] = await Promise.all([p.waitForEvent('filechooser'), button(p, '从相册选择').click()]);
       await chooser.setFiles(await require('./sample.cjs')(file));
-      await button(p, '使用当前位置').click();
       await button(p, '更多选项').click();
       await button(p, '从公共档案手选').click();
       await p.locator('.picker button').filter({ hasText: '南门' }).first().click();

@@ -61,7 +61,7 @@ function ContinuePrivate({ memory, ...props }: Settings & { memory: string }) {
   const router = useRouter();
   const { data, error, reload } = useResource(useCallback(async () => {
     const entry = await (await api()).memory(memory);
-    if (entry.personalEntity.entityId !== null) throw new Error('这不是一件私藏。');
+    if (entry.personalEntity.entityId !== null) throw new Error('只能向私人档案添加照片。');
     return entry.personalEntity;
   }, [memory]));
   if (data) return <CameraPage {...props} target={null} item={data} />;
@@ -73,6 +73,7 @@ function CameraPage({ enabled, canTrace, checkSubject, target, item }: Settings 
   const router = useRouter();
   const [mode, choose] = useState<Mode>(item ? 'private' : target ? 'nearby' : null);
   const [point, locate] = useState<GeoPoint | null>(null);
+  const ready = mode === 'private' || (mode === 'nearby' && !!point);
   const native = useRef<HTMLInputElement>(null);
   const album = useRef<HTMLInputElement>(null);
   const [shot, setShot] = useState<Shot>();
@@ -89,7 +90,7 @@ function CameraPage({ enabled, canTrace, checkSubject, target, item }: Settings 
     setError('');
   }, []);
   async function read(file?: File) {
-    if (!mode || !file || reading || saving) return;
+    if (!ready || !file || reading || saving) return;
     reset();
     setReading(true);
     try {
@@ -104,14 +105,12 @@ function CameraPage({ enabled, canTrace, checkSubject, target, item }: Settings 
   }
   function openCamera() {
     reset();
-    if (!mode) return;
-    locate(null);
+    if (!ready) return;
     if (typeof navigator.mediaDevices?.getUserMedia === 'function') setCamera(true);
     else native.current?.click();
   }
   function back() {
     if (shot && options) showOptions(false);
-    else if (shot && point) locate(null);
     else if (camera || shot) reset();
     else if (mode && !target && !item) { reset(); choose(null); locate(null); }
     else if (window.history.length > 1) router.back();
@@ -131,7 +130,7 @@ function CameraPage({ enabled, canTrace, checkSubject, target, item }: Settings 
             onClick={() => showOptions(!options)}>{options ? <X /> : <Ellipsis />}</button>
         ) : null}
       </header>
-      {mode && <><input hidden ref={native} type="file" accept="image/*" capture="environment" aria-label="相机拍摄"
+      {ready && <><input hidden ref={native} type="file" accept="image/*" capture="environment" aria-label="相机拍摄"
         onChange={(e) => { void read(e.target.files?.[0]); e.target.value = ''; }} />
       <input hidden ref={album} type="file" accept="image/*" aria-label="从相册选一张"
         onChange={(e) => { void read(e.target.files?.[0]); e.target.value = ''; }} />
@@ -143,20 +142,14 @@ function CameraPage({ enabled, canTrace, checkSubject, target, item }: Settings 
           options={options} closeOptions={() => showOptions(false)} retake={openCamera} />
       ) : (
         <section className="start" data-camera={camera}>
-          {shot && !point ? (
-            <div className="whereFirst"><img className="pickedPrint" src={shot.src} alt="拍摄预览" />
-              <SearchLocation targetId={target} point={point} change={locate} />
-              <p>在拍摄地周围 5 公里寻找。{enabled ? '选定位置后将发送裁片比对。' : '仅在本机比对。'}</p>
-            </div>
-          ) : (
-            <Viewfinder camera={camera} mode={mode} choose={choose} reading={reading}
-              close={reset} open={openCamera} album={() => album.current?.click()}
-              system={() => { reset(); native.current?.click(); }}
-              take={(src) => {
-                setCamera(false);
-                setShot({ src, id: newId(), takenAt: new Date().toISOString() });
-              }}/>
-          )}
+          <Viewfinder camera={camera} mode={mode} choose={choose} reading={reading}
+            point={point} locate={locate} target={target} enabled={enabled}
+            close={reset} open={openCamera} album={() => album.current?.click()}
+            system={() => { reset(); native.current?.click(); }}
+            take={(src) => {
+              setCamera(false);
+              setShot({ src, id: newId(), takenAt: new Date().toISOString() });
+            }}/>
           {reading && <p role="status">正在展开照片…</p>}
           {error && <p role="alert">{error}</p>}
         </section>
@@ -169,7 +162,8 @@ function CameraPage({ enabled, canTrace, checkSubject, target, item }: Settings 
   );
 }
 
-function Viewfinder({ mode, choose, camera, reading, close, open, take, album, system }: {
+function Viewfinder({ mode, choose, camera, reading, close, open, take, album, system, point, locate, target, enabled }: {
+  point: GeoPoint | null; locate: (point: GeoPoint | null) => void; target: string | null; enabled: boolean;
   mode: Mode; choose: (mode: Mode) => void; camera: boolean; reading: boolean;
   close: () => void; open: () => void; take: (src: string) => void; album: () => void; system: () => void;
 }) {
@@ -227,10 +221,12 @@ function Viewfinder({ mode, choose, camera, reading, close, open, take, album, s
     take(canvas.toDataURL('image/jpeg', 0.94));
   }
   const isPrivate = mode === 'private';
+  const needsLocation = mode === 'nearby' && !point;
+  const step = camera ? 'camera' : needsLocation ? 'locate' : mode ?? 'scope';
   return (
-    <div className="crossroads firstShot" data-step={camera ? 'camera' : mode ? 'shoot' : 'scope'}>
+    <div className="crossroads firstShot" data-step={step}>
       <div className="lensSeat">
-        <Lens take={mode && !camera ? open : undefined} disabled={reading}/>
+        <Lens take={mode && !needsLocation && !camera ? open : undefined} disabled={reading}/>
         <div className="shotFinder" data-ready={ready} inert={!camera}>
           <video ref={video} playsInline muted autoPlay onCanPlay={() => { if (camera) setReady(true); }} />
           <div className="shotGrid" aria-hidden="true" />
@@ -241,9 +237,12 @@ function Viewfinder({ mode, choose, camera, reading, close, open, take, album, s
       </div>
       <div className="lensCopy" aria-live="polite">
         <h1 key={mode ?? 'scope'}>{!mode ? '把喜欢的带回岛上' : isPrivate ? '私人档案' : '公共档案'}</h1>
-        {mode && !camera && <p>{isPrivate ? '只存进自己的绘本，不记录位置' : '看看附近谁也见过它，原片由你决定是否分享'}</p>}
+        {mode && !camera && <p key={step}>{isPrivate ? '只有自己能看，不记录地点' : needsLocation
+          ? '在拍摄地周围 5 公里内寻找。旧照片可在地图上选点。'
+          : enabled && !target ? '将发送裁剪后的图片进行比对，原片默认仅自己可见' : '原片仅自己可见，是否分享由你决定'}</p>}
       </div>
-      <div className="choiceTickets" key={camera ? 'camera' : mode ?? 'scope'}>
+      {needsLocation ? <SearchLocation targetId={target} change={locate} /> :
+      <div className="choiceTickets" key={step}>
         {!mode ? <>
           <button onClick={() => choose('nearby')} aria-label="在附近遇见" aria-description="公共档案">
             <MapPinned size={18}/>在附近遇见<span>公共档案</span>
@@ -257,7 +256,11 @@ function Viewfinder({ mode, choose, camera, reading, close, open, take, album, s
           </button> : <button disabled={reading} onClick={open}><Camera size={19}/>拍一张</button>}
           <button disabled={reading} onClick={album}><ImagePlus size={18}/>从相册选择</button>
         </>}
-      </div>
+      </div>}
+      {!camera && point && <button className="changePoint" aria-label="更换拍摄地点"
+        disabled={reading} onClick={() => locate(null)}>
+        <MapPinned size={15} />{point.source === 'GPS' ? '当前位置' : point.zoneLabel || '地图选点'} · 更换拍摄地点
+      </button>}
       {camera && <button className="textBtn" onClick={system}>使用系统相机</button>}
       {camera && error && <p role="alert">{error}</p>}
     </div>

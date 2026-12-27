@@ -10,7 +10,7 @@ export async function myIsland() {
     const p = source.get(id)!;
     if (!p.coverMedia) throw new Error('岛上的造型缺少来源照片');
     const shared = { id, kind, title: p.privateName, cover: p.coverMedia.thumbUrl };
-    if (entityId === null && !p.primaryMemoryId) throw new Error('私藏缺少原片');
+    if (entityId === null && !p.primaryMemoryId) throw new Error('私人档案缺少原片');
     return entityId === null ? { ...shared, entityId, memory: p.primaryMemoryId! } : { ...shared, entityId };
   });
   if (world.places.some(p => p.id.startsWith('work:'))) {

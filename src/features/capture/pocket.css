@@ -4,13 +4,7 @@
 .capture .start :is(small,p) { color:#f8e4e1; line-height:1.6; }
 .capture .start > small { margin-top:20px; }
 .capture .start .basic { padding:13px 24px; background:#ffffff15; }
-.crossroads,.whereFirst { width:min(100%,480px); margin:auto; }
-.whereFirst .searchLocation { margin:0 auto 16px; position:relative; background:#21132875; color:white; border:1px solid #fff2; border-radius:22px; padding:18px; }
-.whereFirst .line { justify-content:center; }
-.capture .whereFirst .searchLocation .basic { margin:0; padding:11px; color:#422634; background:#fff7ee; }
-.capture .whereFirst .searchLocation :is(.shotHeading,strong) { color:inherit; }
-.capture .whereFirst .searchLocation [role=alert] { color:#ffcfb9; }
-.capture .whereFirst .searchLocation dialog { color:var(--ink-cocoa); }
+.crossroads { width:min(100%,480px); margin:auto; }
 .capture .captureHistory { max-width:480px; margin:clamp(16px,3dvh,40px) auto 0; }
 .capture .captureHistory .contactStrip strong { font-family:inherit; font-weight:500; }
 .capture .captureHistory .contactStrip time,.capture .captureHistory header button { color:#dacdd7; }
@@ -42,18 +36,11 @@
 .landmarkPicker ~ .shotMap { height:clamp(165px,31dvh,340px); }
 .capture.page:has(.start) { color:var(--pine); background:transparent; }
 .capture.page:has(.start) > .top strong,.capture.page .start > small,.capture.page .start > .textBtn,
-.capture.page .whereFirst p,.capture.page .captureHistory :is(header button,.contactStrip time,header button[aria-pressed=true]) { color:var(--pine); }
+.capture.page .captureHistory :is(header button,.contactStrip time,header button[aria-pressed=true]) { color:var(--pine); }
 .capture.page:has(.start) > .top .circle,.capture.page .start > .basic,
 .capture.page .choiceTickets button + button { background:var(--vellum); color:var(--pine); box-shadow:var(--lift); }
 .firstShot h1 { font:700 clamp(25px,5vw,36px)/1.3 var(--title); margin:0 0 28px; }
-.pickedPrint { width:min(61vw,32dvh); aspect-ratio:1; object-fit:contain; background:#fffbef; border:9px solid #fffbef; border-bottom-width:24px; box-shadow:0 11px 24px #492d1938; rotate:-4deg; margin:4dvh auto; border-radius:5px; }
-.capture .whereFirst .pickedPrint { width:min(45vw,23dvh); }
-.capture .whereFirst .searchLocation { background:var(--vellum); color:var(--pine); }
 .capture.page .captureHistory { margin-top:30px; }
-@media(prefers-reduced-motion:no-preference) {
-  .pickedPrint { animation:develop .42s ease-out; }
-  @keyframes develop { from { opacity:0; transform:translateY(-14px) rotate(8deg); } }
-}
 /* Polished metal, coated glass and a second, moving reflection of the same shore. */
 .capture .firstShot .optics {
 
@@ -138,13 +125,13 @@ html[data-sky=night] .firstShot .optics { --coat:#eeae97; --shade:#7c5267; --ena
 .capture .crossroads[data-step=camera] h1 {font:500 14px system-ui}
 .capture .crossroads .textBtn {color:var(--pine);font-size:14px}
 .capture .choiceTickets {display:grid;gap:11px;width:min(88%,276px);margin-inline:auto}
-.capture .crossroads .choiceTickets button {
+.capture .crossroads :is(.choiceTickets,.searchLocation > .line) button {
   display:flex;align-items:center;justify-content:center;gap:9px;padding:0 22px;margin:0;min-height:47px;
   font:550 15px system-ui;letter-spacing:.055em;border-radius:32px;
   background:var(--vellum);color:var(--pine);box-shadow:inset 0 1px 0 #ffffff52,0 4px 14px #6528101f;
 }
 .capture .crossroads[data-step=scope] .choiceTickets button {justify-content:flex-start;padding-inline:clamp(16px,6vw,27px)}
-.capture .crossroads .choiceTickets button:first-child {
+.capture .crossroads :is(.choiceTickets,.searchLocation > .line) button:first-child {
   color:#fff9f1;background:linear-gradient(175deg,#c76545,#a6412a);box-shadow:inset 0 1px #ffe6cb80,0 4px 16px #873a262e;
 }
 .capture .choiceTickets span {margin-left:auto;border-left:1px solid color-mix(in srgb,currentColor 25%,transparent);padding-left:16px;font:400 12px system-ui;letter-spacing:.05em;opacity:.92}
@@ -174,4 +161,17 @@ html[data-sky=night] .firstShot .optics { --coat:#eeae97; --shade:#7c5267; --ena
   .pocketDraft .shotDetails > small { font-size:14px; }
   .capture dialog.isleSheet[open]:has(.shotMap, .shotPublish) { width:min(610px,82vw); }
   .landmarkPicker ~ .shotMap { height:clamp(220px,42dvh,460px); }
+}
+
+.capture .crossroads .searchLocation { padding:0; background:none; animation:none; }
+.capture .crossroads .searchLocation > .line { display:grid; gap:11px; width:min(88%,276px); margin:auto; }
+.capture .crossroads .searchLocation > .line button { width:100%; }
+.capture .crossroads .searchLocation svg { width:18px; height:18px; }
+.capture .crossroads .changePoint {
+  width:fit-content; max-width:100%; margin:10px auto 0; display:flex; align-items:center; justify-content:center; gap:6px; color:var(--pine); font-size:13px;
+  padding:0 14px; min-height:42px; border-radius:22px; background:transparent;
+}
+.capture .crossroads .lensCopy p { padding-inline:12px; }
+@media(prefers-reduced-motion:no-preference) {
+  .capture .crossroads .searchLocation > .line,.capture .crossroads .changePoint { animation:focusText .36s var(--ease) backwards; }
 }

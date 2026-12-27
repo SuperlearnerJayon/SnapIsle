@@ -29,7 +29,8 @@ assert.equal(new URL(baseURL).hostname, '127.0.0.1');
   }
   const nearby = async () => {
     await p.getByRole('button', { name: /^在附近遇见/ }).tap();
-    assert.equal(await button('使用当前位置').count(), 0);
+    assert.equal(await button('从相册选择').count(), 0);
+    await button('使用当前位置').tap();
     await button('拍一张').waitFor();
   };
   async function select(checkSearching = false) {
@@ -44,7 +45,6 @@ assert.equal(new URL(baseURL).hostname, '127.0.0.1');
       }, { times: 1 });
       try {
         await chooser.setFiles(await sample('E18'));
-        await button('使用当前位置').tap();
         await p.getByText('有人遇见过 TA 吗？').waitFor();
         await p.getByAltText('这次拍到的照片').evaluate(img => img.decode());
         await checkFrame();
@@ -52,10 +52,7 @@ assert.equal(new URL(baseURL).hostname, '127.0.0.1');
         await checkFrame();
         await shot('looking-wide');
       } finally { gate.resolve(); }
-    } else {
-      await chooser.setFiles(await sample('E18'));
-      await button('使用当前位置').tap();
-    }
+    } else await chooser.setFiles(await sample('E18'));
     await p.getByText('是 TA 吗？').waitFor();
     await button('是').waitFor();
     assert.equal(await p.getByRole('dialog').count(), 0);

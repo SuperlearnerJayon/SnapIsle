@@ -33,7 +33,7 @@ const encounter = z.object({
 }).strict();
 export const saveRequest: z.ZodType<SaveToIslandRequest> = z.union([
   encounter.extend({ entityId: z.null(), location: z.null().optional(), privateTarget: text.optional() })
-    .refine(input => !input.privateTarget || (!input.privateName && !input.modelHint), '续拍沿用原有私藏'),
+    .refine(input => !input.privateTarget || (!input.privateName && !input.modelHint), '续拍沿用原有私人档案'),
   encounter.extend({ entityId: text, location: point }),
 ]);
 export const editPrivatePhoto: z.ZodType<EditPrivatePhoto> = z.object({

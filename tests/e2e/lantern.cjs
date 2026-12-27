@@ -73,7 +73,7 @@ if (!baseURL || new URL(baseURL).hostname !== '127.0.0.1') throw Error('Use isol
     await page.locator('.openBook .rightLeaf p').filter({hasText:'午后，树影落在了窗台。'}).waitFor();
     await page.getByRole('link', {name:'再拍一张'}).click();
     await page.getByLabel('从相册选一张').setInputFiles(photo);
-    await button('追加到这件私藏').click();
+    await button('添加到这份档案').click();
     await page.locator('.privateJournal .storyTrack').waitFor();
     await button('上一张').click();
     await page.locator('.privateNote p').filter({hasText:'午后，树影落在了窗台。'}).waitFor();
@@ -111,7 +111,8 @@ if (!baseURL || new URL(baseURL).hostname !== '127.0.0.1') throw Error('Use isol
     await page.locator('.avatarPick img').waitFor();
     await page.getByLabel('昵称').fill('海风');
     await button('保存').click();
-    await page.locator('.profileSky img').waitFor();
+    await page.locator('.profileSky header > span img').waitFor();
+    await page.locator('.profileSky h1').filter({hasText:'海风'}).waitFor();
     await page.reload();
     assert.equal(await page.locator('.profileSky h1').innerText(), '海风');
     await page.goto('/capture');
@@ -131,6 +132,12 @@ if (!baseURL || new URL(baseURL).hostname !== '127.0.0.1') throw Error('Use isol
     await tapMode('在附近遇见');
     await page.getByRole('heading', { name:'公共档案' }).waitFor();
     assert.deepEqual(await lens.boundingBox(), bounds);
+    assert.equal(await page.locator('input[type=file]').count(), 0);
+    await page.context().setGeolocation({ latitude:30.5362, longitude:114.3641 });
+    await page.context().grantPermissions(['geolocation', 'camera']);
+    await button('使用当前位置').click();
+    await button('更换拍摄地点').click();
+    await button('使用当前位置').click();
     await button('拍一张').click();
     await page.locator('.shotFinder[data-ready=true]').waitFor();
     await button('关闭相机').click();

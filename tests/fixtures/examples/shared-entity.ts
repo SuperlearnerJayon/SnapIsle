@@ -103,6 +103,7 @@ export const SHARED_ENTITY_FIXTURE = {
         crownedAt: '2024-06-18T10:00:00.000Z',
       },
     ],
+    nextVoteAt: null,
     crownHistory: [
       {
         nameId: 'N_E17_1',
@@ -238,6 +239,7 @@ export const SHARED_ENTITY_FIXTURE = {
         crownedAt: '2024-06-18T10:00:00.000Z',
       },
     ],
+    nextVoteAt: '2026-12-27T09:16:00.000Z',
     crownHistory: [
       {
         nameId: 'N_E17_1',

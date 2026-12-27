@@ -27,7 +27,7 @@ export async function identify(server: DemoServer, model: Awaited<ReturnType<typ
   model.use('AMBIGUOUS');
   const start = model.requests.length;
   const ambiguous = await recognize();
-  assert.equal(model.requests.length - start, 1, '小池使用单次 DeepSeek 请求');
+  assert.equal(model.requests.length - start, 1, '小池使用单次 Astra 请求');
   assert.match(model.requests[start], /SNAPISLE_IDENTIFY_SMALL/);
   assert.equal(ambiguous.status, 'AMBIGUOUS');
   assert.equal(ambiguous.canCreatePublicEntity, false);
@@ -72,7 +72,9 @@ export async function identifyStream(server: DemoServer, model: Awaited<ReturnTy
   const request: IdentifyRequest = { cropImageDataUrl: orange, location: { lat: 30.5362, lng: 114.3641, zoneLabel: '校门', source: 'GPS' } };
   const recognize = () => user.json<IdentifyResult>(path, 'POST', request);
   model.use('MATCHED');
+  const before = model.requests.length;
   const result = await recognize();
+  assert.deepEqual(model.requests.slice(before).map(body => JSON.parse(body).model), ['gpt-6.3-astra']);
   assert.equal(result.status, 'MATCHED');
   assert.equal(result.visualSummary, '橘白猫');
   assert.equal(result.candidates[0].entityId, 'E18');

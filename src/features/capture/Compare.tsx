@@ -9,12 +9,13 @@ import type { useDiscovery } from './useDiscovery';
 type Props = {
   discovery: ReturnType<typeof useDiscovery>;
   src: string;
+  aspect: number;
   retake: () => void;
   confirm: (item: Candidate) => void;
   create?: () => void;
 };
 
-export function Compare({ discovery: d, src, retake, confirm, create }: Props) {
+export function Compare({ discovery: d, src, aspect, retake, confirm, create }: Props) {
   const [index, select] = useState(0);
   const { state, data, result } = d;
   const items = data?.candidates ?? [];
@@ -27,7 +28,7 @@ export function Compare({ discovery: d, src, retake, confirm, create }: Props) {
     : !match ? '还没有找到 TA' : certain ? '原来 TA 叫' : '是 TA 吗？';
   return (
     <section className="discovery" data-looking={d.searching} data-near={near}>
-      <div className="developing">
+      <div className="developing" style={{ width: `min(100%, var(--photo-height) * ${aspect})` }}>
         <img src={src} alt="这次拍到的照片" />
         {near && match.entity.coverMedia && (
           <figure key={match.entity.entityId}>

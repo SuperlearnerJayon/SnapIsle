@@ -158,6 +158,7 @@ small {
 }
 .basic {
   background: var(--bg-soft);
+  color: var(--ink-cocoa);
 }
 .textBtn {
   color: var(--leaf);
@@ -506,7 +507,7 @@ dialog {
   border-radius: var(--round-panel);
   width: min(410px, calc(100% - 24px));
   margin: auto auto max(12px, env(safe-area-inset-bottom));
-  color: inherit;
+  color: var(--ink-cocoa);
   max-height: 90dvh;
   background: var(--paper);
   overscroll-behavior: contain;
@@ -594,7 +595,6 @@ dialog::backdrop {
   aspect-ratio: 0.93;
 }
 .start p {
-  color: var(--quiet);
   margin: 14px auto 28px;
   max-width: 285px;
 }
@@ -1324,15 +1324,6 @@ textarea {
 .comment > div p {
   font-size: 13px;
   margin-top: 4px;
-}
-.notice {
-  position: sticky;
-  bottom: 20px;
-  background: #264c40;
-  color: white;
-  border-radius: 15px;
-  padding: 11px 14px;
-  z-index: 5;
 }
 .sharePick {
   display: flex;

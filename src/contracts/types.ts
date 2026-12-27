@@ -26,6 +26,7 @@ export type ApiErrorCode =
   | 'IDENTIFY_INCONCLUSIVE'
   | 'IDENTIFY_TIMEOUT'
   | 'IDENTIFY_PARSE_FAILED'
+  | 'VOTE_COOLDOWN'
   | 'INSUFFICIENT_COINS'
   | 'ALREADY_SETTLED'
   | 'INVALID_STATE_TRANSITION'
@@ -69,9 +70,14 @@ export interface User {
   createdAt: string;
 }
 
-/** POST /api/session（无请求体，建立或复用匿名会话） */
+/** POST /api/session/account：注册或登录返回 SessionResponse，退出返回 204。 */
+export type AccountRequest =
+  | { action: 'register' | 'login'; username: string; password: string }
+  | { action: 'logout' };
+
+/** POST /api/session；登录名仅在本人的会话返回，公开署名仍用 nickname。 */
 export interface SessionResponse {
-  user: User;
+  user: User & { username: string };
 }
 
 /* =========================
@@ -297,8 +303,8 @@ interface EncounterPhoto {
 
 /** 两种相遇共享原片存储。私人物件没有位置，不能转为公共实体。 */
 export type SaveToIslandRequest = EncounterPhoto & (
-  | { entityId: null; location?: null }
-  | { entityId: string; location: GeoPoint }
+  | { entityId: null; location?: null; privateTarget?: string }
+  | { entityId: string; location: GeoPoint; privateTarget?: never }
 );
 
 export interface SaveToIslandResponse {
@@ -338,10 +344,22 @@ export interface GetMemoryResponse {
   personalEntity: PersonalEntity;
 }
 
+/** 仅单条详情展开本人同一私藏的全部照片，按拍摄时间从早到晚。 */
+export type PrivatePhoto = Memory & { outline?: SubjectOutline };
+export type MemoryDetail = GetMemoryResponse & { privatePhotos?: PrivatePhoto[] };
+export interface EditPrivatePhoto {
+  /** 缺省则沿用；null 恢复完整缩略图。 */
+  outline?: SubjectOutline | null;
+  note?: string;
+  takenAt?: string;
+}
+
 /** GET /api/entities/[id]（公共字段与本人私有数据显式分离） */
 export interface EntityDetailResponse {
   /** 仅建档人可编辑公共群号。 */
   canEditQqGroup: boolean;
+  /** 本人对此档案下次可投票的 ISO 时间；null 表示现在可以投。 */
+  nextVoteAt: string | null;
   entity: Entity;
   names: EntityName[];
   crownHistory: NameCrownHistoryEntry[];
@@ -394,6 +412,7 @@ export interface VoteEntityNameRequest {
 export interface VoteEntityNameResponse {
   entityId: string;
   currentName: string;
+  nextVoteAt: string | null;
   names: EntityName[];
   crownHistory: NameCrownHistoryEntry[];
 }

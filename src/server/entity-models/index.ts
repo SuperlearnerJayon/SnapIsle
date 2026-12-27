@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { EntityModelResponse } from '@/contracts/types';
 import type { Store } from '@/server/db';
 import { DomainError } from '@/server/errors';
+import { requireModelQueue } from './mode';
 
 type ModelRow = Omit<EntityModelResponse, 'spec'> & { spec: string | null };
 
@@ -27,6 +28,7 @@ export function requestModel(store: Store, userId: string, entityId: string): En
       'SELECT mediaId FROM publicReferences WHERE entityId = ?',
     ).get(entityId);
     if (!source) throw new DomainError('CONFLICT', '请先公开一张照片');
+    requireModelQueue();
     const jobId = randomUUID();
     db.prepare(`INSERT OR REPLACE INTO entityModels(entityId, jobId, mediaId, status)
       VALUES (?, ?, ?, 'PENDING')`).run(entityId, jobId, source.mediaId);

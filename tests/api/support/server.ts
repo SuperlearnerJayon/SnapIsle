@@ -12,7 +12,8 @@ export class DemoServer {
   private origin = '';
   private readonly env: NodeJS.ProcessEnv;
 
-  constructor(modelUrl: string, provider: 'deepseek' | 'openai' = 'deepseek', slowModel?: string, checkSubject = false) {
+  constructor(modelUrl: string, { models = false, checkSubject = false, vision = true, textUrl = modelUrl }:
+    { models?: boolean; checkSubject?: boolean; vision?: boolean; textUrl?: string } = {}) {
     const dir = mkdtempSync(join(tmpdir(), 'snapisle-api-'));
     this.env = {
       ...process.env,
@@ -20,16 +21,12 @@ export class DemoServer {
       SNAPISLE_SUBJECT_CHECK: checkSubject ? 'on' : 'off',
       SNAPISLE_DB_PATH: join(dir, 'api.sqlite'),
       SNAPISLE_UPLOAD_DIR: join(dir, 'uploads'),
-      SNAPISLE_IDENTIFY_PROVIDER: provider,
-      OPENAI_VISION_MODEL: 'stub',
-      SNAPISLE_IDENTIFY_TIMEOUT_MS: '1000', DEEPSEEK_VISION_MODEL: 'stub',
+      SNAPISLE_IDENTIFY_TIMEOUT_MS: '1000',
       SNAPISLE_SUGGEST_TIMEOUT_MS: '650', DEEPSEEK_TEXT_MODEL: 'stub-text',
-      DEEPSEEK_BASE_URL: modelUrl, OPENAI_BASE_URL: modelUrl,
-      DEEPSEEK_API_KEY: 'local-test', OPENAI_API_KEY: 'local-test',
-      ...(slowModel && {
-        SNAPISLE_MODEL3D_PROVIDER: 'deepseek', SNAPISLE_MODEL3D_MODEL: slowModel,
-        SNAPISLE_MODEL3D_TIMEOUT_MS: '45000',
-      }),
+      DEEPSEEK_BASE_URL: textUrl, OPENAI_BASE_URL: modelUrl,
+      DEEPSEEK_API_KEY: 'local-test', OPENAI_API_KEY: vision ? 'local-test' : '',
+      SNAPISLE_MODEL3D_PROVIDER: models ? 'openai' : '',
+      SNAPISLE_MODEL3D_TIMEOUT_MS: '45000',
     };
   }
 
@@ -57,10 +54,10 @@ export class DemoServer {
     execFileSync(process.execPath, ['--import', 'tsx', 'tests/fixtures/seed.ts'], { env: this.env, stdio: 'inherit' });
   }
 
-  async start() {
+  async start(worker: 'auto' | 'external' = 'auto') {
     const child = spawn(process.execPath, [
       require.resolve('next/dist/bin/next'), 'start', '-H', '127.0.0.1', '-p', '0',
-    ], { env: this.env, stdio: ['ignore', 'pipe', 'inherit'] });
+    ], { env: { ...this.env, SNAPISLE_MODEL3D_WORKER: worker }, stdio: ['ignore', 'pipe', 'inherit'] });
     this.child = child;
     let output = '';
     for await (const chunk of child.stdout.iterator({ destroyOnReturn: false })) {

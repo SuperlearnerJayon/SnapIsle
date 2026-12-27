@@ -1,81 +1,116 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { LockKeyhole, Maximize2 } from 'lucide-react';
-import type { UpdateCollectionRequest } from '@/contracts/types';
+import { Pencil } from 'lucide-react';
+import type { EditPrivatePhoto, MemoryDetail, PrivatePhoto, UpdateCollectionRequest } from '@/contracts/types';
 import { api, message } from '@/client/api';
-import { useResource } from '@/client/useResource';
-import { dateText, Photo, Loading } from '@/ui/common';
+import { dateText, Loading, Sheet } from '@/ui/common';
+import { PhotoNotes, PrivateNames } from '../capture/PrivateFields';
+import { SubjectCut } from '../capture/SubjectCut';
 import { ModelControl, CollectionTools } from './PersonalTools';
 import { StoryTop, PhotoLight } from './StoryTop';
-import Squeeze, { ToyButton } from './Squeeze';
+import { PhotoReel } from './PhotoTimeline';
 import { archiveUrl } from './route';
 import './personal.css';
 import './story.css';
 import './album.css';
 
-export function PrivateDetail({ id }: { id: string }) {
+export function PrivateDetail({ id, canTrace, canName }: { id: string; canTrace: boolean; canName: boolean }) {
   const router = useRouter();
-  const { data, error, reload } = useResource(useCallback(async () => (await api()).memory(id), [id]));
-  const item = data?.personalEntity;
-  const memory = data?.memory;
-  const [zoom, setZoom] = useState(false), [toy, squeeze] = useState(false);
+  const [data, display] = useState<MemoryDetail>();
+  const [selected, select] = useState(id);
   const [busy, wait] = useState(false), [failure, warn] = useState('');
+  const [editing, edit] = useState(false);
+  // 模型刷新不能卸载正在编辑的弹窗，也不能用旧的读响应覆盖刚保存的修改。
+  const revision = useRef(0);
+  const reload = useCallback(async () => {
+    const token = ++revision.current;
+    try {
+      const result = await (await api()).memory(id);
+      if (token !== revision.current) return;
+      if (result.personalEntity.entityId) return router.replace(archiveUrl(result.personalEntity, id));
+      display(result);
+      warn('');
+    } catch (e) { if (token === revision.current) warn(message(e)); }
+  }, [id, router]);
   useEffect(() => {
-    if (item?.entityId) router.replace(archiveUrl(item, id));
-  }, [item, router, id]);
+    void reload();
+    return () => { ++revision.current; };
+  }, [reload]);
+  const item = data?.personalEntity;
+  const photos = data?.privatePhotos ?? [];
+  const index = photos.findIndex(photo => photo.memoryId === selected);
+  const photo = photos[index];
   async function patch(body: UpdateCollectionRequest) {
     if (busy || !item) return false;
     wait(true);
     warn('');
     try {
       await (await api()).updateCollection(item.personalEntityId, body);
-      reload();
+      await reload();
       return true;
     } catch (e) {
       warn(message(e));
       return false;
     } finally { wait(false); }
   }
-  return (
-    <main className="page entityPage">
-      <StoryTop from="archive" privatePhoto />
-      <PhotoLight url={memory?.media.thumbUrl} />
-      {memory && item && !item.entityId ? (
-        <div className="privateCollection">
-          <div>
-          <div className="privateFrame">
-            {toy ? (
-              <Squeeze memoryId={id} />
-            ) : (
-              <button
-                className={'cover ' + (zoom ? 'zoom' : '')}
-                aria-label="查看完整原片"
-                onClick={() => setZoom(!zoom)}
-              >
-                <Photo src={memory.media.originalUrl} alt={item.privateName} />
-                <Maximize2 size={18} />
-              </button>
-            )}
-            {!toy && <ToyButton onClick={() => squeeze(true)} />}
+  async function update(changes: EditPrivatePhoto) {
+    const updated = await (await api()).editPrivatePhoto(selected, changes);
+    ++revision.current;
+    display(updated);
+    warn('');
+  }
+  const cover = item?.primaryMemoryId === selected;
+  const rendering = item?.modelStatus === 'PENDING' || item?.modelStatus === 'GENERATING';
+  return <main className="page entityPage sharedJournal privateJournal">
+    <StoryTop from="archive" privatePhoto />
+    <PhotoLight url={photo?.media.thumbUrl} />
+    {item && photo ? <div className="journalSpread">
+      <section className="journalLeft publicStory" aria-label="私藏照片时间线">
+        <PhotoReel photos={photos} index={index} privateName={item.privateName} turn={i => select(photos[i].memoryId)} />
+      </section>
+      <section className="journalRight" id="personal">
+        <CollectionTools item={item} patch={patch} busy={busy}
+          suggest={canName ? choose => <PrivateNames src={photo.media.originalUrl} outline={photo.outline} choose={choose} /> : undefined} />
+        <ModelControl item={item} reload={reload} />
+        <div className="privateNote" key={selected}>
+          <div className="line">
+            <time dateTime={photo.takenAt}>{dateText(photo.takenAt)} · 手记</time>
+            <button className="textBtn" onClick={() => edit(true)}><Pencil size={15} />{photo.note ? '编辑手记' : '写手记'}</button>
           </div>
-          <ModelControl item={item} reload={reload} />
-          </div>
-          <div id="personal" className="cardText privateLetter">
-            {toy && (
-              <button className="toyToggle" onClick={() => squeeze(false)}>
-                看原片
-              </button>
-            )}
-            <div className="meta">
-              <LockKeyhole size={13} /> 我的原片 <span>·</span> {dateText(memory.takenAt)}
-            </div>
-            {memory.note && <p>{memory.note}</p>}
-            <CollectionTools item={item} patch={patch} busy={busy} />
-            {failure && <p role="alert">{failure}</p>}
-          </div>
+          {photo.note && <p>{photo.note}</p>}
+          <SubjectCut src={photo.media.originalUrl} enabled={canTrace} disabled={cover && rendering}
+            value={photo.outline} change={outline => update({ outline: outline ?? null })} />
+          <small>{!cover ? '这张照片的轮廓用于缩略图和捏一捏。'
+            : rendering ? '正在用这张封面做造型，完成后可以重新抠图。'
+            : item.modelStatus === 'READY' ? '修改封面轮廓会保留现有的 3D 造型。' : '这张封面也会用作 3D 造型的参考。'}</small>
+          {editing && <EditNotes photo={photo} update={update} close={() => edit(false)} />}
         </div>
-      ) : <Loading error={error} retry={reload} />}
-    </main>
-  );
+        {failure && <p role="alert">{failure}</p>}
+      </section>
+    </div> : <Loading error={failure} retry={reload} />}
+  </main>;
+}
+
+function EditNotes({ photo, update, close }: {
+  photo: PrivatePhoto; update: (input: EditPrivatePhoto) => Promise<void>; close: () => void;
+}) {
+  const [note, write] = useState(photo.note);
+  const [takenAt, date] = useState(photo.takenAt);
+  const [saving, wait] = useState(false), [error, warn] = useState('');
+  async function save() {
+    wait(true);
+    try {
+      await update({ note: note.trim(), takenAt });
+      close();
+    } catch (e) { warn(message(e)); wait(false); }
+  }
+  return <Sheet title="编辑手记" close={() => { if (!saving) close(); }}>
+    <fieldset className="cardText photoNotes" disabled={saving}>
+      <h2>这张照片</h2>
+      <PhotoNotes note={note} write={write} takenAt={takenAt} date={date} />
+      {error && <p role="alert">{error}</p>}
+      <button className="primary" onClick={save}>{saving ? '保存中…' : '保存手记'}</button>
+    </fieldset>
+  </Sheet>;
 }

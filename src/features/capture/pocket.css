@@ -2,6 +2,8 @@
 .capture.page:has(.start) { background:transparent; color:#fff; }
 .capture.page:has(.start) > .top { max-width:1100px; }
 .capture .start .openLens { display:grid; justify-items:center; width:100%; max-width:540px; color:white; gap:24px; }
+.capture.page:has(.start) > .top :is(.circle,strong) { background:#25172c80; color:white; }
+.capture.page:has(.start) > .top strong { padding:8px 18px; border-radius:24px; }
 .optics {
   --diameter: min(62vw,31dvh,380px);
   width:var(--diameter); aspect-ratio:1; margin:clamp(24px,6dvh,70px) auto; display:grid; place-items:center; position:relative;
@@ -16,26 +18,24 @@
 .capture .openLens .optics { --diameter:min(67vw,36dvh,420px); }
 .capture .openLens > .takeShot { display:inline-flex; align-items:center; gap:12px; background:#fff6ee; color:#4b2834; font-weight:600; padding:12px 32px; border-radius:42px; font-size:18px; }
 .openLens svg { width:23px; height:23px; }
-.capture .start :is(small,p) { color:#f8e4e1; line-height:1.6; }
+.capture .start > small, .capture .start > [role=status], .whereFirst > p { color:#fff2ed; line-height:1.6; }
 .capture .start > small { margin-top:20px; }
-.capture .start .basic { padding:13px 24px; background:#ffffff15; }
+.capture .start > .basic { padding:13px 24px; background:#25182f80; }
 .crossroads,.whereFirst { width:min(100%,480px); margin:auto; }
 .choiceTickets { display:grid; margin:0 auto; gap:12px; }
 .capture .choiceTickets button {
   display:flex; align-items:center; justify-content:space-between; gap:14px; margin:0; min-height:80px;
   background:#fffbf5f2; color:#37212d; padding:16px 20px; text-align:left; border-radius:21px; box-shadow:0 5px 30px #16082617;
 }
-.capture .choiceTickets button + button { background:#25182f4d; color:white; box-shadow:inset 0 0 0 1px #fff4; backdrop-filter:blur(18px); }
+.capture .choiceTickets button + button { background:#25182f99; color:white; box-shadow:inset 0 0 0 1px #fff4; backdrop-filter:blur(18px); }
 .choiceTickets span { flex:1; }
 .choiceTickets b { font-size:clamp(17px,2vw,22px); font-weight:600; }
 .capture .start .choiceTickets small { display:block; margin:4px 0 0; color:inherit; opacity:.82; font-size:13px; }
 .choiceTickets svg { stroke-width:1.55; }
-.whereFirst .searchLocation { margin:0 auto 16px; position:relative; background:#21132875; color:white; border:1px solid #fff2; border-radius:22px; padding:18px; }
+.whereFirst .searchLocation { margin:0 auto 16px; position:relative; background:#21132899; color:white; border:1px solid #fff2; border-radius:22px; padding:18px; }
 .whereFirst .line { justify-content:center; }
 .capture .whereFirst .searchLocation .basic { margin:0; padding:11px; color:#422634; background:#fff7ee; }
 .capture .whereFirst .searchLocation :is(.shotHeading,strong) { color:inherit; }
-.capture .whereFirst .searchLocation [role=alert] { color:#ffcfb9; }
-.capture .whereFirst .searchLocation dialog { color:var(--ink-cocoa); }
 .capture .captureHistory { max-width:480px; margin:clamp(16px,3dvh,40px) auto 0; }
 .capture .captureHistory .contactStrip strong { font-family:inherit; font-weight:500; }
 .capture .captureHistory .contactStrip time,.capture .captureHistory header button { color:#dacdd7; }
@@ -58,23 +58,42 @@
   @keyframes focusLens { to { scale:1.15; translate:2% -2%; } }
   .capture .shotFinder { animation:enterLens .42s var(--isle-out); }
 }
-.pocketDraft { margin-inline:auto; max-width:490px; }
-.pocketDraft figure { margin:10px 0; }
-.pocketDraft figure img { width:100%; object-fit:contain; max-height:34dvh; background:#392c31; border-radius:18px; }
-.pocketDraft>small { line-height:1.7; color:var(--leaf); }
-.cutTool { display:flex; align-items:center; justify-content:center; gap: 8px; }
-.cutTool>img { width:56px; height:auto; max-height:80px; }
-.cutEditor { display:grid; gap:12px; text-align:left; color:#453624; }
-.cutEditor .line { justify-content:space-around; }
-.cutCanvas { display:grid; width:min(100%, 42dvh); margin:auto; position:relative; aspect-ratio:1; background:#2c2422; cursor:crosshair; overflow:hidden; border-radius:8px; touch-action:manipulation; }
-.cutCanvas img, .cutCanvas svg { grid-area: 1/1; width:100%; height:100%; pointer-events:none; }
-.cutCanvas img:first-child { opacity:0.52; }
-.cutCanvas:active { transform:none; }
-
+.pocketDraft figure { margin:0; min-width:0; }
+.pocketDraft figure > img { max-width:100%; max-height:34dvh; margin:auto; object-fit:contain; border-radius:18px; }
+.pocketDraft figcaption { margin-top:6px; }
+.pocketDraft .shotNotes { border:0; gap:15px; padding:0; }
+.pocketDraft .shotNotes label { font-size:14px; font-weight:650; }
+.pocketDraft .shotNotes :is(input:not([type=range]),textarea) {
+  display:block; margin-top:6px; background:#fffc; border:1px solid #cfb9af; padding:11px 14px;
+  font-size:16px; font-weight:400; line-height:1.55; color:var(--ink-cocoa); outline-color:var(--leaf);
+}
+.pocketDraft .shotDetails > small { align-items:flex-start; margin:3px 0; line-height:1.65; color:var(--quiet); font-size:13px; }
+.pocketDraft .shotDetails > small svg { margin-top:3px; }
 .landmarkPicker > div { display:flex; overflow-x:auto; gap:8px; padding:8px 0; }
 .landmarkPicker button { flex:none; display:flex; align-items:center; gap:3px; padding:8px 11px; background:#f4e8d2; border-radius:15px; color:#67412c; font-size:13px; }
 .landmarkPicker button[aria-pressed=true] { color:white; background:#256759; }
 .landmarkPicker input { width:100%; color:#27304a; background:#fff; margin-bottom:6px; }
-.capture .start .isleSheet .cardText :is(small,p) { color:#344164; margin:6px 0; font-size:13px; }
-.capture .start .isleSheet .cardText p[role=alert] { color:#963b25; }
+.capture .start .isleSheet .cardText small { color:#344164; margin:6px 0; font-size:13px; }
 .landmarkPicker ~ .shotMap { height:clamp(165px,31dvh,340px); }
+
+@media (min-width:840px) {
+  .whereFirst, .capture .start:has(.openLens, .shotFinder) {
+    display:grid; grid-template-columns:minmax(0,1.2fr) minmax(320px,1fr); gap:0 6vw;
+    width:min(92%,1040px); max-width:none; min-height:65dvh; align-content:center;
+  }
+  .whereFirst .optics, .capture .start :is(.openLens,.shotFinder) {
+    grid-column:1; grid-row:1 / span 6; align-self:center; justify-self:center;
+  }
+  .whereFirst > :not(.optics), .capture .start:has(.openLens,.shotFinder) > :not(.openLens,.shotFinder) { grid-column:2; }
+  .whereFirst .optics { --diameter:min(32vw,39dvh,370px); }
+  .whereFirst .searchLocation { align-self:end; width:100%; margin-bottom:0; }
+  .capture .whereFirst > p { margin:16px auto 0; max-width:95%; }
+  .capture .start .shotFinder { width:100%; height:clamp(280px,54dvh,540px); }
+  .capture .start > .basic { align-self:end; min-width:220px; font-size:17px; }
+  .capture .start > .shotShutter, .capture .start > [role=alert] { align-self:end; }
+  .pocketDraft figure > img { max-height:60dvh; box-shadow:0 9px 28px #401c241a; }
+  .pocketDraft .shotNotes textarea { min-height:clamp(110px,16dvh,200px); }
+  .pocketDraft .shotDetails > small { font-size:14px; }
+  .capture dialog.isleSheet[open]:has(.shotMap, .shotPublish) { width:min(610px,82vw); }
+  .landmarkPicker ~ .shotMap { height:clamp(220px,42dvh,460px); }
+}

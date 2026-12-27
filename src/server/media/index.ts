@@ -20,7 +20,7 @@ export interface PreparedImage {
 }
 
 /** 只重建受控缩略图。按照片方向归一化，再用实拍像素和轮廓生成透明底 WebP。 */
-async function subjectThumbnail(original: Buffer, contour: SubjectOutline) {
+export async function subjectThumbnail(original: Buffer, contour: SubjectOutline) {
   const sharp = getSharp(1);
   const { data, info } = await sharp(original).rotate()
     .resize({ width: 2048, height: 2048, fit: 'inside', withoutEnlargement: true })
@@ -73,9 +73,10 @@ export async function prepareReplyImage(dataUrl: string): Promise<PreparedImage>
   return { ...photo, original };
 }
 
-export function mediaUrls(mediaId: string): MediaUrls {
+export function mediaUrls(mediaId: string, revision?: number | null): MediaUrls {
   const url = `/api/media/${mediaId}`;
-  return { mediaId, originalUrl: `${url}?variant=original`, thumbUrl: `${url}?variant=thumb` };
+  const version = revision ? '&v=' + revision : '';
+  return { mediaId, originalUrl: url + '?variant=original', thumbUrl: url + '?variant=thumb' + version };
 }
 
 function writeMediaFile(path: string, bytes: Buffer, createdPaths: string[]) {
@@ -141,6 +142,10 @@ export function withSavedMedia<T>(
 }
 
 export function readThumbnail(store: Store, mediaId: string): Buffer {
+  const preview = store.db.prepare<[string], { bytes: Buffer | null }>(
+    'SELECT bytes FROM privatePreviews WHERE mediaId = ?',
+  ).get(mediaId);
+  if (preview?.bytes) return preview.bytes;
   return readFileSync(join(store.uploadDir, `${mediaId}.thumb.webp`));
 }
 

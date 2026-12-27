@@ -1,5 +1,6 @@
 // 独立空库；触屏模拟、无 WebGL、桌面分别创建会话。
 const { chromium } = require('playwright');
+const register = require('./register.cjs');
 const assert = require('node:assert/strict');
 const sample = require('./sample.cjs');
 const baseURL = process.env.TEST_ORIGIN;
@@ -18,7 +19,7 @@ async function run(mode) {
   page.on('pageerror', e => errors.push(e.message));
   const btn = name => page.getByRole('button', { name, exact: true });
   try {
-    await page.request.post('/api/session', { failOnStatusCode: true });
+    await register(page.request);
     const count = mode === 'desktop' ? 20 : 1;
     const image = 'data:image/webp;base64,' + (await sample('E19')).buffer.toString('base64');
     for (let i = 0; i < count; i++) {

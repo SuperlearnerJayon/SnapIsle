@@ -14,8 +14,9 @@
 .capture .start {
   animation: shotUnfold 300ms ease-out;
 }
-.capture .start .primary {
-  background: #ef5c39;
+.capture .start .shotShutter {
+  background: #ffab7f;
+  color: #3a1c24;
   margin-bottom: 16px;
 }
 .capture .start .primary:active {
@@ -62,6 +63,9 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
+.shotDetails { display:grid; min-width:0; gap:12px; }
+.capture :is(input,textarea)::placeholder { color:#796258; opacity:1; }
+.capture.page:has(.shotDraft):not(:has(.discovery)) { background:var(--paper); }
 .shotPrint {
   padding: 7px 7px 0;
   background: #fff;
@@ -218,11 +222,11 @@
   background: #ffffff12; color: #fff; box-shadow: inset 0 1px #ffffff21; border: none;
 }
 .capture:has(.start, .discovery) > .top strong { color: white; letter-spacing: .16em; }
-.capture .start small, .capture .start p { color: #bbc6e6; margin: 6px auto; }
-.capture .start :is(.basic,.textBtn) {
+.capture .start p { margin: 6px auto; }
+.capture .start > :is(.basic,.textBtn) {
   background: none; color: #fff; width: fit-content; margin: 8px auto 0;
 }
-.capture .start .basic {
+.capture .start > .basic {
   margin-top: 14px; padding-inline: 22px; background: #ffffff12; box-shadow: inset 0 1px #ffffff2e;
 }
 .capture .start[data-camera=false] { max-width: none; }
@@ -342,14 +346,16 @@
   min-height:calc(100dvh - var(--head) - 92px - var(--safe));
   display:flex; flex-direction:column; justify-content:center;
 }
-.capture .discovery[data-looking=true] { padding-bottom:12dvh; }
+@media (max-width:839px) {
+  .capture .discovery[data-looking=true] { padding-bottom:12dvh; }
+}
 .developing {
-  width: 100%; height: clamp(182px, 42dvh, 430px); margin: 0 auto;
-  position: relative; isolation: isolate; background: #060814; border-radius: var(--round-panel);
+  --photo-height: clamp(182px, 42dvh, 430px);
+  margin: 0 auto; position: relative; isolation: isolate; border-radius: var(--round-panel);
   box-shadow: 0 28px 55px -14px #000d, 0 0 100px #5762ed44;
 }
 .developing > img, .developing i { border-radius: inherit; }
-.developing > img { width: 100%; height: 100%; object-fit: contain; }
+.developing > img { width: 100%; height: auto; }
 .developing::before, .developing::after {
   content: ''; position: absolute; width: 24px; height: 24px; pointer-events: none;
   border: solid #ff895f; border-width: 3px 0 0 3px; border-top-left-radius: 32px; inset: -6px auto auto -6px;
@@ -366,10 +372,10 @@
 }
 .revelation { position: relative; margin:clamp(28px,5dvh,46px) auto 0; }
 .revelation > p, .revelation small, .discoverChoices small { display:flex; justify-content:center; align-items:center; gap:7px; }
-.revelation > p { color:#feaf8f; font-size:16px; letter-spacing:.12em; margin:0 0 4px; }
+.revelation > p { color:#ffdbbb; font-size:16px; letter-spacing:.12em; margin:0 0 4px; }
 .revelation > p svg { color:#ff845b; }
 .revelation h1 { margin:3px 0 8px; font:700 clamp(29px,8vw,40px)/1.3 'Songti SC','Noto Serif CJK SC',serif; text-wrap:balance; }
-.revelation small { color:#c0caf0; font-size:14px; }
+.revelation small:not([role=alert]) { color:#fff0ec; font-size:14px; }
 .discoverChoices { width:100%; margin:clamp(12px,3.5dvh,36px) auto 0; }
 .discoverChoices .primary {
   width: max-content; min-width: 46%; margin: auto; background: linear-gradient(#ff9968, #ff774e); color: #14132e;
@@ -381,7 +387,7 @@
 }
 .otherMatches { margin:0; font-size:13px; }
 @media (max-height:710px) {
-  .developing { height: 34dvh; }
+  .developing { --photo-height: 34dvh; }
   .revelation { margin-top:22px; }
   .discoverChoices { margin-top:12px; }
 }
@@ -410,8 +416,8 @@
 .capture .isleSheet:has(> .sheet > .shotPublish) > .sheet > .close { top: 23px; }
 .capture .shotPublish h2 { font: bold 21px/1.35 'Songti SC', 'Noto Serif CJK SC', serif; }
 .capture .shotPublish > img {
-  width: 100%; height: min(23dvh, 210px); object-fit: contain;
-  background: #171e38; border-radius: var(--round-card); margin-block: 4px;
+  max-width: 100%; max-height: min(23dvh, 210px); justify-self: center;
+  border-radius: var(--round-card); margin: 4px auto;
 }
 .capture .shotPublish .searchLocation { background: none; padding: 0; }
 .capture .shotPublish .searchLocation .basic { background: #edf0f9; color:#1d2d57; }
@@ -455,12 +461,38 @@
 
 .capture .shotDraft .primary:focus-visible { outline-offset: -5px; outline-color: white; }
 .capture .shotDraft > [role=alert] { text-align:center; }
-.capture:has(.discovery) .shotDraft > [role=alert] { color:#ffbbab; }
 .capture .shotPublish .primary { background:#202952; }
 .capture .shotPublish small { color:#535c73; }
 .capture .start .shotFinder .circle { background:#111934aa; color:white; top: 10px; }
 
 .capture .shotDraft .shotDeparture, .capture .shotSaving { color: #202952; background: #fff; }
 .capture .start .openLens:focus-visible { outline-offset: -5px; }
-@media (min-width: 540px) {
+@media (min-width:840px) {
+  .capture.page:has(.shotDraft) > .top { max-width:1160px; margin:auto; padding:clamp(18px,4dvh,40px) 0; }
+  .capture.page:has(.shotDraft):not(:has(.discovery)) {
+    max-width:1200px; background:transparent; padding-bottom:var(--safe);
+  }
+  .capture.page:has(.shotDetails) > .top strong { color:white; font-size:19px; letter-spacing:.1em; }
+  .capture.page:has(.shotDetails) > .top .circle { background:#fff2; color:white; box-shadow:none; border-color:#fff4; }
+  .shotDraft:has(.shotDetails) {
+    grid-template-columns:minmax(0,1.35fr) minmax(330px,1fr); align-items:center;
+    gap:clamp(26px,4vw,64px); padding:clamp(26px,3.2vw,48px); margin:clamp(0px,6dvh - 35px,50px) auto 0;
+    background:var(--paper); border-radius:30px; box-shadow:0 20px 64px #140b2140;
+  }
+  .shotDraft:has(.shotDetails) > [role=alert] { grid-column:1 / -1; margin:0; }
+  .shotDraft > .shotPrint .crop img { max-height:58dvh; }
+  .shotDetails { gap:16px; }
+  .shotDetails .primary { font-size:17px; min-height:52px; }
+  .shotDetails .textBtn { font-size:16px; }
+  .capture .discovery {
+    display:grid; grid-template-columns:minmax(0,1.45fr) minmax(305px,1fr); gap:0 5vw;
+    align-items:center; align-content:center; max-width:1160px; width:100%; margin:auto;
+  }
+  .developing { grid-row:1 / 3; --photo-height:clamp(280px,58dvh,670px); }
+  .discovery[data-looking=true] .revelation { grid-area:1 / 2 / 3 / 3; align-self:center; }
+  .revelation { margin:0; align-self:end; }
+  .discoverChoices { align-self:start; }
+  .revelation > p { font-size:20px; }
+  .revelation h1 { font-size:42px; }
+  .discoverChoices .primary { min-height:52px; font-size:17px; }
 }

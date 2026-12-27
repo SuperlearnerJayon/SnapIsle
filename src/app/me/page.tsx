@@ -6,6 +6,7 @@ import './memories.css';
 
 import { Coins } from 'lucide-react';
 import { Harbor } from '@/features/harbor/Harbor';
+import { AccountAccess } from './AccountAccess';
 
 const loadProfile = () => session(true);
 
@@ -20,6 +21,7 @@ function Account() {
           <span style={{ backgroundColor: user.avatarColor }}>{Array.from(user.nickname)[0]}</span>
           <div><h1>{user.nickname}</h1><small>{dateText(user.createdAt)} 加入</small></div>
         </header>
+        <AccountAccess username={user.username} />
       </div>
       <section className="coinBalance">
         <h2><Coins size={19} /> Coins</h2>

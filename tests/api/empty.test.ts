@@ -9,14 +9,13 @@ import type { Keepsake } from '../../src/contracts/keepsake';
 import type { IslandModel } from '../../src/shared/island-model';
 import { startModels } from './empty/models';
 import { model, until } from './models/http';
-import { slowModel } from './models/stub';
 import { green, orange } from './support/photos';
 import { DemoServer } from './support/server';
 
 test('空库：两人从初见钟楼到分享、履约、生成模型，重启后读回', { timeout: 90_000 }, async t => {
   const models = await startModels();
   t.after(() => models.close());
-  const server = new DemoServer(models.url, 'deepseek', slowModel);
+  const server = new DemoServer(models.url, { models: true });
   t.after(() => server.stop());
   await server.start();
   const owner = server.browser(), visitor = server.browser();
@@ -90,7 +89,6 @@ test('空库：两人从初见钟楼到分享、履约、生成模型，重启�
   assert.equal((await visitor.session()).coinsAvailable, b.coinsAvailable + 20);
 
   assert.equal((await model(visitor, entityId, 202)).status, 'PENDING');
-  server.startWorker();
   const ready = await until(owner, entityId, 'READY');
   assert.equal((await detail()).entity.modelStatus, 'READY');
   assert.equal((await visitor.json<ListMyCollectionsResponse>(collections)).items[0].modelStatus, 'READY');

@@ -1,4 +1,8 @@
 import type { Metadata } from 'next';
+import { cookies } from 'next/headers';
+import { getStore } from '@/server/db';
+import { findUser, sessionCookie } from '@/server/session';
+import { Login, SessionSync } from './Login';
 import { NavigationMotion } from '@/ui/common';
 import '@/styles/globals.css';
 import '@/styles/motion.css';
@@ -12,18 +16,21 @@ export const metadata: Metadata = {
   icons: { icon: '/favicon.svg' },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const token = (await cookies()).get(sessionCookie)?.value;
+  const signedIn = token && findUser(getStore(), token);
   return (
     <html lang="zh-CN">
       <body>
-        <SkyProvider>
+        <SessionSync />
+        {signedIn ? <SkyProvider>
           <Voyage />
           <NavigationMotion>{children}</NavigationMotion>
-        </SkyProvider>
+        </SkyProvider> : <Login />}
       </body>
     </html>
   );

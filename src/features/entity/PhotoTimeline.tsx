@@ -2,7 +2,7 @@ import { Author } from '@/features/harbor/Author';
 import { TurningPhoto } from '@/ui/TurningPhoto';
 import { useCallback, useRef, useState } from 'react';
 import { Bell, BellRing, ChevronLeft, ChevronRight, Columns2, ChevronsLeftRight, Maximize2 } from 'lucide-react';
-import type { Contribution, EntityDetailResponse } from '@/contracts/types';
+import type { Contribution, EntityDetailResponse, PrivatePhoto } from '@/contracts/types';
 import { message, server } from '@/client/api';
 import { useResource } from '@/client/useResource';
 import { dateText, Photo, PhotoMat, Sheet } from '@/ui/common';
@@ -65,14 +65,16 @@ export function Subscription({ id, displayed, show, revision }: {
   );
 }
 
-function Frame({ photo, loaded, onLoad, photos, index, turn }: {
-  photos: Contribution[];
-  photo: Contribution;
+function Frame({ photo, alt, loaded, onLoad, photos, index, turn }: {
+  photos: AlbumPhoto[];
+  photo: AlbumPhoto;
+  alt: string;
   index: number;
-  turn: (id: string) => void;
+  turn: (index: number) => void;
   loaded: boolean;
   onLoad: (ok: boolean) => void;
 }) {
+  const published = 'contributionId' in photo;
   const [open, setOpen] = useState<'zoom' | 'toy'>();
   const [broken, fail] = useState('');
   const start = useRef<{ x: number; y: number } | null>(null);
@@ -80,12 +82,12 @@ function Frame({ photo, loaded, onLoad, photos, index, turn }: {
   const close = () => setOpen(undefined);
   return (
     <div className="entityHero storyFrame">
-      {broken === photo.contributionId ? (
+      {broken === photo.media.mediaId ? (
         <button className="textBtn" onClick={() => fail('')}>
           照片暂不可见，点此重试
         </button>
       ) : (
-        <button className="storyZoom" aria-label="查看完整公开照片" disabled={!loaded}
+        <button className="storyZoom" aria-label={published ? '查看完整公开照片' : '查看完整原片'} disabled={!loaded}
           onClick={event => { if (!swiped.current || !event.detail) setOpen('zoom'); }}
           onPointerDown={e => {
             swiped.current = false;
@@ -101,13 +103,13 @@ function Frame({ photo, loaded, onLoad, photos, index, turn }: {
             start.current = null;
             if (Math.abs(dx) < Math.max(42, Math.abs(dy) * 1.5)) return;
             swiped.current = true;
-            const other = photos[index - Math.sign(dx)];
-            if (other) turn(other.contributionId);
+            const next = index - Math.sign(dx);
+            if (photos[next]) turn(next);
           }}>
           <PhotoMat thumb={photo.media.thumbUrl} />
-          <TurningPhoto alt={photo.authorNickname + ' 公开的照片'} src={photo.media.originalUrl} index={index}
+          <TurningPhoto alt={alt} src={photo.media.originalUrl} index={index}
             sources={photos.map(p => p.media.originalUrl)}
-            onLoad={ok => { onLoad(ok); if (!ok) fail(photo.contributionId); }} />
+            onLoad={ok => { onLoad(ok); if (!ok) fail(photo.media.mediaId); }} />
           <Maximize2 size={17} />
         </button>
       )}
@@ -115,11 +117,11 @@ function Frame({ photo, loaded, onLoad, photos, index, turn }: {
         <ToyButton onClick={() => setOpen('toy')} />
       )}
       {open === 'zoom' && (
-        <Sheet title="查看公开照片" close={close}><Photo className="expanded" src={photo.media.originalUrl} /></Sheet>
+        <Sheet title={published ? '查看公开照片' : '查看原片'} close={close}><Photo className="expanded" src={photo.media.originalUrl} /></Sheet>
       )}
       {open === 'toy' && (
         <Sheet title="捏一捏" close={close}>
-          <Squeeze contributionId={photo.contributionId} />
+          {published ? <Squeeze contributionId={photo.contributionId} /> : <Squeeze memoryId={photo.memoryId} />}
           <div className="storyToyFooter">
             <small>按住照片拉一拉，松手看它弹回来。</small>
             <button className="basic" onClick={close}>返回照片</button>
@@ -130,12 +132,12 @@ function Frame({ photo, loaded, onLoad, photos, index, turn }: {
   );
 }
 
-function elapsed(earlier: Contribution, later: Contribution) {
+function elapsed(earlier: AlbumPhoto, later: AlbumPhoto) {
   const days = Math.floor((Date.parse(later.takenAt) - Date.parse(earlier.takenAt)) / 86_400_000);
   return days ? '相隔 ' + days.toLocaleString('zh-CN') + ' 天' : '相隔不到一天';
 }
 
-function Comparison({ earlier, later }: { earlier: Contribution; later: Contribution }) {
+function Comparison({ earlier, later }: { earlier: AlbumPhoto; later: AlbumPhoto }) {
   const [split, setSplit] = useState(50);
   return (
     <div className="storyPair" role="group" aria-label="两次相遇">
@@ -155,9 +157,9 @@ function Comparison({ earlier, later }: { earlier: Contribution; later: Contribu
       </div>
       <div className="storyCredits">
         {[earlier, later].map((photo) => (
-          <div key={photo.contributionId}>
+          <div key={photo.media.mediaId}>
             <time dateTime={photo.takenAt}>{dateText(photo.takenAt)}</time>
-            <small><Author user={photo} /></small>
+            {'contributionId' in photo && <small><Author user={photo} /></small>}
           </div>
         ))}
       </div>
@@ -166,79 +168,76 @@ function Comparison({ earlier, later }: { earlier: Contribution; later: Contribu
   );
 }
 
+type AlbumPhoto = Contribution | PrivatePhoto;
+
+/** 公开与私藏共用翻页、拖动和照片对照；仅公开照片带作者和访岛入口。 */
+export function PhotoReel({ photos, index, turn, privateName, pastName }: {
+  photos: AlbumPhoto[];
+  index: number;
+  turn: (index: number) => void;
+  privateName?: string;
+  pastName?: string;
+}) {
+  const [compare, setCompare] = useState(false);
+  const [loaded, setLoaded] = useState('');
+  const current = photos[index];
+  const earlier = photos[0];
+  const later = index === 0 ? photos[photos.length - 1] : current;
+  const visible = current.media.mediaId === loaded;
+  const published = 'contributionId' in current;
+  const count = Math.min(photos.length, 6);
+  const strip = count < 2 ? [] : Array.from({ length: count }, (_, pos) =>
+    photos[Math.round(pos * (photos.length - 1) / (count - 1))]);
+  return <>
+    {compare && photos.length > 1 ? <Comparison key={current.media.mediaId} earlier={earlier} later={later} /> : <>
+      <div className="storyPrint">
+        <Frame photo={current} index={index} photos={photos} turn={turn} loaded={visible}
+          alt={published ? current.authorNickname + ' 公开的照片' : privateName ?? '我的原片'}
+          onLoad={ok => setLoaded(ok ? current.media.mediaId : '')} />
+        {visible && <span className="storyStamp">
+          {photos.length === 1 ? (published ? '影像记录' : '我的原片') : index === 0 ? '最早的照片' : index === photos.length - 1 ? '最近的照片' : '那天的照片'}
+          {pastName && ' · 那时叫「' + pastName + '」'}
+        </span>}
+      </div>
+      <div key={current.media.mediaId} className="storyCaption" aria-live="polite">
+        <div><time dateTime={current.takenAt}>{dateText(current.takenAt)}</time>
+          <span>{index + 1} / {photos.length}</span>
+        </div>
+        {published && <small><Author user={current} /></small>}
+        {published && current.caption && <p>{current.caption}</p>}
+      </div>
+    </>}
+    {photos.length > 1 && <div className="storyTrack">
+      <button className="circle" disabled={index === 0} aria-label="上一张" onClick={() => turn(index - 1)}><ChevronLeft /></button>
+      <div className="contactFilm">
+        <div className="filmImages" aria-hidden="true">
+          {strip.map(photo => <img key={photo.media.mediaId} src={photo.media.thumbUrl} alt="" />)}
+        </div>
+        <input aria-label="按相遇日期翻看" type="range" min={0} max={photos.length - 1} value={index}
+          aria-valuetext={dateText(current.takenAt)} onChange={e => turn(e.target.valueAsNumber)} />
+      </div>
+      <button className="circle" disabled={index === photos.length - 1} aria-label="下一张" onClick={() => turn(index + 1)}><ChevronRight /></button>
+      <button className="textBtn" aria-pressed={compare} onClick={() => setCompare(!compare)}>
+        <Columns2 size={16} />{compare ? '收起对照' : '今昔对照'}
+      </button>
+    </div>}
+  </>;
+}
+
 export function PhotoTimeline({ detail, selected, select }: {
   detail: EntityDetailResponse;
   selected: string | null;
   select: (id: string) => void;
 }) {
-  const { crownHistory } = detail;
-  const [compare, setCompare] = useState(false);
-  const [loaded, setLoaded] = useState('');
-  const photos = detail.contributions.filter((c) => c.status === 'ACTIVE')
+  const photos = detail.contributions.filter(c => c.status === 'ACTIVE')
     .reverse().sort((a, b) => Date.parse(a.takenAt) - Date.parse(b.takenAt));
-  const found = photos.findIndex((c) => c.contributionId === selected);
+  const found = photos.findIndex(c => c.contributionId === selected);
   const index = found >= 0 ? found : photos.length - 1;
   const current = photos[index];
-  const earlier = photos[0];
-  const latest = photos[photos.length - 1];
-  const later = index === 0 ? latest : current;
-  function show(id: string) {
-    if (id === current?.contributionId) return;
-    setLoaded('');
-    select(id);
-  }
-  const then = current && crownHistory.find(c => c.crownedAt <= current.takenAt && (!c.supersededAt || current.takenAt < c.supersededAt));
-  // 缩略胶片只取均匀分布的少数帧，滑杆仍能停在每一张照片上。
-  const count = Math.min(photos.length, 6);
-  const strip = count < 2 ? [] : Array.from({ length: count }, (_, pos) =>
-    photos[Math.round(pos * (photos.length - 1) / (count - 1))]);
-  const visible = current && current.contributionId === loaded;
-  return (
-    <section className="publicStory" aria-label="公开照片时间线">
-      {selected && found < 0 && <p className="muted" role="status">原来那张照片已不可见。</p>}
-      {current ? (
-        <>
-          {compare && photos.length > 1 ? <Comparison key={current.contributionId} earlier={earlier} later={later} /> : <>
-          <div className="storyPrint">
-            <Frame photo={current} index={index} photos={photos} turn={show} loaded={visible}
-              onLoad={(ok) => setLoaded(ok ? current.contributionId : '')} />
-            {visible && <span className="storyStamp">
-              {photos.length === 1 ? '影像记录' : index === 0 ? '最早的照片' : index === photos.length - 1 ? '最近的照片' : '那天的照片'}
-              {then && ' · 那时叫「' + then.name + '」'}
-            </span>}
-          </div>
-          <div key={current.contributionId + '-caption'} className="storyCaption" aria-live="polite">
-            <div><time dateTime={current.takenAt}>{dateText(current.takenAt)}</time>
-              <span>{index + 1} / {photos.length}</span>
-            </div>
-            <small><Author user={current} /></small>
-            {current.caption && <p>{current.caption}</p>}
-          </div>
-          </>}
-          {photos.length > 1 && (
-            <>
-              <div className="storyTrack">
-                <button className="circle" disabled={index === 0} aria-label="上一张" onClick={() => show(photos[index - 1].contributionId)}><ChevronLeft /></button>
-                <div className="contactFilm">
-                  <div className="filmImages" aria-hidden="true">
-                    {strip.map(photo => <img key={photo.contributionId} src={photo.media.thumbUrl} alt="" />)}
-                  </div>
-                  <input aria-label="按相遇日期翻看" type="range" min={0} max={photos.length - 1} value={index}
-                    aria-valuetext={dateText(current.takenAt)} onChange={(e) => show(photos[e.target.valueAsNumber].contributionId)} />
-                </div>
-                <button className="circle" disabled={index === photos.length - 1} aria-label="下一张" onClick={() => show(photos[index + 1].contributionId)}><ChevronRight /></button>
-                <button className="textBtn" aria-pressed={compare} onClick={() => setCompare(!compare)}>
-                  <Columns2 size={16} />{compare ? '收起对照' : '今昔对照'}
-                </button>
-              </div>
-
-            </>
-          )}
-        </>
-      ) : (
-        <div className="emptyStory"><p>还没有公开照片。</p>
-        </div>
-      )}
-    </section>
-  );
+  const then = current && detail.crownHistory.find(c => c.crownedAt <= current.takenAt && (!c.supersededAt || current.takenAt < c.supersededAt));
+  return <section className="publicStory" aria-label="公开照片时间线">
+    {selected && found < 0 && <p className="muted" role="status">原来那张照片已不可见。</p>}
+    {current ? <PhotoReel photos={photos} index={index} pastName={then?.name} turn={i => select(photos[i].contributionId)} />
+      : <div className="emptyStory"><p>还没有公开照片。</p></div>}
+  </section>;
 }

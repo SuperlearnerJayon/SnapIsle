@@ -62,7 +62,8 @@ body:has(.page.studio) {
 .studioTabs a { padding: 12px 8px; border-radius: 22px; flex: auto; text-align: center; }
 .studioTabs [aria-current] { color: #fff; background: var(--leaf); }
 .displayStand { text-align: center; margin: 15px 0; padding: 16px; display: grid; justify-items: center; gap: 8px; }
-.displayStand small { color: inherit; justify-content: center; }
+.displayStand > small { color: inherit; justify-content: center; }
+.studio > .status { grid-column:1 / -1; background:var(--port-paper); color:var(--port-ink); border-radius:24px; }
 .displayStand h1 { font-size: 23px; overflow-wrap: anywhere; }
 .displayStand a:not(.basic) { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .makerLine { width: 100%; }

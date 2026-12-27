@@ -13,7 +13,7 @@ import type {
   UpdateCollectionResponse,
   SaveToIslandRequest,
   SaveToIslandResponse,
-  GetMemoryResponse,
+  MemoryDetail, EditPrivatePhoto,
   EntityDetailResponse,
   PublishContributionRequest,
   PublishContributionResponse,
@@ -25,6 +25,7 @@ import type {
   CreatePublicEntityRequest,
   CreatePublicEntityResponse,
   EntityComment,
+  AccountRequest,
   SessionResponse,
   MapShareResponse,
   ActionView,
@@ -53,16 +54,14 @@ async function request<T>(
   method = 'GET',
   body?: unknown,
   headers: Record<string, string> = {},
-  retry = true,
   signal?: AbortSignal,
 ): Promise<T> {
-  if (path !== '/session') await session();
-
   signal?.throwIfAborted();
   const controller = new AbortController();
   const abort = () => controller.abort();
   signal?.addEventListener('abort', abort);
-  const timer = setTimeout(() => controller.abort(), path === '/ai/identify' ? 22000 : 45000);
+  const timeout = path === '/ai/outline' ? 95_000 : path === '/ai/identify' ? 22_000 : 45_000;
+  const timer = setTimeout(() => controller.abort(), timeout);
   try {
     const r = await fetch('/api' + path, {
       method,
@@ -72,9 +71,9 @@ async function request<T>(
       body: body ? JSON.stringify(body) : undefined,
     });
     if (r.status === 204) return undefined as T;
-    if (r.status === 401 && path !== '/session' && retry) {
-      await session(true);
-      return request<T>(path, method, body, headers, false, signal);
+    if (r.status === 401 && path !== '/session/account') {
+      current = undefined;
+      window.location.reload();
     }
     const result = await r.json().catch(() => null);
     if (!r.ok || !result) {
@@ -105,12 +104,14 @@ const remote = {
   updateCollection: (id: string, body: UpdateCollectionRequest) =>
     request<UpdateCollectionResponse>('/me/collections/' + encodeURIComponent(id), 'PATCH', body),
   identify: (body: IdentifyRequest, signal?: AbortSignal) =>
-    request<IdentifyResult>('/ai/identify', 'POST', body, {}, true, signal),
+    request<IdentifyResult>('/ai/identify', 'POST', body, {}, signal),
   save: (body: SaveToIslandRequest) => request<SaveToIslandResponse>('/me/collections', 'POST', body),
   create: (body: CreatePublicEntityRequest) => request<CreatePublicEntityResponse>('/entities', 'POST', body),
-  memory: (id: string) => request<GetMemoryResponse>('/me/memories/' + encodeURIComponent(id)),
+  memory: (id: string) => request<MemoryDetail>('/me/memories/' + encodeURIComponent(id)),
+  editPrivatePhoto: (id: string, changes: EditPrivatePhoto) =>
+    request<MemoryDetail>('/me/memories/' + encodeURIComponent(id), 'PATCH', changes),
   detail: (id: string, signal?: AbortSignal) =>
-    request<EntityDetailResponse>('/entities/' + encodeURIComponent(id), 'GET', undefined, {}, true, signal),
+    request<EntityDetailResponse>('/entities/' + encodeURIComponent(id), 'GET', undefined, {}, signal),
   publish: (id: string, body: PublishContributionRequest) =>
     request<PublishContributionResponse>(
       '/entities/' + encodeURIComponent(id) + '/contributions',
@@ -150,6 +151,7 @@ export function newId() {
 import type { Creation, Harbor, GuestIsland, Sailor } from '@/contracts/harbor';
 const visitPath = (host: string) => '/visits/' + encodeURIComponent(host);
 export const server = {
+  account: (command: AccountRequest) => request<SessionResponse | void>('/session/account', 'POST', command),
   harbor: () => request<Harbor>('/me/harbor'),
   setOpen: (open: boolean) => request<{ open: boolean }>('/me/harbor', 'PUT', { open }),
   visit: (host: string) => request<GuestIsland>(visitPath(host)),
@@ -166,11 +168,13 @@ export const server = {
   updateGroup: (id: string, qqGroupNumber: string | null) =>
     request<UpdateQqGroupResponse>('/entities/' + encodeURIComponent(id) + '/qq-group', 'PATCH', { qqGroupNumber }),
   model: (id: string, start = false, signal?: AbortSignal) =>
-    request<EntityModelResponse>('/entities/' + encodeURIComponent(id) + '/model', start ? 'POST' : 'GET', undefined, {}, true, signal),
+    request<EntityModelResponse>('/entities/' + encodeURIComponent(id) + '/model', start ? 'POST' : 'GET', undefined, {}, signal),
   trace: (cropImageDataUrl: string, signal: AbortSignal) =>
-    request<{ outline: SubjectOutline }>('/ai/outline', 'POST', { cropImageDataUrl }, {}, true, signal),
+    request<{ outline: SubjectOutline }>('/ai/outline', 'POST', { cropImageDataUrl }, {}, signal),
+  privateNames: (thumbnail: string, signal: AbortSignal) =>
+    request<AiSuggestResponse>('/ai/private-names', 'POST', { thumbnail }, {}, signal),
   privateModel: (id: string, start = false, signal?: AbortSignal) =>
-    request<PrivateModelResponse>('/me/collections/' + encodeURIComponent(id) + '/model', start ? 'POST' : 'GET', undefined, {}, true, signal),
+    request<PrivateModelResponse>('/me/collections/' + encodeURIComponent(id) + '/model', start ? 'POST' : 'GET', undefined, {}, signal),
   world: () => request<World>('/me/world'),
   saveWorld: (layout: World) => request<World>('/me/world', 'PUT', layout),
   flash: (entity?: string) =>

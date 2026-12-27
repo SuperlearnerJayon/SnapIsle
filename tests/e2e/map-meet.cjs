@@ -2,6 +2,7 @@
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const { chromium } = require('playwright');
+const register = require('./register.cjs');
 const { getSharp } = require('next/dist/server/image-optimizer');
 
 const baseURL = process.env.TEST_ORIGIN;
@@ -205,6 +206,7 @@ async function meet(host, guest) {
     const page = await browser.newPage({
       baseURL, viewport: { width, height }, isMobile: mobile, hasTouch: mobile, reducedMotion: 'reduce',
     });
+    await register(page.request);
     page.setDefaultTimeout(22000); // allow two 8-second polling cycles
     page.on('pageerror', error => errors.push(error.message));
     return page;

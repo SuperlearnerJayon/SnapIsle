@@ -5,17 +5,17 @@ import type { MapResponse, PrivateModelResponse, SaveToIslandResponse } from '..
 import type { GuestIsland } from '../../src/contracts/harbor';
 import { originalWorld } from '../../src/contracts/world';
 import { draft } from './models/geometry';
-import { startSlowModel, slowModel } from './models/stub';
+import { startSlowModel } from './models/stub';
 import { orange } from './support/photos';
 import { DemoServer } from './support/server';
 
 test('耳机只属于我：免定位、模型、布置、串门和公开操作相互隔离', { timeout: 45000 }, async t => {
   const stub = await startSlowModel();
   t.after(() => stub.close());
-  const server = new DemoServer(stub.url, 'deepseek', slowModel);
+  const server = new DemoServer(stub.url, { models: true });
   t.after(() => server.stop());
   server.seed();
-  await server.start();
+  await server.start('external');
   const owner = server.browser(), visitor = server.browser();
   const alice = await owner.session();
   await visitor.session();
@@ -44,9 +44,15 @@ test('耳机只属于我：免定位、模型、布置、串门和公开操作�
   const read = () => owner.json<PrivateModelResponse>(model);
   assert.equal((await read()).status, 'IDLE');
   const pending = await owner.json<PrivateModelResponse>(model, 'POST');
+  const edit = '/api/me/memories/' + memory.memoryId;
+  await owner.error(edit, 409, 'CONFLICT', 'PATCH', { outline: [[0,0],[200,0],[0,200]] });
   assert.equal((await owner.json<PrivateModelResponse>(model, 'POST')).jobId, pending.jobId);
-  server.startWorker();
+  // 仅启动 Web，自动接走上次没有独立 worker 时积压的私藏任务。
+  await server.stop();
+  await server.start();
   const call = await stub.next();
+  await owner.error(edit, 409, 'CONFLICT', 'PATCH', { outline: null });
+  assert.equal((await read()).jobId, pending.jobId);
   for (const secret of [photo.note, photo.privateName, alice.userId, id, memory.memoryId]) assert.ok(!call.body.includes(secret));
   assert.ok(call.body.includes((await owner.image(memory.media.thumbUrl)).toString('base64')));
   call.reply(draft);
@@ -54,6 +60,8 @@ test('耳机只属于我：免定位、模型、布置、串门和公开操作�
   const ready = await read();
   assert.ok(ready.spec && ready.personalEntityId === id);
   assert.equal(stub.count, 1);
+  await owner.json(edit, 'PATCH', { outline: [[0,0],[200,0],[0,200]] });
+  assert.deepEqual(await read(), ready);
   await visitor.error(model, 404, 'NOT_FOUND');
   await owner.json(card, 'PATCH', { onIsland: true });
   const world = { ...originalWorld, places: [{ id, island: 'home', x: 3, z: 4 }] };

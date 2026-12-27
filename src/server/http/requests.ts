@@ -2,7 +2,7 @@ import { outline } from '@/server/media/outline';
 import { z } from 'zod';
 import type {
   CreatePublicEntityRequest, IdentifyRequest, PublishContributionRequest,
-  SaveToIslandRequest, VoteEntityNameRequest, UpdateCollectionRequest, UpdateQqGroupRequest,
+  SaveToIslandRequest, VoteEntityNameRequest, UpdateCollectionRequest, UpdateQqGroupRequest, EditPrivatePhoto,
 } from '@/contracts/types';
 import { imageDataUrl } from '@/server/media';
 
@@ -32,9 +32,13 @@ const encounter = z.object({
   ...photo, intent: z.enum(['RECORD', 'BRING_HOME']), note: z.string().optional(),
 }).strict();
 export const saveRequest: z.ZodType<SaveToIslandRequest> = z.union([
-  encounter.extend({ entityId: z.null(), location: z.null().optional() }),
+  encounter.extend({ entityId: z.null(), location: z.null().optional(), privateTarget: text.optional() })
+    .refine(input => !input.privateTarget || (!input.privateName && !input.modelHint), '续拍沿用原有私藏'),
   encounter.extend({ entityId: text, location: point }),
 ]);
+export const editPrivatePhoto: z.ZodType<EditPrivatePhoto> = z.object({
+  outline: outline.nullable().optional(), note: z.string().optional(), takenAt: photo.takenAt,
+}).strict().refine(input => Object.keys(input).length > 0, '请提供修改内容');
 export const identifyRequest: z.ZodType<IdentifyRequest> = z.object({
   cropImageDataUrl: image, location: point,
 }).strict();

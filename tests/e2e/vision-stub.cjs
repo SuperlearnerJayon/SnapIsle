@@ -45,7 +45,9 @@ createServer(async (req, res) => {
   let body = '';
   for await (const chunk of req) body += chunk;
   const request = JSON.parse(body);
-  const value = request.model === 'stub-3d' ? model : body.includes('SNAPISLE_SUBJECT')
+  if (request.model !== 'gpt-6.3-astra' || request.stream !== true) return res.writeHead(400).end();
+  const task = request.messages[0].content;
+  const value = task.startsWith('SNAPISLE_MODEL3D') ? model : task.startsWith('SNAPISLE_SUBJECT')
     ? { kind: 'PLACE', title: '门前的动物', reason: '在固定地点活动' } : vision;
   res.writeHead(200, { 'Content-Type': 'application/json' });
   res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(value) } }] }));

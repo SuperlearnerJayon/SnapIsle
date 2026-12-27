@@ -25,6 +25,7 @@ export const namingSchema: string = `
     userId TEXT NOT NULL REFERENCES users(userId),
     nameId TEXT NOT NULL,
     votedAt TEXT NOT NULL,
+    active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0,1)),
     PRIMARY KEY (entityId, userId),
     FOREIGN KEY (entityId, nameId) REFERENCES entityNames(entityId, nameId)
   );
@@ -77,7 +78,7 @@ function rankNames(
   const candidates = rows.map(row => ({ ...row, votes: new Array<string>() }));
   const byId = new Map(candidates.map(n => [n.nameId, n]));
   const votes = db.prepare<[string], { nameId: string; userId: string; votedAt: string }>(
-    'SELECT nameId, userId, votedAt FROM nameVotes WHERE entityId = ?',
+    'SELECT nameId, userId, votedAt FROM nameVotes WHERE entityId = ? AND active = 1',
   ).all(entityId);
   for (const vote of votes) byId.get(vote.nameId)!.votes.push(vote.votedAt);
 
@@ -93,9 +94,23 @@ function rankNames(
   })).sort((a, b) => Number(b.isCurrentTitle) - Number(a.isCurrentTitle) || b.popularityScore - a.popularityScore);
 }
 
-type Naming = Pick<EntityDetailResponse, 'names' | 'crownHistory'>;
+const week = 7 * 24 * 60 * 60 * 1000;
 
-function withHistory({ db }: Store, entityId: string, ranked: RankedName[]): Naming {
+/** 撤回只取消热度，不抹掉最近一次投票的时间。 */
+function ballot({ db }: Store, entityId: string, userId: string, now: string) {
+  const row = db.prepare<[string, string], { nameId: string; votedAt: string; active: number }>(
+    'SELECT nameId, votedAt, active FROM nameVotes WHERE entityId = ? AND userId = ?',
+  ).get(entityId, userId);
+  const until = row ? Date.parse(row.votedAt) + week : 0;
+  return {
+    choice: row?.active ? row.nameId : null,
+    nextVoteAt: until > Date.parse(now) ? new Date(until).toISOString() : null,
+  };
+}
+
+type Naming = Pick<EntityDetailResponse, 'names' | 'crownHistory' | 'nextVoteAt'>;
+
+function withHistory({ db }: Store, entityId: string, ranked: RankedName[], nextVoteAt: string | null): Naming {
   // 每次只追加登顶事件。用下一次登顶时间结束上一任，同一毫秒内也保留顺序。
   const crownHistory = db.prepare<[string], NameCrownHistoryEntry>(`
     SELECT c.nameId, n.name, c.crownedAt,
@@ -105,12 +120,13 @@ function withHistory({ db }: Store, entityId: string, ranked: RankedName[]): Nam
   `).all(entityId);
   const lastCrown = new Map(crownHistory.map(c => [c.nameId, c.crownedAt]));
   const names = ranked.map(n => ({ ...n, crownedAt: lastCrown.get(n.nameId) ?? null }));
-  return { names, crownHistory };
+  return { names, crownHistory, nextVoteAt };
 }
 
 export function getNaming(store: Store, entityId: string, userId: string, now: string): Naming {
   const currentName = readCurrentName(store, entityId);
-  return withHistory(store, entityId, rankNames(store, entityId, userId, currentName, now));
+  return withHistory(store, entityId, rankNames(store, entityId, userId, currentName, now),
+    ballot(store, entityId, userId, now).nextVoteAt);
 }
 
 function resolveNameId(
@@ -137,19 +153,21 @@ export function vote(
   return db.transaction(() => {
     const now = new Date().toISOString();
     const previousName = readCurrentName(store, entityId);
+    const { choice, nextVoteAt } = ballot(store, entityId, userId, now);
     const nameId = resolveNameId(store, entityId, input, now);
     if (nameId === null) {
-      db.prepare('DELETE FROM nameVotes WHERE entityId = ? AND userId = ?').run(entityId, userId);
-    } else {
-      // 只在新投或换票时写入，重复投同名保留票龄，撤回不扣历史累计数。
-      const { changes } = db.prepare(`
-        INSERT INTO nameVotes (entityId, userId, nameId, votedAt) VALUES (?, ?, ?, ?)
-        ON CONFLICT (entityId, userId) DO UPDATE SET nameId = excluded.nameId, votedAt = excluded.votedAt
-        WHERE nameVotes.nameId <> excluded.nameId
-      `).run(entityId, userId, nameId, now);
-      if (changes) {
-        db.prepare('UPDATE entityNames SET totalLikes = totalLikes + 1 WHERE nameId = ?').run(nameId);
+      db.prepare('UPDATE nameVotes SET active = 0 WHERE entityId = ? AND userId = ?').run(entityId, userId);
+    } else if (nextVoteAt) {
+      // 同名重送按幂等成功处理；其他名字（含新提名）随事务一起回滚。
+      if (nameId !== choice) {
+        throw new DomainError('VOTE_COOLDOWN', '每个档案每 7 天可投一次，撤回后也需要等到下次。', { nextVoteAt });
       }
+    } else {
+      db.prepare(`
+        INSERT INTO nameVotes (entityId, userId, nameId, votedAt) VALUES (?, ?, ?, ?)
+        ON CONFLICT (entityId, userId) DO UPDATE SET nameId = excluded.nameId, votedAt = excluded.votedAt, active = 1
+      `).run(entityId, userId, nameId, now);
+      db.prepare('UPDATE entityNames SET totalLikes = totalLikes + 1 WHERE nameId = ?').run(nameId);
     }
 
     const ranked = rankNames(store, entityId, userId, previousName, now);
@@ -159,6 +177,7 @@ export function vote(
       db.prepare('UPDATE entities SET currentName = ?, updatedAt = ? WHERE entityId = ?')
         .run(winner.name, now, entityId);
     }
-    return { entityId, currentName: winner.name, ...withHistory(store, entityId, ranked) };
+    return { entityId, currentName: winner.name,
+      ...withHistory(store, entityId, ranked, ballot(store, entityId, userId, now).nextVoteAt) };
   }).immediate();
 }

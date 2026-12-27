@@ -2,12 +2,13 @@
 import { Aperture, ArrowLeft, Camera, ImagePlus, LockKeyhole, MapPinned, ArrowRight, Ellipsis, Scan, X } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { message, newId } from '@/client/api';
-import { Nav } from '@/ui/common';
+import { api, message, newId } from '@/client/api';
+import { useResource } from '@/client/useResource';
+import { Nav, Loading } from '@/ui/common';
 import { original } from './image';
 import { CaptureHistory } from './CaptureHistory';
 import { Draft, type Shot, type SaveAction } from './Draft';
-import type { GeoPoint } from '@/contracts/types';
+import type { GeoPoint, PersonalEntity } from '@/contracts/types';
 import { SearchLocation } from './SearchLocation';
 import { PrivateDraft } from './PrivateDraft';
 import './capture.css';
@@ -17,10 +18,31 @@ function Lens() {
   return <span className="optics" aria-hidden="true"><i /></span>;
 }
 
-export default function Capture({ enabled, checkSubject }: { enabled: boolean; checkSubject: boolean }) {
+type Settings = { enabled: boolean; canTrace: boolean; checkSubject: boolean };
+
+export default function Capture(props: Settings) {
+  const params = useSearchParams();
+  const memory = params.get('private');
+  if (memory !== null) return <ContinuePrivate key={memory} memory={memory} {...props} />;
+  const target = params.get('entity');
+  return <CameraPage key={target} target={target} {...props} />;
+}
+
+function ContinuePrivate({ memory, ...props }: Settings & { memory: string }) {
   const router = useRouter();
-  const target = useSearchParams().get('entity');
-  const [mode, choose] = useState<'nearby' | 'private' | null>(target ? 'nearby' : null);
+  const { data, error, reload } = useResource(useCallback(async () => {
+    const entry = await (await api()).memory(memory);
+    if (entry.personalEntity.entityId !== null) throw new Error('这不是一件私藏。');
+    return entry.personalEntity;
+  }, [memory]));
+  if (data) return <CameraPage {...props} target={null} item={data} />;
+  return <main className="page"><button className="textBtn" onClick={() => router.back()}>返回</button>
+    <Loading error={error} retry={reload} /></main>;
+}
+
+function CameraPage({ enabled, canTrace, checkSubject, target, item }: Settings & { target: string | null; item?: PersonalEntity }) {
+  const router = useRouter();
+  const [mode, choose] = useState<'nearby' | 'private' | null>(item ? 'private' : target ? 'nearby' : null);
   const [point, locate] = useState<GeoPoint | null>(null);
   const ready = mode === 'private' || (mode === 'nearby' && !!point);
   const native = useRef<HTMLInputElement>(null);
@@ -60,7 +82,7 @@ export default function Capture({ enabled, checkSubject }: { enabled: boolean; c
   function back() {
     if (shot && options) showOptions(false);
     else if (camera || shot) reset();
-    else if (mode && !target) { choose(null); locate(null); setError(''); }
+    else if (mode && !target && !item) { choose(null); locate(null); setError(''); }
     else if (window.history.length > 1) router.back();
     else router.replace(target ? '/e/' + encodeURIComponent(target) : '/');
   }
@@ -71,7 +93,7 @@ export default function Capture({ enabled, checkSubject }: { enabled: boolean; c
     }}>
       <header className="top">
         <button className="circle" aria-label="返回" disabled={saving || reading} onClick={back}><ArrowLeft /></button>
-        <strong>{mode === 'private' ? '只留给自己' : mode === 'nearby' ? '在附近遇见' : '拍一拍'}</strong>
+        <strong>{item ? '再拍一张 · ' + item.privateName : mode === 'private' ? '只留给自己' : mode === 'nearby' ? '在附近遇见' : '拍一拍'}</strong>
         {shot && mode === 'nearby' ? (
           <button className="circle" aria-label="更多选项" aria-expanded={options} disabled={saving}
             onClick={() => showOptions(!options)}>{options ? <X /> : <Ellipsis />}</button>
@@ -83,9 +105,9 @@ export default function Capture({ enabled, checkSubject }: { enabled: boolean; c
         onChange={(e) => { void read(e.target.files?.[0]); e.target.value = ''; }} />
       </>}
       {shot && mode === 'private' ? (
-        <PrivateDraft key={shot.id} shot={shot} enabled={enabled} checkSubject={checkSubject} action={action} setAction={setAction} />
+        <PrivateDraft key={shot.id} item={item} shot={shot} canTrace={canTrace} canName={enabled} checkSubject={checkSubject} action={action} setAction={setAction} />
       ) : shot && point ? (
-        <Draft key={shot.id} point={point} shot={shot} enabled={enabled} target={target} action={action} setAction={setAction}
+        <Draft key={shot.id} point={point} shot={shot} enabled={enabled} canTrace={canTrace} target={target} action={action} setAction={setAction}
           options={options} closeOptions={() => showOptions(false)} retake={openCamera} />
       ) : (
         <section className="start" data-camera={camera}>
@@ -123,7 +145,7 @@ export default function Capture({ enabled, checkSubject }: { enabled: boolean; c
           {camera && <button className="textBtn" onClick={() => { reset(); native.current?.click(); }}>使用系统相机</button>}
           {reading && <p role="status">正在展开照片…</p>}
           {error && <p role="alert">{error}</p>}
-          <small><LockKeyhole size={14} />{mode === 'private' ? '只在你的岛上出现，访客看不见。' : enabled ? '选图后会发送裁片比对，原片默认仅自己可见。' : '仅在本机比对附近的照片。'}</small>
+          <small><LockKeyhole size={14} />{mode === 'private' ? '仅自己可见，不记录地点。' : enabled ? '选图后会发送裁片比对，原片默认仅自己可见。' : '仅在本机比对附近的照片。'}</small>
           {point && !camera && <button className="textBtn" disabled={reading} onClick={() => locate(null)}>更换拍摄地点</button>}</>}
         </section>
       )}

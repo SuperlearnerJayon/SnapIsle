@@ -1,5 +1,6 @@
 // 仅在独立 seed 生产服务上运行：TEST_ORIGIN=http://127.0.0.1:3237 node tests/e2e/archive-map.cjs
 const { chromium } = require('playwright');
+const register = require('./register.cjs');
 const assert = require('node:assert/strict');
 const sample = require('./sample.cjs');
 const baseURL = process.env.TEST_ORIGIN;
@@ -27,8 +28,8 @@ async function save(client, entityId, privateName, year, fixture = entityId) {
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     const a = page.request, b = (await browser.newContext({ baseURL })).request;
-    const viewer = await session(a);
-    assert.notEqual(viewer.userId, (await session(b)).userId);
+    const viewer = await register(a);
+    assert.notEqual(viewer.userId, (await register(b)).userId);
     const seed = await json(a, entity);
     const mine = await save(a, 'E17', '南门小橘', 2025);
     await save(a, 'E18', '书架白袜', 2023);

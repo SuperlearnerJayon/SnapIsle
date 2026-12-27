@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { PrivateModelResponse } from '@/contracts/types';
 import type { Store } from '@/server/db';
 import { DomainError } from '@/server/errors';
+import { requireModelQueue } from './mode';
 
 type Row = Omit<PrivateModelResponse, 'spec'> & { spec: string | null; mediaId: string };
 
@@ -24,6 +25,7 @@ export function privateModel({ db }: Store, user: string, id: string, start: boo
   return db.transaction(() => {
     const row = read();
     if (row.status !== 'IDLE' && row.status !== 'FAILED') return result(row);
+    requireModelQueue();
     db.prepare(`INSERT OR REPLACE INTO privateModels(personalEntityId,jobId,mediaId,status)
       VALUES (?,?,?,'PENDING')`).run(id, randomUUID(), row.mediaId);
     return result(read());

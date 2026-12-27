@@ -1,5 +1,6 @@
 // 使用播种的隔离库、vision-stub.cjs 和真实模型 worker。
 const { chromium } = require('playwright');
+const register = require('./register.cjs');
 const assert = require('node:assert/strict');
 const base = process.env.TEST_ORIGIN;
 if (!base || new URL(base).hostname !== '127.0.0.1') throw Error('Use disposable loopback server');
@@ -12,6 +13,7 @@ if (!base || new URL(base).hostname !== '127.0.0.1') throw Error('Use disposable
   const tab = async () => {
     const p = await browser.newPage({ viewport: { width: 390, height: 844 }, baseURL: base, reducedMotion: 'reduce',
       permissions: ['geolocation'], geolocation: { latitude: 30.5362, longitude: 114.3641 } });
+    await register(p.request);
     p.setDefaultTimeout(20000);
     p.on('pageerror', (e) => errors.push(e.message));
     return p;

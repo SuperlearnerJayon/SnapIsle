@@ -1,17 +1,24 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { modelSettings } from '../../src/server/entity-models/provider';
 import { draft, invalid, verifyGeometry } from './models/geometry';
 import { archive, collect, model, path, summary, until } from './models/http';
-import { slowModel, startSlowModel } from './models/stub';
+import { startSlowModel } from './models/stub';
 import { DemoServer } from './support/server';
+
+test('公共与私藏造型共用高性能型号，不受旧部署中残留的模型名影响', () => {
+  const settings = modelSettings({ NODE_ENV: 'test', SNAPISLE_MODEL3D_PROVIDER: 'openai', OPENAI_API_KEY: 'local-test',
+    SNAPISLE_MODEL3D_MODEL: 'old-model' });
+  assert.equal(settings.model, 'gpt-6.3-astra');
+});
 
 test('异步实体外观：生产 HTTP 与独立 worker', { timeout: 120_000 }, async t => {
   const slow = await startSlowModel();
   t.after(() => slow.close());
-  const server = new DemoServer(slow.url, 'deepseek', slowModel);
+  const server = new DemoServer(slow.url, { models: true });
   t.after(() => server.stop());
   server.seed();
-  await server.start();
+  await server.start('external');
   const owner = server.browser();
   const viewer = server.browser();
   await owner.session();
@@ -48,27 +55,23 @@ test('异步实体外观：生产 HTTP 与独立 worker', { timeout: 120_000 }, 
   // 慢响应尚未释放，另一个真实写请求必须能完成。
   await collect(viewer, 'E17', 'while-generating');
   await summary(viewer, id, saved.personalEntity, 'GENERATING');
-  held.reply(invalid[0]);
-  const correction = await slow.next();
-  assert.match(correction.body, /primitives\.0\.size/);
-  assert.equal(correction.body.match(/data:image\//g)?.length, 1);
-  correction.reply(invalid[0]);
-  await until(owner, id, 'FAILED');
-  for (const bad of invalid.slice(1)) {
+  held.reply('{"version":1,"primitives":[');
+  assert.equal((await until(owner, id, 'FAILED')).errorCode, 'MODEL_PARSE_FAILED');
+  assert.equal(slow.count, 1, 'JSON 截断后不再请求模型修复');
+  for (const [index, bad] of invalid.entries()) {
     await model(viewer, id, 202);
     (await slow.next()).reply(bad);
-    (await slow.next()).reply(bad);
-    await until(viewer, id, 'FAILED');
+    assert.equal((await until(viewer, id, 'FAILED')).errorCode, 'MODEL_PARSE_FAILED');
+    assert.equal(slow.count, index + 2, '几何校验失败后等用户重试');
   }
   await model(viewer, id, 202);
-  (await slow.next()).reply(invalid[0]);
   (await slow.next()).reply(draft);
   const ready = await until(owner, id, 'READY');
   assert.ok(ready.spec);
   verifyGeometry(ready.spec);
   await summary(viewer, id, saved.personalEntity, 'READY');
   assert.deepEqual(await model(viewer, id, 200), ready);
-  assert.equal(slow.count, 2 * (invalid.length + 1));
+  assert.equal(slow.count, invalid.length + 2);
   await owner.json(`/api/contributions/${first.contribution.contributionId}`, 'DELETE');
   assert.equal((await model(viewer, id)).spec, null);
   await viewer.error(path(id), 409, 'CONFLICT', 'POST');

@@ -81,7 +81,7 @@ export async function createEntity(
   if (existing) return existing;
   checkSubject(input);
   const photo = await prepareImage(input.originalImageDataUrl, input.outline);
-  await checkPhoto(photo.thumbnail, 'public');
+  await checkPhoto(photo.thumbnail, 'public', !!input.outline);
   const copy = await publicCopy(photo);
   return db.transaction(() => {
     // 图片解码期间，同一个操作可能已经在另一个请求中完成。

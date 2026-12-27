@@ -1,5 +1,6 @@
 // 隔离生产服务；从真实屏幕像素核对三种光照，并覆盖码头靠近及乘船。
 const { chromium } = require('playwright');
+const register = require('./register.cjs');
 const { getSharp } = require('next/dist/server/image-optimizer');
 const assert = require('node:assert/strict');
 const baseURL = process.env.TEST_ORIGIN;
@@ -8,6 +9,7 @@ assert.equal(new URL(baseURL).hostname, '127.0.0.1');
   const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN, args: ['--enable-unsafe-swiftshader'] });
   try {
     const page = await browser.newPage({ baseURL, viewport: { width: 390, height: 844 }, hasTouch: true });
+    await register(page.request);
     page.setDefaultTimeout(14000);
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));

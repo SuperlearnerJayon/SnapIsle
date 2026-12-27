@@ -55,7 +55,7 @@ export function EntityDetail({ id, from, contribution }: {
     [commentDraft, setCommentDraft] = useState('');
   useEffect(() => {
     if (!msg || share) return;
-    const timer = setTimeout(() => status(''), 4500);
+    const timer = setTimeout(() => status(''), msg.length > 14 ? 4500 : 2300);
     return () => clearTimeout(timer);
   }, [msg, share]);
   if (!data)
@@ -69,10 +69,15 @@ export function EntityDetail({ id, from, contribution }: {
   const activePhoto = data.contributions.find(c => c.contributionId === selected && c.status === 'ACTIVE');
   const voice = activePhoto && data.comments.find(c => c.authorUserId !== activePhoto.authorUserId && c.body.length <= 84);
   const viewer = data.viewerPersonal;
+  const nextVote = data.nextVoteAt;
+  const supported = data.names.find(n => n.viewerVoted);
+  const voteDate = nextVote && new Date(nextVote).toLocaleString('zh-CN', {
+    month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false,
+  });
   const memories = viewer ? [...viewer.memories].sort((a, b) => Number(b.memoryId === memoryId) - Number(a.memoryId === memoryId)) : [];
   function choice(n: EntityName) {
-    return <button className="nameChoice" aria-pressed={n.viewerVoted} disabled={sending}
-      onClick={() => vote(n.nameId, n.viewerVoted)} key={n.nameId}>
+    return <button className="nameChoice" aria-pressed={n.viewerVoted} disabled={sending || !!nextVote}
+      onClick={() => vote(n.nameId)} key={n.nameId}>
       <Heart size={15} fill={n.viewerVoted ? 'currentColor' : 'none'} /><span title={n.name}>{n.name}</span><b>{n.totalLikes}</b>
     </button>;
   }
@@ -87,7 +92,7 @@ export function EntityDetail({ id, from, contribution }: {
     finally { wait(false); }
   }
   async function vote(existing?: string, remove = false) {
-    if (!existing && !name.trim()) return;
+    if (sending || (!remove && (nextVote || (!existing && !name.trim())))) return;
     wait(true);
     status('');
     try {
@@ -102,6 +107,7 @@ export function EntityDetail({ id, from, contribution }: {
       await reload();
       status(remove ? '收回了这颗心' : '名字记下啦');
     } catch (x) {
+      if (x instanceof Error && 'code' in x && x.code === 'VOTE_COOLDOWN') await reload();
       status(message(x));
     } finally {
       wait(false);
@@ -185,17 +191,23 @@ export function EntityDetail({ id, from, contribution }: {
       </p>}
       <div className="petNames" aria-label="大家怎么叫它">
         <div>{data.names.slice(0, 3).map(choice)}</div>
-        <button className="newName" aria-label="起新名" onClick={() => { status(''); nominate(true); }}><Plus /></button>
+        <button className="newName" aria-label={nextVote ? '全部名字' : '起新名'} onClick={() => { status(''); nominate(true); }}>
+          {nextVote ? <span aria-hidden="true">•••</span> : <Plus />}
+        </button>
       </div>
+      {(supported || nextVote) && <div className="voteTime">
+        <small>{nextVote ? <><time dateTime={nextVote}>{voteDate}</time> 后可再投</> : '可再支持一次，或换个名字'}</small>
+        {supported && <button className="textBtn" disabled={sending} onClick={() => vote(undefined, true)}>收回爱心</button>}
+      </div>}
       {naming && <Sheet title="大家怎么叫它" close={() => nominate(false)}>
         <div className="cardText titleEditor">
-          <h2>你叫它什么？</h2>
-          <div className="loveInput">
+          <h2>{nextVote ? '大家怎么叫它' : '你叫它什么？'}</h2>
+          {!nextVote && <div className="loveInput">
             <input autoFocus maxLength={32} placeholder="给它起个名字" aria-label="新名字" value={name} onChange={x => setName(x.target.value)} />
             <button className="primary" disabled={!name.trim() || sending} onClick={() => vote()}><Heart size={17} />投票</button>
-          </div>
-          <small>每人一颗心。换一个名字就会移票，再点一次可收回。</small>
-          {data.names.length > 0 && <><h3>全部名字</h3><div className="moreNames">{data.names.map(choice)}</div></>}
+          </div>}
+          <small>每个档案每 7 天可投一次，撤回不重置时间。{nextVote ? `${voteDate} 后可以再投。` : '可支持原名，也可换票。'}</small>
+          {data.names.length > 0 && <>{!nextVote && <h3>全部名字</h3>}<div className="moreNames">{data.names.map(choice)}</div></>}
           {msg && <p role="alert">{msg}</p>}
         </div>
       </Sheet>}
@@ -295,7 +307,7 @@ export function EntityDetail({ id, from, contribution }: {
       </div>
       </div>
       </div>
-      {msg && (
+      {msg && !share && !naming && (
         <p className="notice" role="status">
           {msg}
         </p>

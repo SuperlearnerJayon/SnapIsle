@@ -1,5 +1,6 @@
 // 用隔离服务中的相似照片验证人工分支；不依赖云端或设备定位。
 const { chromium } = require('playwright');
+const register = require('./register.cjs');
 const assert = require('node:assert/strict');
 const sample = require('./sample.cjs');
 const baseURL = process.env.TEST_ORIGIN;
@@ -15,16 +16,40 @@ assert.equal(new URL(baseURL).hostname, '127.0.0.1');
   };
   const errors = [];
   p.on('pageerror', e => errors.push(e.message));
+  async function checkFrame() {
+    const frame = await p.locator('.developing').boundingBox();
+    const image = p.getByAltText('这次拍到的照片');
+    const rect = await image.boundingBox();
+    const ratio = await image.evaluate(img => img.naturalWidth / img.naturalHeight);
+    assert.ok(Math.abs(frame.width - frame.height * ratio) < 1, '取景框应贴合原片比例');
+    assert.ok(Math.abs(rect.width - frame.width) < 1 && Math.abs(rect.height - frame.height) < 1);
+  }
   const nearby = async () => {
     await p.getByRole('button', { name: /^在附近遇见/ }).tap();
     assert.equal(await button('从相册选择').count(), 0);
     await button('使用当前位置').tap();
     await button('拍一张').waitFor();
   };
-  async function select() {
+  async function select(checkSearching = false) {
     await nearby();
     const [chooser] = await Promise.all([p.waitForEvent('filechooser'),button('从相册选择').tap()]);
-    await chooser.setFiles(await sample('E18'));
+    if (checkSearching) {
+      // 暂停本机比对，确保能检查真实等待画面，再放行同一次请求。
+      const gate = Promise.withResolvers();
+      await p.route(/\/api\/map\?mode=PUBLIC$/, async route => {
+        await gate.promise;
+        await route.continue();
+      }, { times: 1 });
+      try {
+        await chooser.setFiles(await sample('E18'));
+        await p.getByText('有人遇见过 TA 吗？').waitFor();
+        await p.getByAltText('这次拍到的照片').evaluate(img => img.decode());
+        await checkFrame();
+        await p.setViewportSize({ width: 1440, height: 900 });
+        await checkFrame();
+        await shot('looking-wide');
+      } finally { gate.resolve(); }
+    } else await chooser.setFiles(await sample('E18'));
     await p.getByText('是 TA 吗？').waitFor();
     await button('是').waitFor();
     assert.equal(await p.getByRole('dialog').count(), 0);
@@ -32,10 +57,15 @@ assert.equal(new URL(baseURL).hostname, '127.0.0.1');
     assert.equal(await button('使用当前位置').count(),0);
   }
   try {
+    await register(p.request);
     await p.goto('/capture');
     await p.locator('.choiceTickets').waitFor();
     await shot('lens');
-    await select();
+    await select(true);
+    await checkFrame();
+    await shot('near-wide');
+    await p.setViewportSize({ width: 390, height: 844 });
+    await checkFrame();
     await shot('near');
     await button('不是，拍拍别的').tap();
     await button('从相册选择').waitFor();
@@ -83,6 +113,7 @@ assert.equal(new URL(baseURL).hostname, '127.0.0.1');
     await identified.getByRole('link', {name:/图书馆监考官/}).waitFor();
     await shot('recent');
     const other = await browser.newPage({baseURL});
+    await register(other.request);
     await other.goto('/capture');
     await other.getByRole('button', {name:/^在附近遇见/}).waitFor();
     assert.deepEqual((await (await other.request.get('/api/me/memories')).json()).items, []);

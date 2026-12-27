@@ -1,5 +1,6 @@
 // Run with Playwright available against an isolated, seeded production service.
 const { chromium } = require('playwright');
+const register = require('./register.cjs');
 const assert = require('node:assert/strict');
 const base = process.env.TEST_ORIGIN;
 if (!base || new URL(base).hostname !== '127.0.0.1')
@@ -21,6 +22,7 @@ const screenshot = async (p, id) => {
         viewport: { width: 390, height: 844 }, baseURL: base,
         permissions: ['geolocation'], geolocation: { latitude: 30.5362, longitude: 114.3641 },
       });
+      await register(p.request);
       p.setDefaultTimeout(25000);
       p.on('pageerror', (e) => errors.push(e.message));
       p.on('response', (r) => {
@@ -103,6 +105,31 @@ const screenshot = async (p, id) => {
     await a.getByLabel('新名字').fill('煎蛋');
     await button(a, '投票').click();
     await a.locator('.nameChoice[aria-pressed=true]').filter({ hasText: '煎蛋' }).waitFor();
+    const notice = a.getByRole('status').filter({ hasText: '名字记下啦' });
+    await notice.waitFor();
+    for (const width of [390, 2000]) {
+      await a.setViewportSize({ width, height: 844 });
+      const box = await notice.boundingBox();
+      assert.ok(box && box.width < 200 && box.y + box.height < 844, '短反馈只占内容宽度并留出底部间距');
+      assert.ok(Math.abs(box.x + box.width / 2 - width / 2) < 10, '反馈在视口底部居中');
+    }
+    await notice.waitFor({ state: 'hidden', timeout: 5000 });
+    await a.setViewportSize({ width: 390, height: 844 });
+    const heart = a.locator('.petNames .nameChoice').filter({ hasText: '煎蛋' });
+    assert.ok(await heart.isDisabled());
+    const nextVote = await a.locator('.voteTime time').getAttribute('datetime');
+    assert.ok(nextVote);
+    await button(a, '收回爱心').click();
+    await button(a, '收回爱心').waitFor({ state: 'detached' });
+    await a.reload();
+    await heart.waitFor();
+    assert.ok(await heart.isDisabled());
+    assert.equal(await heart.getAttribute('aria-pressed'), 'false');
+    assert.equal(await heart.locator('b').textContent(), '1');
+    assert.equal(await a.locator('.voteTime time').getAttribute('datetime'), nextVote);
+    await button(a, '全部名字').click();
+    assert.equal(await a.locator('.moreNames button:enabled').count(), 0);
+    await button(a, '关闭').click();
     await button(a, '心愿').click();
     await button(a, '许个心愿').click();
     await a.getByPlaceholder('心愿标题').fill('帮我看一眼');

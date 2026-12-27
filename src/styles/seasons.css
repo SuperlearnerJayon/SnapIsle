@@ -23,7 +23,7 @@ body:has(.islandArchive) { background: radial-gradient(ellipse at 23% 75%,#764b5
 body:has(.capture) { background: radial-gradient(circle at 46% 29%, #dd7951,#582e48 27%,#20192b 68%) fixed; }
 body:has(.islandProfile) { background: linear-gradient(#f9b097,#fff5e8 72%) fixed; }
 html[data-sky=night] body:has(.islandProfile) { background:linear-gradient(#724358,#201926 72%) fixed; }
-body .page.entityPage, body .page.capture:has(.shotDraft):not(:has(.discovery)), body .page.capture:has(.pocketDraft) {
+body .page.entityPage {
   min-height: 100dvh; background: var(--paper); box-shadow: var(--lift);
 }
 body .visitAuthor { display: inline-flex; gap: 5px; color: var(--leaf); font-weight: 700; align-items: center; }
@@ -39,7 +39,7 @@ html[data-sky='night'] .world .sky button.circle, html[data-sky='night'] .world 
   background: #432e4e; color: #ffe5aa; border-color: #fff3ce66;
 }
 html[data-sky='night'] .world .sky button.circle svg { color: #ffe5aa; }
-body .page.capture:has(.discovery) { background: radial-gradient(ellipse at 50% 16%, var(--lens-sky), #603543 62%, #2c1b30); }
+body .page.capture:has(.discovery) { background: radial-gradient(ellipse at 42% 8%, var(--lens-sky), #593043 51%, #261a30); }
 body .page.capture:has(.discovery) .top :is(.circle, strong) { color: var(--port-ink); background: var(--port-paper); }
 body .page.capture:has(.discovery) .top strong { padding: 9px 20px; border-radius: 30px; }
 @media (prefers-reduced-motion: no-preference) {

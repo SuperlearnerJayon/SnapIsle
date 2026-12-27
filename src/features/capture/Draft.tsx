@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import type { CreatePublicEntityRequest, SaveToIslandRequest, SaveToIslandResponse } from '@/contracts/types';
 import { api, message, server } from '@/client/api';
 import { Photo, Sheet } from '@/ui/common';
-import { bounds, type Crop } from './image';
+import { bounds, localDay, type Crop } from './image';
 import { archiveUrl } from '../entity/route';
 import { candidate, type Candidate } from './lookup';
 import { Compare, Picker } from './Compare';
@@ -17,6 +17,7 @@ type Props = {
   shot: Shot;
   point: GeoPoint;
   enabled: boolean;
+  canTrace: boolean;
   target: string | null;
   options: boolean;
   closeOptions: () => void;
@@ -25,12 +26,7 @@ type Props = {
   setAction: (action: SaveAction | null) => void;
 };
 
-function localDay(when: string) {
-  const date = new Date(when);
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-}
-
-export function Draft({ shot, point, enabled, target, options, closeOptions, retake, action, setAction }: Props) {
+export function Draft({ shot, point, enabled, canTrace, target, options, closeOptions, retake, action, setAction }: Props) {
   const saving = action !== null;
   const router = useRouter();
   const photo = useRef<HTMLImageElement>(null);
@@ -152,13 +148,13 @@ export function Draft({ shot, point, enabled, target, options, closeOptions, ret
           </label>
         </div>
         {!options && (
-          <Compare key={revision} discovery={d} src={shot.src} retake={retake}
+          <Compare key={revision} discovery={d} src={shot.src} aspect={size.w / size.h} retake={retake}
             confirm={item => save('BRING_HOME', item)}
             create={reason ? startArchive : undefined} />
         )}
         {options && !blocked && (
-          <>
-            <SubjectCut enabled={enabled} src={shot.src} value={outline} change={trace} />
+          <div className="shotDetails">
+            <SubjectCut enabled={canTrace} src={shot.src} value={outline} change={trace} />
             <button className="textBtn" aria-expanded={manual} onClick={() => browse(!manual)}>从公共档案手选</button>
             {manual && <Picker point={point} pick={item => { pick(item); browse(false); }} />}
             <button
@@ -189,7 +185,7 @@ export function Draft({ shot, point, enabled, target, options, closeOptions, ret
             {picked ? (
               <button className="primary" onClick={() => save('BRING_HOME', picked)}>收藏并打开「{picked.entity.currentName}」</button>
             ) : <button className="primary" onClick={closeOptions}>回到识别结果</button>}
-          </>
+          </div>
         )}
         {!creating && error && <p role="alert">{error}</p>}
       </fieldset>
@@ -203,7 +199,7 @@ export function Draft({ shot, point, enabled, target, options, closeOptions, ret
             {result?.visualSummary && <p>{result.visualSummary}</p>}
             <input aria-label="公开名称" placeholder="公开名称" maxLength={32} value={title} onChange={(e) => label(e.target.value)} />
             <small>拍摄地 · {point.lat.toFixed(4)}, {point.lng.toFixed(4)}</small>
-            <SubjectCut enabled={enabled} src={shot.src} value={outline} change={trace} />
+            <SubjectCut enabled={canTrace} src={shot.src} value={outline} change={trace} />
             {point && <input aria-label="公开地点名称" maxLength={80} placeholder="公开地点名称（选填）" value={zone} onChange={(e) => setZone(e.target.value)} />}
             <small>即便已抠图，完整照片副本、名称、描述、日期 {localDay(takenAt)} 和约百米范围的地点将公开，同时加入收藏。私名仅自己可见。{note.trim() && '本次建档不保存私人备注。'}</small>
             {error && <p role="alert">{error}</p>}

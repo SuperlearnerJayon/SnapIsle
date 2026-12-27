@@ -50,6 +50,10 @@ type EntityThreeModelSpec = {
 
 ## 服务端配置与隐私
 
-在服务端项目根目录用 `pnpm exec tsx scripts/model-worker.ts` 启动独立 worker；它与 Web 服务指向同一个 SQLite 数据库。该命令读取进程环境变量；用 `.env.local` 管理配置时可用 `pnpm exec tsx --env-file=.env.local scripts/model-worker.ts` 显式加载。任务持久保存，worker 启动时继续待办并恢复中断任务，慢任务最多并行 2 个。部署时把模型配置给 worker：`SNAPISLE_MODEL3D_PROVIDER=openai` 使用 `OPENAI_BASE_URL` / `OPENAI_API_KEY`，`deepseek` 使用 `DEEPSEEK_BASE_URL` / `DEEPSEEK_API_KEY`；`SNAPISLE_MODEL3D_MODEL` 指定支持看图的慢模型，`SNAPISLE_MODEL3D_TIMEOUT_MS` 设置毫秒超时（默认 `180000`；慢模型演示实测接近此时限，建议显式配置 `240000`）。基础地址上会追加 `/chat/completions`。模型名与超时独立于实时识图配置，凭据不进浏览器。
+默认 `SNAPISLE_MODEL3D_WORKER=auto`。配置建模后，Next.js 的 Node 服务启动时自动消费队列，接续待办并恢复进程中断的任务。单机公共和私人任务共用 2 个并发名额。未配置建模时，新请求返回 `409 CONFLICT`；已有模型仍可使用。
 
-公共任务使用有效公开缩略图，私人任务使用申请人私藏的缩略图。不发送私人原片、备注或回信。公开图撤回后，相关模型失效，旧摆放收起，迟到的生成结果作废。返回内容只解析为几何描述；校验失败时附上错误反馈，在同一超时预算内允许一次修正。不会运行模型生成的脚本。
+- `SNAPISLE_MODEL3D_PROVIDER=openai` 启用建模，使用 `OPENAI_BASE_URL`、`OPENAI_API_KEY` 和固定型号 `gpt-6.3-astra`。旧配置中的 `SNAPISLE_MODEL3D_MODEL` 不再生效，建模服务不接受 `deepseek`。
+- `SNAPISLE_MODEL3D_TIMEOUT_MS` 设置请求超时，默认 `180000` 毫秒。基础地址上会追加 `/chat/completions`。凭据只在服务端使用。
+- 需要单独运行时，在 Web 服务设置 `SNAPISLE_MODEL3D_WORKER=external`，从项目根目录启动 `pnpm exec tsx --env-file=.env.local scripts/model-worker.ts`。两个进程必须使用相同的 SQLite 库和媒体目录。此模式由部署者负责启动独立进程。
+
+公共任务使用有效公开缩略图，私人任务使用申请人私藏的缩略图。不发送私人原片、备注或回信。公开图撤回后，相关模型失效，旧摆放收起，迟到的生成结果作废。返回内容只解析为几何描述，不执行脚本。响应截断、格式或几何校验失败时，任务以 `FAILED / MODEL_PARSE_FAILED` 结束，不再发图纠错。只有用户点击「重新生成 3D 模型」才发起新任务。

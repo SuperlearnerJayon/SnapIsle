@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Bookmark, Boxes, Camera, Pencil, TreePalm } from 'lucide-react';
@@ -89,14 +89,15 @@ export function ModelControl({ entity, item, reload }: Props) {
     : status === 'FAILED' ? '这次没做出来，可以再试一次。'
     : !source ? '还没有公开照片。' : entity ? '用档案的公开照片做一个立体摆件。' : '只把缩略图交给 AI，造型和原片都只属于你。';
   return <>
-    <div className={entity ? 'storyActions' : 'storyActions onlyMine'}>
+    <div className="storyActions">
       {(ready || !item?.collected) ? (
         <button disabled={busy || !source} onClick={() => act('bring')}><TreePalm />{bring}</button>
       ) : (
         <span role="status"><Bookmark fill="currentColor" />已收藏</span>
       )}
       <button onClick={() => show(true)}><Boxes />{status === 'PENDING' ? '等待建模' : pending ? '制作中…' : '3D 造型'}</button>
-      {entity && <Link href={'/capture?entity=' + encodeURIComponent(id)}><Camera />我也拍到了</Link>}
+      {entity ? <Link href={'/capture?entity=' + encodeURIComponent(id)}><Camera />我也拍到了</Link>
+        : item.primaryMemoryId && <Link href={'/capture?private=' + encodeURIComponent(item.primaryMemoryId)}><Camera />再拍一张</Link>}
     </div>
     {!open && error && <p role="alert">{error}</p>}
     {open && <Sheet title="3D 造型" close={() => show(false)}>
@@ -120,7 +121,8 @@ export function ModelControl({ entity, item, reload }: Props) {
     </Sheet>}
   </>;
 }
-export function CollectionTools({ item, patch, busy }: {
+export function CollectionTools({ item, patch, busy, suggest }: {
+  suggest?: (choose: (name: string) => void) => ReactNode;
   item: PersonalEntity;
   patch: (body: UpdateCollectionRequest) => Promise<boolean>;
   busy: boolean;
@@ -133,7 +135,7 @@ export function CollectionTools({ item, patch, busy }: {
     if (name.trim() && await patch({ privateName: name.trim() })) rename(undefined);
   }
   function collect() {
-    if (item.collected && !window.confirm('取消收藏？岛上的摆件会一起收起，历次相遇和已分享的照片都会保留。')) return;
+    if (item.collected && !window.confirm('取消收藏？岛上的摆件会一起收起，拍摄记录会保留。')) return;
     void patch({ collected: !item.collected });
   }
   return (
@@ -157,6 +159,7 @@ export function CollectionTools({ item, patch, busy }: {
           保存私名
         </button>
       </form>}
+      {editing && suggest?.(rename)}
       {item.collected && <div className="line">
         <button className="basic" disabled={busy} onClick={collect}>
           <Bookmark size={16} fill={item.collected ? 'currentColor' : 'none'} />

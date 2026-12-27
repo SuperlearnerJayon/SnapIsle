@@ -69,7 +69,7 @@ export async function identify(store: Store, request: IdentifyRequest): Promise<
   const model = vision(request.cropImageDataUrl);
   const { db } = store;
   try {
-    const references = model.provider === 'deepseek' ? smallReferencePool(db, request) : null;
+    const references = smallReferencePool(db, request);
     if (!references) return await identifyRanked(store, request, model);
     verifyReferences(db, references);
     const result = await model.identifySmall(references.map(({ mediaId }) => readThumbnail(store, mediaId)));

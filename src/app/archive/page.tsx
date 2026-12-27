@@ -65,7 +65,7 @@ function Archive() {
   const entries = records.data?.items ?? [];
   function open(entry: BookEntry) {
     const url = archiveUrl(entry.personalEntity, tab === 'history' || !entry.personalEntity.entityId ? entry.memory?.memoryId : null);
-    travel(() => router.push(url), '.storyZoom, .privateFrame, .emptyStory');
+    travel(() => router.push(url), '.storyZoom, .emptyStory');
   }
   const album = useResource(loadCollection);
   const shelf = params.get('shelf');

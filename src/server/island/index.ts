@@ -2,13 +2,14 @@ import { checkPhoto } from '@/server/recognition/check-photo';
 import { nearbyMeters, distanceMeters } from '@/contracts/nearby';
 import { randomUUID } from 'node:crypto';
 import type {
-  UpdateCollectionRequest, UpdateCollectionResponse,
+  EditPrivatePhoto, MemoryDetail, UpdateCollectionRequest, UpdateCollectionResponse,
   EntityDetailResponse, GeoPoint, GetMemoryResponse, IslandModelHint, IslandPlacement,
   CollectionPhoto, ListMyCollectionsResponse, ListMyMemoriesResponse, Memory, PersonalEntity, SaveToIslandRequest, SaveToIslandResponse,
 } from '@/contracts/types';
 import type { Store } from '@/server/db';
 import { DomainError } from '@/server/errors';
-import { mediaUrls, prepareImage, saveMedia, withSavedMedia, type PreparedImage } from '@/server/media';
+import { mediaUrls, prepareImage, prepareImageBytes, readMedia, saveMedia, subjectThumbnail, withSavedMedia, type PreparedImage } from '@/server/media';
+import { outline } from '@/server/media/outline';
 
 export const islandSchema: string = `
   CREATE TABLE IF NOT EXISTS personalEntities (
@@ -47,12 +48,18 @@ export const islandSchema: string = `
   );
   CREATE INDEX IF NOT EXISTS memoriesByMedia ON memories(mediaId, ownerUserId);
   CREATE INDEX IF NOT EXISTS memoriesByCollection ON memories(personalEntityId);
+  -- 首次保存的缩略图在文件中。后续更改与手记一起提交，永不覆盖原片。
+  CREATE TABLE IF NOT EXISTS privatePreviews (
+    mediaId TEXT PRIMARY KEY REFERENCES media(mediaId),
+    outline TEXT, bytes BLOB, revision INTEGER NOT NULL DEFAULT 1
+  );
 `;
 
 type CardRow = Omit<PersonalEntity, 'coverMedia' | 'placement' | 'pendingHints' | 'collected' | 'onIsland'> & {
   collected: 0 | 1;
   onIsland: 0 | 1;
   coverMediaId: string | null;
+  coverRevision: number | null;
   slotIndex: number;
   newPhotoRowId: number | null;
   newPhotoAt: string | null;
@@ -63,10 +70,11 @@ const cards = `
   SELECT p.personalEntityId, p.ownerUserId, p.entityId, p.privateName, p.primaryMemoryId,
          COALESCE((SELECT status FROM collectionModels WHERE personalEntityId = p.personalEntityId), 'IDLE') AS modelStatus,
          p.modelHint, p.collected, p.onIsland, p.slotIndex, p.createdAt, p.updatedAt, COALESCE(m.mediaId, r.mediaId) AS coverMediaId,
-         e.currentName AS publicCurrentName, c.rowid AS newPhotoRowId, c.createdAt AS newPhotoAt
+         preview.revision AS coverRevision, e.currentName AS publicCurrentName, c.rowid AS newPhotoRowId, c.createdAt AS newPhotoAt
   FROM personalEntities p
   LEFT JOIN publicReferences r ON r.entityId=p.entityId AND p.primaryMemoryId IS NULL
   LEFT JOIN memories m ON m.memoryId = p.primaryMemoryId AND m.ownerUserId = p.ownerUserId
+  LEFT JOIN privatePreviews preview ON preview.mediaId = m.mediaId
   LEFT JOIN entities e ON e.entityId = p.entityId
   LEFT JOIN contributions c ON c.rowid = (
     SELECT MAX(rowid) FROM contributions
@@ -83,12 +91,12 @@ function placement(slotIndex: number): IslandPlacement {
 }
 
 function toCard(row: CardRow): PersonalEntity {
-  const { collected, onIsland, coverMediaId, slotIndex, newPhotoRowId, newPhotoAt, ...card } = row;
+  const { collected, onIsland, coverMediaId, coverRevision, slotIndex, newPhotoRowId, newPhotoAt, ...card } = row;
   return {
     ...card,
     collected: collected === 1,
     onIsland: onIsland === 1 && card.modelStatus === 'READY',
-    coverMedia: coverMediaId ? mediaUrls(coverMediaId) : null,
+    coverMedia: coverMediaId ? mediaUrls(coverMediaId, coverRevision) : null,
     placement: placement(slotIndex),
     pendingHints: newPhotoRowId === null || newPhotoAt === null ? [] : [
       { kind: 'NEW_PUBLIC_PHOTO', label: '有人分享了它的新照片', createdAt: newPhotoAt },
@@ -158,24 +166,25 @@ export function updateCollection(
   }).immediate();
 }
 
-type MemoryRow = Omit<Memory, 'media' | 'location'> & { mediaId: string } & (
+type MemoryRow = Omit<Memory, 'media' | 'location'> & { mediaId: string; revision: number | null; contour: string | null } & (
   GeoPoint | { lat: null; lng: null; zoneLabel: null; source: null }
 );
 
 const memories = `
   SELECT m.memoryId, m.personalEntityId, m.ownerUserId, p.entityId, m.mediaId,
-         m.note, m.takenAt, m.createdAt, m.lat, m.lng, m.zoneLabel, m.source,
+         m.note, m.takenAt, m.createdAt, m.lat, m.lng, m.zoneLabel, m.source, preview.revision, preview.outline AS contour,
          (SELECT contributionId FROM contributions
           WHERE memoryId = m.memoryId AND authorUserId = m.ownerUserId AND status = 'ACTIVE'
           ORDER BY rowid DESC LIMIT 1) AS activeContributionId
   FROM memories m JOIN personalEntities p ON p.personalEntityId = m.personalEntityId
+  LEFT JOIN privatePreviews preview ON preview.mediaId = m.mediaId
   WHERE m.ownerUserId = ?`;
 
 function toMemory(row: MemoryRow): Memory {
-  const { mediaId, lat, lng, zoneLabel, source, ...memory } = row;
+  const { mediaId, revision, contour: _contour, lat, lng, zoneLabel, source, ...memory } = row;
   return {
     ...memory,
-    media: mediaUrls(mediaId),
+    media: mediaUrls(mediaId, revision),
     location: source === null ? null : { lat, lng, zoneLabel, source },
   };
 }
@@ -193,6 +202,45 @@ function readEncounter(store: Store, userId: string, memoryId: string) {
 export function getMemory(store: Store, userId: string, memoryId: string): GetMemoryResponse {
   const { memory, card } = readEncounter(store, userId, memoryId);
   return { memory, personalEntity: openCard(store, card) };
+}
+
+export function memoryDetail(store: Store, userId: string, memoryId: string): MemoryDetail {
+  const entry = getMemory(store, userId, memoryId);
+  if (entry.personalEntity.entityId !== null) return entry;
+  const photos = store.db.prepare<[string, string], MemoryRow>(`
+    ${memories} AND m.personalEntityId = ? ORDER BY julianday(m.takenAt), m.rowid
+  `).all(userId, entry.personalEntity.personalEntityId);
+  return { ...entry, privatePhotos: photos.map(row => ({
+    ...toMemory(row), ...(row.contour && { outline: outline.parse(JSON.parse(row.contour)) }),
+  })) };
+}
+
+export async function updatePrivatePhoto(store: Store, userId: string, id: string, input: EditPrivatePhoto) {
+  const { memory } = readEncounter(store, userId, id);
+  if (memory.entityId !== null) throw new DomainError('NOT_FOUND', '找不到这张私藏照片');
+  const mediaId = memory.media.mediaId;
+  let bytes: Buffer | undefined;
+  if (input.outline !== undefined) {
+    const original = readMedia(store, userId, mediaId, 'original').bytes;
+    bytes = input.outline ? await subjectThumbnail(original, input.outline) : (await prepareImageBytes(original)).thumbnail;
+  }
+  return store.db.transaction(() => {
+    if (bytes) {
+      // 建模任务只读取封面。避免排队后变更已经确认的出站图片。
+      const card = ownedCard(store, userId, memory.personalEntityId);
+      if (id === card.primaryMemoryId && (card.modelStatus === 'PENDING' || card.modelStatus === 'GENERATING')) {
+        throw new DomainError('CONFLICT', '正在用这张照片做造型，完成后再改轮廓。');
+      }
+      store.db.prepare(`INSERT INTO privatePreviews(mediaId, outline, bytes) VALUES (?, ?, ?)
+        ON CONFLICT(mediaId) DO UPDATE SET bytes=excluded.bytes, outline=excluded.outline, revision=revision+1`)
+        .run(mediaId, input.outline ? JSON.stringify(input.outline) : null, bytes);
+    }
+    store.db.prepare(`UPDATE memories SET note=COALESCE(?, note), takenAt=COALESCE(?, takenAt)
+      WHERE memoryId=? AND ownerUserId=?`).run(input.note ?? null, input.takenAt ?? null, id, userId);
+    store.db.prepare('UPDATE personalEntities SET updatedAt=? WHERE personalEntityId=? AND ownerUserId=?')
+      .run(new Date().toISOString(), memory.personalEntityId, userId);
+    return memoryDetail(store, userId, id);
+  }).immediate();
 }
 
 export function listMemories({ db }: Store, userId: string): ListMyMemoriesResponse {
@@ -272,10 +320,13 @@ function saveCard(store: Store, userId: string, input: CardInput, memoryId: stri
 }
 
 function savedMemoryId(store: Store, userId: string, input: SaveToIslandRequest): string | undefined {
-  const row = store.db.prepare<[string, string], Pick<Memory, 'memoryId' | 'entityId'>>(
-    'SELECT memoryId, entityId FROM memories JOIN personalEntities USING(personalEntityId, ownerUserId) WHERE ownerUserId=? AND idempotencyKey=?',
+  const row = store.db.prepare<[string, string], Pick<Memory, 'memoryId' | 'entityId' | 'personalEntityId'> & { primaryMemoryId: string }>(
+    'SELECT memoryId, entityId, personalEntityId, primaryMemoryId FROM memories JOIN personalEntities USING(personalEntityId, ownerUserId) WHERE ownerUserId=? AND idempotencyKey=?',
   ).get(userId, input.idempotencyKey);
-  if (row && row.entityId !== input.entityId) throw new DomainError('CONFLICT', '这次操作已经用于另一份档案。');
+  const target = row && row.entityId === null && row.primaryMemoryId !== row.memoryId ? row.personalEntityId : undefined;
+  if (row && (row.entityId !== input.entityId || target !== input.privateTarget)) {
+    throw new DomainError('CONFLICT', '这次操作已经用于另一份档案。');
+  }
   return row?.memoryId;
 }
 
@@ -291,8 +342,17 @@ function saveEncounter(
   const existing = savedMemoryId(store, userId, input);
   if (existing) return savedResponse(store, userId, existing);
   const memoryId = randomUUID();
-  const personalEntityId = saveCard(store, userId, input, memoryId, now);
+  const personalEntityId = input.privateTarget ?? saveCard(store, userId, input, memoryId, now);
+  if (input.privateTarget) {
+    const result = store.db.prepare(`UPDATE personalEntities SET updatedAt=?, collected=MAX(collected, ?)
+      WHERE personalEntityId=? AND ownerUserId=? AND entityId IS NULL`)
+      .run(now, Number(input.intent === 'BRING_HOME'), personalEntityId, userId);
+    if (!result.changes) throw new DomainError('NOT_FOUND', '找不到这件私藏');
+  }
   const mediaId = save();
+  if (input.entityId === null && input.outline) {
+    store.db.prepare('INSERT INTO privatePreviews(mediaId, outline) VALUES (?, ?)').run(mediaId, JSON.stringify(input.outline));
+  }
   const { location } = input;
   store.db.prepare(`
     INSERT INTO memories (memoryId, personalEntityId, ownerUserId, mediaId, note, takenAt,
@@ -318,9 +378,12 @@ export async function saveToIsland(
 ): Promise<SaveToIslandResponse> {
   const existing = savedMemoryId(store, userId, input);
   if (existing) return savedResponse(store, userId, existing);
+  if (input.privateTarget && ownedCard(store, userId, input.privateTarget).entityId !== null) {
+    throw new DomainError('NOT_FOUND', '找不到这件私藏');
+  }
   const photo = await prepareImage(input.originalImageDataUrl, input.outline);
-  const subject = await checkPhoto(photo.thumbnail, input.entityId === null ? 'private' : 'public');
-  const entry = input.entityId === null && !input.privateName && subject ? { ...input, privateName: subject } : input;
+  const subject = await checkPhoto(photo.thumbnail, input.entityId === null ? 'private' : 'public', !!input.outline);
+  const entry = input.entityId === null && !input.privateTarget && !input.privateName && subject ? { ...input, privateName: subject } : input;
   return withSavedMedia(store, photo, save => saveEncounter(store, userId, entry, new Date().toISOString(), () => {
     const mediaId = save();
     if (!mediaId) throw new DomainError('INTERNAL_ERROR', '相遇照片保存失败');

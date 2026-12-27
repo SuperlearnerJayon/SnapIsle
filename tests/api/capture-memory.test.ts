@@ -27,6 +27,9 @@ test('相遇、收藏和摆放分别管理', async t => {
     const again = await a.json<SaveToIslandResponse>(collections, 'POST', photo);
     assert.equal(again.memory.memoryId, memory.memoryId);
     assert.equal(memory.location, null);
+    const model = collections + '/' + p.personalEntityId + '/model';
+    await a.error(model, 409, 'CONFLICT', 'POST');
+    assert.equal((await a.json<{ status: string }>(model)).status, 'IDLE');
     assert.deepEqual((await saved()).items, []);
     assert.equal(p.collected, false);
     assert.equal(p.onIsland, false);
@@ -92,8 +95,8 @@ test('相遇、收藏和摆放分别管理', async t => {
     });
   });
 
-  await t.test('公共投票只返回名称、排名和历史', async () => {
+  await t.test('公共投票只返回名称、排名、历史和本人下次可投时间', async () => {
     const vote = await b.json<VoteEntityNameResponse>('/api/entities/E17/vote', 'PUT', { newName: '风铃' });
-    assert.deepEqual(Object.keys(vote).sort(), ['crownHistory', 'currentName', 'entityId', 'names']);
+    assert.deepEqual(Object.keys(vote).sort(), ['crownHistory', 'currentName', 'entityId', 'names', 'nextVoteAt']);
   });
 });

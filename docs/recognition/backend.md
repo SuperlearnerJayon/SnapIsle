@@ -40,14 +40,18 @@ export async function identify(cropImageDataUrl: string, location: GeoPoint) {
 
 ## 实物检查与主体轮廓
 
-私藏不参加公共检索。配置 `DEEPSEEK_API_KEY` 且 `SNAPISLE_SUBJECT_CHECK` 未设为 `off` 时，保存前会单独把去元数据的缩略图交给 DeepSeek 判断是否有清晰的实物主体。随身物件适合私藏。未配置时不会假装完成视觉判断。用户可手动描边；点「AI 描边」才会调用 `POST /api/ai/outline`，发送选中的方形裁片。轮廓用于缩略图，不会遮挡公开原片。
+私藏不参加公共检索。配置 `OPENAI_API_KEY` 且 `SNAPISLE_SUBJECT_CHECK` 未设为 `off` 时，保存前发送一张去元数据的缩略图。有轮廓时只发主体缩略图，并说明已去背。手办、玩偶、卡通摆件按实物判断，随身物品可私藏；固定在公共地点的雕塑等可参与公共建档。仅凭白底、透明背景或卡通造型不能判定为虚拟内容。
+
+用户可手动描边。点「AI 描边」才会调用 `POST /api/ai/outline`，发送选框中的压缩图。选区默认覆盖完整画面，横竖图均可缩小选区。轮廓用于缩略图，原片保持不变。
+
+AI 描边使用 `gpt-6.3-astra`，超时 90 秒。合法的密集轮廓在本地按相邻三角形面积精简至多 64 点，供用户微调或加点。保存时校验 3–96 个点、坐标范围和非零面积。无效响应直接返回错误，保留裁片，由用户选择重试、重选区域或手动描边。私藏「AI 想爱称」按需调用 `POST /api/ai/private-names`，只传一张缩略图，有轮廓时仅传选中的主体。
 
 ## 服务端配置
 
-`SNAPISLE_IDENTIFY_PROVIDER` 取 `deepseek`（默认）或 `openai`。按选项配置 `DEEPSEEK_API_KEY` 或 `OPENAI_API_KEY`；兼容服务可用同前缀的 `*_BASE_URL` 和 `*_VISION_MODEL` 覆盖默认值。基础地址应包含服务需要的版本段，程序追加 `/chat/completions`。密钥只放服务端。
+所有带图片的请求固定使用 `gpt-6.3-astra`，包括实物检查、看图起名、描边、公开照片比对、公开图特征提取和 [3D 建模](../models/backend.md)。设置 `OPENAI_API_KEY` 和支持该模型的 `OPENAI_BASE_URL`，地址包含版本段，程序追加 `/chat/completions`。密钥只放服务端。仅设置 `DEEPSEEK_API_KEY` 时可用[纯文字建议](../suggestions/backend.md)，图片不会发往文字服务。
 
-- `deepseek`：默认模型 `deepseek-flash`，请求完整 JSON 响应。公开参照不超过 5 张时，一次请求完成提取与比对。
-- `openai`：默认模型 `gpt-6.2-sol`，发起流式请求并在服务端拼接 SSE，也接受完整 JSON；流不完整或内容无效时回 `502 IDENTIFY_PARSE_FAILED`，前端只收一次结果。
-- 特征提取、可选粗排和精排共享 `SNAPISLE_IDENTIFY_TIMEOUT_MS` 毫秒预算（默认 `20000`）；超时按 `200 TIMEOUT` 处理。无可用模型配置返回 `500 INTERNAL_ERROR`，仍可先私存。
+- 5 公里内有效公开参照不超过 5 张时，一次请求完成特征提取与比对；更多参照先提取特征，再按候选数量选择是否用拼图粗排，最后精排。
+- 服务端请求流式输出，拼接 SSE，也接受完整 JSON；流不完整或内容无效时回 `502 IDENTIFY_PARSE_FAILED`。由用户决定是否重试。
+- 同一次比对共享 `SNAPISLE_IDENTIFY_TIMEOUT_MS` 毫秒预算（默认 `20000`）；超时按 `200 TIMEOUT` 处理。未配置图像模型时，直接请求云端比对会返回 `500 INTERNAL_ERROR`，页面可用本机比对和私藏。
 
-[五档案回认、软件拦截和拼图换位实测](smoke.md)
+[实体玩偶私藏、早期版本档案回认与拼图换位实测](smoke.md)

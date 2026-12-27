@@ -12,6 +12,7 @@ import { actionSchema } from '@/server/actions/schema';
 import { commentSchema } from '@/server/archive/comments';
 import { ledgerSchema } from '@/server/ledger';
 import { mapSchema } from '@/server/map/schema';
+import { accountSchema } from '@/server/session/account';
 
 export interface Store {
   db: Database.Database;
@@ -43,12 +44,17 @@ function openStore(): Store {
       );
       CREATE TABLE IF NOT EXISTS media (mediaId TEXT PRIMARY KEY, mime TEXT NOT NULL);
     `);
+    db.exec(accountSchema);
     db.exec(archiveSchema);
     db.exec(islandSchema);
     db.exec(contributionSchema);
     db.exec(entityModelSchema);
     db.exec(subscriptionSchema);
     db.exec(namingSchema);
+    // 已经投出的有效票保留原时间和归属，首次打开旧库时补上撤回标志。
+    if (!db.prepare("SELECT 1 FROM pragma_table_info('nameVotes') WHERE name='active'").get()) {
+      db.exec('ALTER TABLE nameVotes ADD COLUMN active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0,1))');
+    }
     db.exec(commentSchema);
     db.exec(actionSchema);
     db.exec(mapSchema);
